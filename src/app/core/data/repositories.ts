@@ -1,4 +1,4 @@
-import { Booking, Dacha, DateRange, LoyaltyAccount, PaymentMethod, User } from '../models';
+import { Booking, Dacha, DateRange, HostBooking, LoyaltyAccount, PaymentMethod, User } from '../models';
 
 /**
  * Data-access contracts. UI and stores depend only on these abstract
@@ -23,6 +23,20 @@ export abstract class DachaRepository {
   abstract get(id: string): Promise<Dacha | undefined>;
   /** Booked or host-blocked dates for every dacha. */
   abstract busy(): Promise<Record<string, DateRange[]>>;
+}
+
+/** Host cabinet: listings, calendar blocks and incoming bookings. */
+export abstract class HostRepository {
+  abstract listings(ownerId: string): Promise<Dacha[]>;
+  /** Creates or updates a listing. Rejects with a readable message. */
+  abstract save(dacha: Dacha): Promise<Dacha>;
+  abstract remove(id: string): Promise<void>;
+  /** Days (ISO) the host closed by hand. */
+  abstract blocks(dachaId: string): Promise<string[]>;
+  abstract setBlocks(dachaId: string, days: string[]): Promise<void>;
+  abstract bookings(dachaIds: string[]): Promise<HostBooking[]>;
+  /** Host confirms the guest arrived — this releases the guest's points. */
+  abstract confirmArrival(bookingId: string): Promise<void>;
 }
 
 export type NewBooking = Omit<Booking, 'id' | 'status' | 'createdAt'>;

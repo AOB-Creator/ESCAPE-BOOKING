@@ -1,11 +1,12 @@
 import { Injectable, Provider } from '@angular/core';
-import { Booking, DateRange, LoyaltyAccount, PaymentMethod, User } from '../models';
+import { Booking, Dacha, DateRange, HostBooking, LoyaltyAccount, PaymentMethod, User } from '../models';
 import { addDays, parseIso, todayIso, uid } from '../util/format';
 import { DACHAS } from './mock-data';
 import {
   AuthRepository,
   BookingRepository,
   FavoritesRepository,
+  HostRepository,
   DachaRepository,
   LoyaltyRepository,
   NewBooking,
@@ -74,13 +75,26 @@ export class LocalAuthRepository extends AuthRepository {
   }
 }
 
+/** Listings created in the host cabinet (all hosts in this browser). */
+const hostListings = () => read<Dacha[]>('host.listings', []);
+
+/** Every booking stored in this browser, across users. */
+function allBookings(): Booking[] {
+  const out: Booking[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key?.startsWith(PREFIX + 'bookings.')) out.push(...read<Booking[]>(key.slice(PREFIX.length), []));
+  }
+  return out;
+}
+
 @Injectable()
 export class LocalDachaRepository extends DachaRepository {
   async list() {
-    return DACHAS;
+    return [...DACHAS, ...hostListings().filter((d) => d.status === 'published')];
   }
   async get(id: string) {
-    return DACHAS.find((h) => h.id === id);
+    return (await this.list()).find((h) => h.id === id);
   }
 
   /** Demo host blocks plus every booking stored in this browser. */
@@ -93,12 +107,11 @@ export class LocalDachaRepository extends DachaRepository {
       // Every third dacha is already taken on one of the coming weekends.
       if (i % 3 === 1) add(d.id, { from: addDays(friday, 7 * (i % 2)), to: addDays(friday, 7 * (i % 2) + 2) });
     });
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (!key?.startsWith(PREFIX + 'bookings.')) continue;
-      for (const b of read<Booking[]>(key.slice(PREFIX.length), [])) {
-        if (b.status !== 'cancelled') add(b.dachaId, { from: b.checkIn, to: b.checkOut });
-      }
+    for (const b of allBookings()) {
+      if (b.status !== 'cancelled') add(b.dachaId, { from: b.checkIn, to: b.checkOut });
+    }
+    for (const d of [...DACHAS, ...hostListings()]) {
+      for (const day of read<string[]>('host.blocks.' + d.id, [])) add(d.id, { from: day, to: addDays(day, 1) });
     }
     return map;
   }
@@ -137,6 +150,59 @@ export class LocalStayStatusSource extends StayStatusSource {
   /** Demo helper — not part of the contract. */
   markCheckedIn(bookingId: string) {
     write('demoCheckedIn', [...read<string[]>('demoCheckedIn', []), bookingId]);
+  }
+}
+
+@Injectable()
+export class LocalHostRepository extends HostRepository {
+  async listings(ownerId: string) {
+    return hostListings().filter((d) => d.ownerId === ownerId);
+  }
+
+  async save(dacha: Dacha) {
+    await latency(300);
+    const all = hostListings();
+    const next = all.some((d) => d.id === dacha.id) ? all.map((d) => (d.id === dacha.id ? dacha : d)) : [dacha, ...all];
+    try {
+      localStorage.setItem(PREFIX + 'host.listings', JSON.stringify(next));
+    } catch {
+      throw new Error('Brauzer xotirasi to‘ldi. Rasmlar sonini kamaytiring');
+    }
+    return dacha;
+  }
+
+  async remove(id: string) {
+    write('host.listings', hostListings().filter((d) => d.id !== id));
+    write('host.blocks.' + id, []);
+  }
+
+  async blocks(dachaId: string) {
+    return read<string[]>('host.blocks.' + dachaId, []);
+  }
+
+  async setBlocks(dachaId: string, days: string[]) {
+    write('host.blocks.' + dachaId, [...new Set(days)].sort());
+  }
+
+  async bookings(dachaIds: string[]): Promise<HostBooking[]> {
+    const users = read<User[]>('users', []);
+    const arrived = read<string[]>('demoCheckedIn', []);
+    return allBookings()
+      .filter((b) => dachaIds.includes(b.dachaId) && b.status !== 'cancelled')
+      .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
+      .map((booking) => {
+        const guest = users.find((u) => u.id === booking.userId);
+        return {
+          booking,
+          guestName: guest?.name ?? 'Mehmon',
+          guestPhone: guest?.phone ?? '',
+          arrived: booking.status === 'completed' || arrived.includes(booking.id),
+        };
+      });
+  }
+
+  async confirmArrival(bookingId: string) {
+    write('demoCheckedIn', [...new Set([...read<string[]>('demoCheckedIn', []), bookingId])]);
   }
 }
 
@@ -189,5 +255,6 @@ export const LOCAL_DATA_PROVIDERS: Provider[] = [
   { provide: StayStatusSource, useExisting: LocalStayStatusSource },
   { provide: LoyaltyRepository, useClass: LocalLoyaltyRepository },
   { provide: FavoritesRepository, useClass: LocalFavoritesRepository },
+  { provide: HostRepository, useClass: LocalHostRepository },
   { provide: PaymentGateway, useClass: FakePaymentGateway },
 ];

@@ -23,6 +23,10 @@ export const routes: Routes = [
       { path: 'bonuses', loadComponent: () => import('./features/bonuses').then((m) => m.Bonuses), title: 'Bonuslar · Escape' },
       { path: 'bookings', loadComponent: () => import('./features/bookings').then((m) => m.Bookings), title: 'Bronlarim · Escape' },
       { path: 'profile', loadComponent: () => import('./features/profile').then((m) => m.Profile), title: 'Profil · Escape' },
+      { path: 'host', loadComponent: () => import('./features/host/host-dashboard').then((m) => m.HostDashboard), title: 'Uy egasi · Escape' },
+      { path: 'host/new', loadComponent: () => import('./features/host/listing-form').then((m) => m.ListingForm), title: 'Dacha qo‘shish · Escape' },
+      { path: 'host/:id/edit', loadComponent: () => import('./features/host/listing-form').then((m) => m.ListingForm), title: 'Tahrirlash · Escape' },
+      { path: 'host/:id/calendar', loadComponent: () => import('./features/host/host-calendar').then((m) => m.HostCalendar), title: 'Kalendar · Escape' },
     ],
   },
   {

@@ -102,8 +102,13 @@ export class DachaStore {
   readonly allPrices = computed(() => this.dachas().map((d) => d.pricePerNight));
 
   constructor() {
-    this.repo.list().then((d) => this.dachas.set(d));
-    this.refreshBusy();
+    this.reload();
+  }
+
+  /** Re-reads listings and calendars (after a host edits a listing). */
+  async reload() {
+    const [list] = await Promise.all([this.repo.list(), this.refreshBusy()]);
+    this.dachas.set(list);
   }
 
   async refreshBusy() {

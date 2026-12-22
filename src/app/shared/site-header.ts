@@ -58,5 +58,6 @@ export class SiteHeader {
     { path: '/favorites', label: 'Sevimlilar' },
     { path: '/bonuses', label: 'Bonuslar' },
     { path: '/bookings', label: 'Bronlarim' },
+    { path: '/host', label: 'Uy egasi' },
   ];
 }

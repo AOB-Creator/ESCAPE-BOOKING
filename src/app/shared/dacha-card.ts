@@ -34,8 +34,12 @@ import { SumPipe } from './pipes';
       <h3 class="dacha-card__name">{{ dacha().name }}</h3>
       <p class="rating-line">
         <app-icon name="star" [size]="16" class="filled star" />
-        <span>{{ dacha().rating.toFixed(2) }}</span>
-        <span class="muted">({{ dacha().reviewsCount }} sharh)</span>
+        @if (dacha().reviewsCount) {
+          <span>{{ dacha().rating.toFixed(2) }}</span>
+          <span class="muted">({{ dacha().reviewsCount }} sharh)</span>
+        } @else {
+          <span>Yangi</span>
+        }
       </p>
       <p class="meta">{{ place() }} · {{ dacha().maxGuests }} kishigacha · {{ dacha().bedrooms }} xona</p>
       <ul class="tag-list" aria-label="Qulayliklar">

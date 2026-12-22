@@ -48,6 +48,9 @@ export interface Host {
   responseMins: number;
 }
 
+/** Host listing lifecycle: new listings wait for our team's check. */
+export type ListingStatus = 'review' | 'published' | 'paused';
+
 /** Whole-property rental: one dacha = one bookable unit. */
 export interface Dacha {
   id: string;
@@ -81,6 +84,19 @@ export interface Dacha {
   amenities: AmenityId[];
   rules: string[];
   host: Host;
+  /** Set for listings created in the host cabinet. */
+  ownerId?: string;
+  status?: ListingStatus;
+  createdAt?: string;
+}
+
+/** A booking as the host sees it. */
+export interface HostBooking {
+  booking: Booking;
+  guestName: string;
+  guestPhone: string;
+  /** Host confirmed the guest arrived. */
+  arrived: boolean;
 }
 
 export interface DateRange {

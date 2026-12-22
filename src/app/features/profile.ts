@@ -46,6 +46,14 @@ import { NumPipe } from '../shared/pipes';
             </a>
           </li>
           <li>
+            <a class="list-row" routerLink="/host">
+              <span class="list-row__icon"><app-icon name="home" [size]="18" /></span>
+              <span class="list-row__main">Uy egasi kabineti</span>
+              <span class="meta">Dachangizni ijaraga bering</span>
+              <app-icon name="chevron-right" [size]="18" class="muted" />
+            </a>
+          </li>
+          <li>
             <a class="list-row" routerLink="/bonuses">
               <span class="list-row__icon"><app-icon name="gift" [size]="18" /></span>
               <span class="list-row__main">Bonuslar</span>

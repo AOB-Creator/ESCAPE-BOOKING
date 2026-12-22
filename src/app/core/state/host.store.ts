@@ -1,0 +1,89 @@
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { HostRepository } from '../data/repositories';
+import { Dacha, HostBooking, ListingStatus } from '../models';
+import { todayIso } from '../util/format';
+import { AuthStore } from './auth.store';
+import { BookingStore } from './booking.store';
+import { DachaStore } from './dacha.store';
+
+/** Platform fee taken from each booking; the rest goes to the host. */
+export const COMMISSION = 0.1;
+
+export function hostPayout(subtotal: number): number {
+  return Math.round(subtotal * (1 - COMMISSION));
+}
+
+@Injectable({ providedIn: 'root' })
+export class HostStore {
+  private repo = inject(HostRepository);
+  private auth = inject(AuthStore);
+  private dachas = inject(DachaStore);
+  private guestBookings = inject(BookingStore);
+
+  readonly listings = signal<Dacha[]>([]);
+  readonly bookings = signal<HostBooking[]>([]);
+  readonly loaded = signal(false);
+
+  readonly upcoming = computed(() => this.bookings().filter((b) => b.booking.checkOut >= todayIso() && !b.arrived));
+  readonly past = computed(() => this.bookings().filter((b) => b.booking.checkOut < todayIso() || b.arrived));
+  /** Payout still to come for upcoming stays. */
+  readonly expected = computed(() => this.upcoming().reduce((s, b) => s + hostPayout(b.booking.subtotal), 0));
+  /** Payout for stays where the guest arrived. */
+  readonly earned = computed(() => this.past().reduce((s, b) => s + hostPayout(b.booking.subtotal), 0));
+  readonly active = computed(() => this.listings().filter((d) => d.status === 'published').length);
+
+  constructor() {
+    effect(() => {
+      this.auth.user();
+      this.load();
+    });
+  }
+
+  async load() {
+    const user = this.auth.user();
+    if (!user) {
+      this.listings.set([]);
+      this.bookings.set([]);
+      return;
+    }
+    const listings = await this.repo.listings(user.id);
+    this.listings.set(listings);
+    this.bookings.set(await this.repo.bookings(listings.map((d) => d.id)));
+    this.loaded.set(true);
+  }
+
+  byId(id: string) {
+    return this.listings().find((d) => d.id === id);
+  }
+
+  async save(dacha: Dacha) {
+    await this.repo.save(dacha);
+    await Promise.all([this.load(), this.dachas.reload()]);
+  }
+
+  async setStatus(id: string, status: ListingStatus) {
+    const d = this.byId(id);
+    if (d) await this.save({ ...d, status });
+  }
+
+  async remove(id: string) {
+    await this.repo.remove(id);
+    await Promise.all([this.load(), this.dachas.reload()]);
+  }
+
+  blocks(id: string) {
+    return this.repo.blocks(id);
+  }
+
+  async setBlocks(id: string, days: string[]) {
+    await this.repo.setBlocks(id, days);
+    await this.dachas.refreshBusy();
+  }
+
+  async confirmArrival(bookingId: string) {
+    await this.repo.confirmArrival(bookingId);
+    await this.load();
+    // Credits points right away if the guest is signed in here (demo).
+    await this.guestBookings.syncStatuses();
+  }
+}

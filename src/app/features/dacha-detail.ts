@@ -50,7 +50,7 @@ import { BookingSheet } from './booking-sheet';
             <div>
               <h1 class="h1 detail-top__title">{{ h.name }}</h1>
               <p class="muted detail-top__meta">
-                <app-icon name="star" [size]="16" class="filled star" /> {{ h.rating.toFixed(2) }} · {{ h.reviewsCount }} sharh ·
+                <app-icon name="star" [size]="16" class="filled star" /> {{ h.reviewsCount ? h.rating.toFixed(2) + ' · ' + h.reviewsCount + ' sharh' : 'Yangi e’lon' }} ·
                 {{ place() }} · Toshkentdan {{ fromTashkent() }} km@if (h.verified) { · Tekshirilgan }
               </p>
             </div>
@@ -160,6 +160,9 @@ import { BookingSheet } from './booking-sheet';
 
           <section class="section" aria-labelledby="rating-h">
             <h2 class="section__title" id="rating-h">Reyting va sharhlar</h2>
+            @if (!h.reviewsCount) {
+              <p class="muted">Bu yangi e’lon — hali sharh yo‘q. Birinchi mehmon bo‘ling.</p>
+            } @else {
             <p class="big-rating">
               <app-icon name="star" [size]="22" class="filled star" />
               <span>{{ h.rating.toFixed(2) }}</span>
@@ -176,6 +179,7 @@ import { BookingSheet } from './booking-sheet';
                 </div>
               }
             </dl>
+            }
           </section>
         </article>
 
