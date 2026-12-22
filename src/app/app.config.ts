@@ -8,7 +8,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding(), withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
     // Prototype adapters (localStorage). Replace with HTTP adapters for
-    // Exely PMS / booking engine and Payme, Click, Uzum, Uzcard/Humo.
+    // our listings backend and Payme, Click, Uzum, Uzcard/Humo.
     ...LOCAL_DATA_PROVIDERS,
   ],
 };

@@ -2,11 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, mo
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MAX_REDEEM_SHARE, priceBreakdown } from '../core/loyalty';
-import { Booking, Hotel, PaymentMethod, Room } from '../core/models';
+import { Booking, Dacha, PaymentMethod } from '../core/models';
 import { BookingStore } from '../core/state/booking.store';
-import { HotelStore, guestsOf } from '../core/state/hotel.store';
+import { DachaStore, guestsOf, stayQuote } from '../core/state/dacha.store';
 import { LoyaltyStore } from '../core/state/loyalty.store';
-import { addDays, nightsBetween, todayIso } from '../core/util/format';
+import { addDays, todayIso } from '../core/util/format';
 import { BottomSheet } from '../shared/bottom-sheet';
 import { Icon } from '../shared/icon';
 import { NumPipe, SumPipe } from '../shared/pipes';
@@ -20,11 +20,11 @@ import { Toggle } from '../shared/toggle';
     <app-bottom-sheet [(open)]="open" [title]="done() ? '' : 'Bronni tasdiqlash'" label="Bron tasdiqlandi">
       @if (!done()) {
         <div class="stack">
-          <div class="bk-hotel">
-            <img [src]="hotel().photos[0]" alt="" class="bk-hotel__img" />
+          <div class="bk-dacha">
+            <img [src]="dacha().photos[0]" alt="" class="bk-hotel__img" />
             <div>
-              <p class="bk-hotel__name">{{ hotel().name }}</p>
-              <p class="meta">{{ room().name }} · {{ room().areaM2 }} m²</p>
+              <p class="bk-hotel__name">{{ dacha().name }}</p>
+              <p class="meta">{{ dacha().maxGuests }} kishigacha · {{ dacha().bedrooms }} yotoqxona</p>
             </div>
           </div>
 
@@ -38,7 +38,13 @@ import { Toggle } from '../shared/toggle';
               <dd><input id="bk-out" type="date" class="date-inline" [min]="minOut()" [ngModel]="checkOut()" (ngModelChange)="setCheckOut($event)" /></dd>
             </div>
             <div class="rows__row"><dt>Mehmonlar</dt><dd>{{ guests() }} kishi</dd></div>
-            <div class="rows__row"><dt>{{ nights() }} kecha × {{ room().pricePerNight | sum }}</dt><dd>{{ price().subtotal | sum }}</dd></div>
+            @if (quote().weekdayNights) {
+              <div class="rows__row"><dt>{{ quote().weekdayNights }} kecha × {{ dacha().pricePerNight | sum }}</dt><dd>{{ quote().weekdayNights * dacha().pricePerNight | sum }}</dd></div>
+            }
+            @if (quote().weekendNights) {
+              <div class="rows__row"><dt>{{ quote().weekendNights }} dam olish × {{ dacha().weekendPrice | sum }}</dt><dd>{{ quote().weekendNights * dacha().weekendPrice | sum }}</dd></div>
+            }
+            <div class="rows__row"><dt>Depozit (joyida, qaytariladi)</dt><dd>{{ dacha().deposit | sum }}</dd></div>
           </dl>
 
           <div class="points-box">
@@ -60,7 +66,7 @@ import { Toggle } from '../shared/toggle';
             <span>Jami</span>
             <span class="price-lg">{{ price().paid | sum }}</span>
           </div>
-          <p class="meta earn-note">Joylashganingizdan keyin +{{ price().pointsEarned | num }} ball beriladi</p>
+          <p class="meta earn-note">Kelganingizdan keyin +{{ price().pointsEarned | num }} ball beriladi</p>
 
           <fieldset class="field">
             <legend class="field__label">To‘lov usuli</legend>
@@ -80,8 +86,8 @@ import { Toggle } from '../shared/toggle';
           <span class="success__icon"><app-icon name="check" [size]="34" [stroke]="2" /></span>
           <h2 class="h2">Bron tasdiqlandi</h2>
           <p class="muted">
-            {{ hotel().name }}, {{ b.nights }} kecha. Joylashganingizdan keyin
-            {{ b.pointsEarned | num }} ball hisobingizga tushadi.
+            {{ dacha().name }}, {{ b.nights }} kecha. Uy egasi {{ dacha().host.name }} siz bilan bog‘lanadi.
+            Kelganingizdan keyin {{ b.pointsEarned | num }} ball hisobingizga tushadi.
           </p>
         </div>
       }
@@ -99,7 +105,7 @@ import { Toggle } from '../shared/toggle';
     </app-bottom-sheet>
   `,
   styles: `
-    .bk-hotel { display: flex; gap: 12px; align-items: center; }
+    .bk-dacha { display: flex; gap: 12px; align-items: center; }
     .bk-hotel__img { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; background: var(--soft); }
     .bk-hotel__name { margin: 0 0 2px; font-weight: 500; }
     .date-inline { border: 0; background: none; color: inherit; font: inherit; text-align: right; padding: 0; }
@@ -117,11 +123,10 @@ import { Toggle } from '../shared/toggle';
 })
 export class BookingSheet {
   readonly open = model(false);
-  readonly hotel = input.required<Hotel>();
-  readonly room = input.required<Room>();
+  readonly dacha = input.required<Dacha>();
 
   protected loyalty = inject(LoyaltyStore);
-  private hotels = inject(HotelStore);
+  private dachas = inject(DachaStore);
   private bookings = inject(BookingStore);
   private router = inject(Router);
 
@@ -134,18 +139,19 @@ export class BookingSheet {
     { id: 'card', label: 'Uzcard/Humo' },
   ];
 
-  protected checkIn = computed(() => this.hotels.criteria().checkIn);
-  protected checkOut = computed(() => this.hotels.criteria().checkOut);
+  protected checkIn = computed(() => this.dachas.criteria().checkIn);
+  protected checkOut = computed(() => this.dachas.criteria().checkOut);
   protected minOut = computed(() => addDays(this.checkIn(), 1));
-  protected guests = computed(() => guestsOf(this.hotels.criteria()));
-  protected nights = computed(() => nightsBetween(this.checkIn(), this.checkOut()));
+  protected guests = computed(() => guestsOf(this.dachas.criteria()));
+  protected quote = computed(() => stayQuote(this.dacha(), this.checkIn(), this.checkOut()));
+  protected nights = computed(() => this.quote().nights);
   protected usePoints = signal(false);
   protected method = signal<PaymentMethod>('payme');
   protected busy = signal(false);
   protected done = signal<Booking | null>(null);
   protected error = signal('');
   protected price = computed(() =>
-    priceBreakdown(this.nights() * this.room().pricePerNight, this.loyalty.balance(), this.usePoints()),
+    priceBreakdown(this.quote().subtotal, this.loyalty.balance(), this.usePoints()),
   );
   protected canRedeem = computed(() => priceBreakdown(this.price().subtotal, this.loyalty.balance(), true).pointsUsed > 0);
 
@@ -162,19 +168,18 @@ export class BookingSheet {
   setCheckIn(v: string) {
     if (!v) return;
     const out = this.checkOut() > v ? this.checkOut() : addDays(v, 1);
-    this.hotels.patch({ checkIn: v, checkOut: out });
+    this.dachas.patch({ checkIn: v, checkOut: out });
   }
 
   setCheckOut(v: string) {
-    if (v && v > this.checkIn()) this.hotels.patch({ checkOut: v });
+    if (v && v > this.checkIn()) this.dachas.patch({ checkOut: v });
   }
 
   async pay() {
     this.busy.set(true);
     this.error.set('');
     const res = await this.bookings.book({
-      hotel: this.hotel(),
-      room: this.room(),
+      dacha: this.dacha(),
       checkIn: this.checkIn(),
       checkOut: this.checkOut(),
       guests: this.guests(),

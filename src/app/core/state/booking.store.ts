@@ -2,14 +2,13 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { LocalStayStatusSource } from '../data/local-adapters';
 import { BookingRepository, PaymentGateway, StayStatusSource } from '../data/repositories';
 import { priceBreakdown } from '../loyalty';
-import { Booking, Hotel, PaymentMethod, Room } from '../models';
-import { nightsBetween } from '../util/format';
+import { Booking, Dacha, PaymentMethod } from '../models';
+import { DachaStore, isFree, stayQuote } from './dacha.store';
 import { AuthStore } from './auth.store';
 import { LoyaltyStore } from './loyalty.store';
 
 export interface BookingDraft {
-  hotel: Hotel;
-  room: Room;
+  dacha: Dacha;
   checkIn: string;
   checkOut: string;
   guests: number;
@@ -24,6 +23,7 @@ export class BookingStore {
   private stays = inject(StayStatusSource);
   private auth = inject(AuthStore);
   private loyalty = inject(LoyaltyStore);
+  private dachas = inject(DachaStore);
 
   readonly bookings = signal<Booking[]>([]);
   readonly upcoming = computed(() => this.bookings().filter((b) => b.status === 'pending'));
@@ -45,43 +45,48 @@ export class BookingStore {
     if (!user) return { ok: false, error: 'Avval tizimga kiring' };
     await this.loyalty.ready();
 
-    const nights = nightsBetween(d.checkIn, d.checkOut);
-    if (nights < 1) return { ok: false, error: 'Sanalarni tekshiring' };
-    const price = priceBreakdown(nights * d.room.pricePerNight, this.loyalty.balance(), d.usePoints);
+    const quote = stayQuote(d.dacha, d.checkIn, d.checkOut);
+    if (quote.nights < 1) return { ok: false, error: 'Sanalarni tekshiring' };
+    if (quote.tooShort) return { ok: false, error: `Kamida ${d.dacha.minNights} kecha bron qilinadi` };
+    if (d.guests > d.dacha.maxGuests) return { ok: false, error: `Ko‘pi bilan ${d.dacha.maxGuests} mehmon` };
+    await this.dachas.refreshBusy();
+    if (!isFree(this.dachas.busy()[d.dacha.id], d.checkIn, d.checkOut)) {
+      return { ok: false, error: 'Bu sanalarda dacha band. Boshqa sanani tanlang' };
+    }
+    const price = priceBreakdown(quote.subtotal, this.loyalty.balance(), d.usePoints);
 
-    const payment = await this.payments.pay(d.paymentMethod, price.paid, `${d.hotel.id}:${d.room.id}`);
+    const payment = await this.payments.pay(d.paymentMethod, price.paid, d.dacha.id);
     if (!payment.ok) return { ok: false, error: payment.error ?? 'To‘lov amalga oshmadi' };
 
     const booking = await this.repo.create({
       userId: user.id,
-      hotelId: d.hotel.id,
-      roomId: d.room.id,
+      dachaId: d.dacha.id,
       checkIn: d.checkIn,
       checkOut: d.checkOut,
-      nights,
+      nights: quote.nights,
       guests: d.guests,
-      pricePerNight: d.room.pricePerNight,
       subtotal: price.subtotal,
       pointsUsed: price.pointsUsed,
       paid: price.paid,
       pointsEarned: price.pointsEarned,
       paymentMethod: d.paymentMethod,
     });
-    await this.loyalty.spend(price.pointsUsed, d.hotel.name, booking.id);
-    await this.loyalty.addPending(price.pointsEarned, d.hotel.name, booking.id);
+    await this.loyalty.spend(price.pointsUsed, d.dacha.name, booking.id);
+    await this.loyalty.addPending(price.pointsEarned, d.dacha.name, booking.id);
     this.bookings.update((list) => [booking, ...list]);
+    await this.dachas.refreshBusy();
     await this.syncStatuses();
     return { ok: true, booking };
   }
 
-  /** Pulls stay status (Exely PMS later) and credits points for checked-in guests. */
+  /** Pulls arrival status (host confirmation later) and credits points for arrived guests. */
   async syncStatuses() {
     for (const b of this.bookings().filter((x) => x.status === 'pending')) {
       if (await this.stays.isCheckedIn(b)) await this.complete(b);
     }
   }
 
-  /** Prototype only: simulate the PMS reporting a check-in. */
+  /** Prototype only: simulate the host confirming arrival. */
   async demoCheckIn(b: Booking) {
     if (this.stays instanceof LocalStayStatusSource) this.stays.markCheckedIn(b.id);
     await this.syncStatuses();

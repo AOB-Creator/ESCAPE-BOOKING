@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, effect, inject, model, signal, untr
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { SearchCriteria } from '../core/models';
-import { HotelStore, defaultCriteria } from '../core/state/hotel.store';
+import { DachaStore, defaultCriteria } from '../core/state/dacha.store';
 import { BottomSheet } from '../shared/bottom-sheet';
 import { SearchFilters } from './search-filters';
 
@@ -24,7 +24,7 @@ import { SearchFilters } from './search-filters';
   `,
 })
 export class SearchSheet {
-  private store = inject(HotelStore);
+  private store = inject(DachaStore);
   private router = inject(Router);
   readonly open = model(false);
   protected c = signal<SearchCriteria>(this.store.criteria());

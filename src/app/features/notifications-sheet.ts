@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, model } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BookingStore } from '../core/state/booking.store';
-import { HotelStore } from '../core/state/hotel.store';
+import { DachaStore } from '../core/state/dacha.store';
 import { LoyaltyStore } from '../core/state/loyalty.store';
 import { BottomSheet } from '../shared/bottom-sheet';
 import { NumPipe, RangePipe } from '../shared/pipes';
@@ -35,7 +35,7 @@ import { NumPipe, RangePipe } from '../shared/pipes';
 export class NotificationsSheet {
   readonly open = model(false);
   private bookings = inject(BookingStore);
-  private hotels = inject(HotelStore);
+  private dachas = inject(DachaStore);
   private loyalty = inject(LoyaltyStore);
   private num = new NumPipe();
   private range = new RangePipe();
@@ -43,8 +43,8 @@ export class NotificationsSheet {
   protected items = computed(() => [
     ...this.bookings.upcoming().map((b) => ({
       id: b.id,
-      title: `Bron tasdiqlandi: ${this.hotels.hotels().find((h) => h.id === b.hotelId)?.name ?? ''}`,
-      meta: `${this.range.transform(b.checkIn, b.checkOut)} · joylashgach +${this.num.transform(b.pointsEarned)} ball`,
+      title: `Bron tasdiqlandi: ${this.dachas.dachas().find((h) => h.id === b.dachaId)?.name ?? ''}`,
+      meta: `${this.range.transform(b.checkIn, b.checkOut)} · kelganingizdan keyin +${this.num.transform(b.pointsEarned)} ball`,
       link: '/bookings',
     })),
     ...this.loyalty

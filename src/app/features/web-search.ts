@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { CITIES } from '../core/data/mock-data';
-import { City } from '../core/models';
-import { HotelStore, PRICE_MAX, PRICE_MIN, guestsOf } from '../core/state/hotel.store';
+import { REGIONS } from '../core/data/mock-data';
+import { Region } from '../core/models';
+import { DachaStore, PRICE_MAX, PRICE_MIN, guestsOf } from '../core/state/dacha.store';
 import { addDays, formatDayDate, nightsBetween, todayIso } from '../core/util/format';
 import { Icon } from '../shared/icon';
 import { Stepper } from '../shared/stepper';
@@ -21,13 +21,13 @@ type Popover = 'where' | 'guests' | null;
     '(keydown.escape)': 'pop.set(null)',
   },
   template: `
-    <form class="ws" role="search" aria-label="Mehmonxona qidirish" (ngSubmit)="search()">
+    <form class="ws" role="search" aria-label="Dacha qidirish" (ngSubmit)="search()">
       <!-- Where -->
       <div class="ws__seg ws__seg--where" [class.is-open]="pop() === 'where'" (focusout)="onWhereBlur($event)">
         <span class="ws__icon" aria-hidden="true"><app-icon name="map-pin" [size]="18" /></span>
         <label class="ws__text">
           <span class="ws__label">Qayerga</span>
-          <input name="q" placeholder="Shahar yoki nom" autocomplete="off" role="combobox"
+          <input name="q" placeholder="Hudud yoki nom" autocomplete="off" role="combobox"
             aria-controls="ws-where-list" [attr.aria-expanded]="pop() === 'where'"
             [ngModel]="c().query" (ngModelChange)="store.patch({ query: $event })" (focus)="pop.set('where')" />
         </label>
@@ -37,7 +37,7 @@ type Popover = 'where' | 'guests' | null;
           </button>
         }
         @if (pop() === 'where') {
-          <div class="ws__pop ws__pop--where" id="ws-where-list" role="listbox" aria-label="Shaharlar">
+          <div class="ws__pop ws__pop--where" id="ws-where-list" role="listbox" aria-label="Hududlar">
             <p class="ws__pop-title">Mashhur yo‘nalishlar</p>
             @for (city of cities(); track city.id) {
               <button type="button" role="option" class="ws__city" [attr.aria-selected]="c().query === city.name"
@@ -45,7 +45,7 @@ type Popover = 'where' | 'guests' | null;
                 <img [src]="city.photo" alt="" class="ws__city-img" />
                 <span class="ws__city-text">
                   <span>{{ city.name }}</span>
-                  <span class="meta">{{ city.count }} ta mehmonxona</span>
+                  <span class="meta">{{ city.count }} ta dacha · {{ city.fromTashkentKm }} km</span>
                 </span>
                 @if (c().query === city.name) {
                   <app-icon name="check" [size]="18" />
@@ -93,11 +93,11 @@ type Popover = 'where' | 'guests' | null;
           <div class="ws__pop ws__pop--guests" role="dialog" aria-label="Mehmonlar soni">
             <div class="ws__row">
               <span><span class="ws__row-title">Kattalar</span><span class="meta">13 yoshdan katta</span></span>
-              <app-stepper label="Kattalar" [min]="1" [max]="8" [value]="c().adults" (valueChange)="store.patch({ adults: $event })" />
+              <app-stepper label="Kattalar" [min]="1" [max]="30" [value]="c().adults" (valueChange)="store.patch({ adults: $event })" />
             </div>
             <div class="ws__row">
               <span><span class="ws__row-title">Bolalar</span><span class="meta">2–12 yosh</span></span>
-              <app-stepper label="Bolalar" [min]="0" [max]="6" [value]="c().children" (valueChange)="store.patch({ children: $event })" />
+              <app-stepper label="Bolalar" [min]="0" [max]="20" [value]="c().children" (valueChange)="store.patch({ children: $event })" />
             </div>
             <button type="button" class="btn btn--primary btn--block ws__done" (click)="pop.set(null)">Tayyor</button>
           </div>
@@ -179,7 +179,7 @@ type Popover = 'where' | 'guests' | null;
   `,
 })
 export class WebSearch {
-  protected store = inject(HotelStore);
+  protected store = inject(DachaStore);
   private router = inject(Router);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -195,10 +195,10 @@ export class WebSearch {
   });
   protected activeFilters = computed(() => {
     const c = this.c();
-    return Number(c.minPrice !== PRICE_MIN || c.maxPrice !== PRICE_MAX) + Number(c.type !== 'all');
+    return Number(c.minPrice !== PRICE_MIN || c.maxPrice !== PRICE_MAX) + Number(c.type !== 'all') + c.amenities.length;
   });
   protected cities = computed(() =>
-    CITIES.map((city) => ({ ...city, count: this.store.hotels().filter((h) => h.city === city.id).length })),
+    REGIONS.map((city) => ({ ...city, count: this.store.dachas().filter((h) => h.region === city.id).length })),
   );
 
   day(iso: string) {
@@ -218,7 +218,7 @@ export class WebSearch {
     }
   }
 
-  pickCity(city: City) {
+  pickCity(city: Region) {
     this.store.patch({ query: city.name });
     this.pop.set(null);
   }

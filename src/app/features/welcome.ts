@@ -22,8 +22,8 @@ import { AuthStore } from '../core/state/auth.store';
 
       <div class="welcome__side">
       <div class="welcome__copy">
-        <p class="muted">Toshkentdan Chimyongacha</p>
-        <h1 class="display">Dam olish uchun joy — bir necha bosishda</h1>
+        <p class="muted">Chimyon · Chorvoq · Zomin</p>
+        <h1 class="display">Dacha bron qilish — bir necha bosishda</h1>
       </div>
 
       <button type="button" class="btn btn--primary btn--block" (click)="start()">Boshlash</button>

@@ -1,10 +1,10 @@
-import { Booking, Hotel, LoyaltyAccount, PaymentMethod, User } from '../models';
+import { Booking, Dacha, DateRange, LoyaltyAccount, PaymentMethod, User } from '../models';
 
 /**
  * Data-access contracts. UI and stores depend only on these abstract
  * classes (used as DI tokens). The prototype binds them to local
  * adapters in `local-adapters.ts`; production binds them to HTTP
- * adapters for Exely PMS / booking engine and payment providers.
+ * adapters for our backend (listings, host calendars) and payment providers.
  */
 
 export abstract class AuthRepository {
@@ -18,9 +18,11 @@ export abstract class AuthRepository {
   abstract signOut(): void;
 }
 
-export abstract class HotelRepository {
-  abstract list(): Promise<Hotel[]>;
-  abstract get(id: string): Promise<Hotel | undefined>;
+export abstract class DachaRepository {
+  abstract list(): Promise<Dacha[]>;
+  abstract get(id: string): Promise<Dacha | undefined>;
+  /** Booked or host-blocked dates for every dacha. */
+  abstract busy(): Promise<Record<string, DateRange[]>>;
 }
 
 export type NewBooking = Omit<Booking, 'id' | 'status' | 'createdAt'>;
@@ -32,8 +34,8 @@ export abstract class BookingRepository {
 }
 
 /**
- * Guest stay status from the PMS. Points stay pending until the PMS
- * reports the guest as checked in.
+ * Whether the guest has arrived (confirmed by the host). Points stay
+ * pending until then.
  */
 export abstract class StayStatusSource {
   abstract isCheckedIn(booking: Booking): Promise<boolean>;

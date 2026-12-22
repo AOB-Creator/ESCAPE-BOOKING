@@ -26,10 +26,10 @@ export const routes: Routes = [
     ],
   },
   {
-    path: 'hotel/:id',
+    path: 'dacha/:id',
     canActivate: [signedIn],
-    loadComponent: () => import('./features/hotel-detail').then((m) => m.HotelDetail),
-    title: 'Mehmonxona · Escape',
+    loadComponent: () => import('./features/dacha-detail').then((m) => m.DachaDetail),
+    title: 'Dacha · Escape',
   },
   { path: '**', redirectTo: '' },
 ];

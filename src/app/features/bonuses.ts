@@ -46,7 +46,7 @@ import { LongDatePipe, NumPipe, SumPipe } from '../shared/pipes';
           </li>
           <li class="steps__item">
             <span class="steps__num">2</span>
-            <div><p>Mehmonxonaga joylashing</p><p class="meta">Ball shu paytgacha “kutilmoqda” holatida turadi</p></div>
+            <div><p>Dachaga yetib boring</p><p class="meta">Ball shu paytgacha “kutilmoqda” holatida turadi</p></div>
           </li>
           <li class="steps__item">
             <span class="steps__num">3</span>

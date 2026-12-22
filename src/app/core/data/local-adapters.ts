@@ -1,12 +1,12 @@
 import { Injectable, Provider } from '@angular/core';
-import { Booking, LoyaltyAccount, PaymentMethod, User } from '../models';
-import { todayIso, uid } from '../util/format';
-import { HOTELS } from './mock-data';
+import { Booking, DateRange, LoyaltyAccount, PaymentMethod, User } from '../models';
+import { addDays, parseIso, todayIso, uid } from '../util/format';
+import { DACHAS } from './mock-data';
 import {
   AuthRepository,
   BookingRepository,
   FavoritesRepository,
-  HotelRepository,
+  DachaRepository,
   LoyaltyRepository,
   NewBooking,
   PaymentGateway,
@@ -75,12 +75,32 @@ export class LocalAuthRepository extends AuthRepository {
 }
 
 @Injectable()
-export class LocalHotelRepository extends HotelRepository {
+export class LocalDachaRepository extends DachaRepository {
   async list() {
-    return HOTELS;
+    return DACHAS;
   }
   async get(id: string) {
-    return HOTELS.find((h) => h.id === id);
+    return DACHAS.find((h) => h.id === id);
+  }
+
+  /** Demo host blocks plus every booking stored in this browser. */
+  async busy() {
+    const map: Record<string, DateRange[]> = {};
+    const add = (id: string, r: DateRange) => (map[id] ??= []).push(r);
+    const today = todayIso();
+    const friday = addDays(today, (5 - parseIso(today).getDay() + 7) % 7 || 7);
+    DACHAS.forEach((d, i) => {
+      // Every third dacha is already taken on one of the coming weekends.
+      if (i % 3 === 1) add(d.id, { from: addDays(friday, 7 * (i % 2)), to: addDays(friday, 7 * (i % 2) + 2) });
+    });
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(PREFIX + 'bookings.')) continue;
+      for (const b of read<Booking[]>(key.slice(PREFIX.length), [])) {
+        if (b.status !== 'cancelled') add(b.dachaId, { from: b.checkIn, to: b.checkOut });
+      }
+    }
+    return map;
   }
 }
 
@@ -105,8 +125,8 @@ export class LocalBookingRepository extends BookingRepository {
 }
 
 /**
- * Stand-in for Exely PMS: a guest counts as checked in once the check-in
- * date has arrived, or when marked manually in the demo.
+ * Stand-in for the host's arrival confirmation: a guest counts as arrived
+ * once the check-in date has come, or when marked manually in the demo.
  */
 @Injectable()
 export class LocalStayStatusSource extends StayStatusSource {
@@ -163,7 +183,7 @@ export class FakePaymentGateway extends PaymentGateway {
 
 export const LOCAL_DATA_PROVIDERS: Provider[] = [
   { provide: AuthRepository, useClass: LocalAuthRepository },
-  { provide: HotelRepository, useClass: LocalHotelRepository },
+  { provide: DachaRepository, useClass: LocalDachaRepository },
   { provide: BookingRepository, useClass: LocalBookingRepository },
   LocalStayStatusSource,
   { provide: StayStatusSource, useExisting: LocalStayStatusSource },

@@ -1,30 +1,29 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { CITY_NAMES } from '../core/data/mock-data';
+import { AMENITY_LABELS, REGIONS, REGION_NAMES } from '../core/data/mock-data';
 import { pointsForPayment } from '../core/loyalty';
-import { Room } from '../core/models';
 import { FavoritesStore } from '../core/state/favorites.store';
-import { HotelStore, cheapestRoom, guestsOf } from '../core/state/hotel.store';
+import { DachaStore, guestsOf, stayQuote } from '../core/state/dacha.store';
 import { ToastStore } from '../core/state/toast.store';
-import { addDays, nightsBetween, todayIso } from '../core/util/format';
-import { Icon } from '../shared/icon';
+import { addDays, todayIso } from '../core/util/format';
+import { AMENITY_ICONS, Icon } from '../shared/icon';
 import { NumPipe, SumPipe } from '../shared/pipes';
 import { SiteHeader } from '../shared/site-header';
 import { Stepper } from '../shared/stepper';
 import { BookingSheet } from './booking-sheet';
 
 @Component({
-  selector: 'app-hotel-detail',
+  selector: 'app-dacha-detail',
   imports: [FormsModule, Icon, SumPipe, NumPipe, BookingSheet, SiteHeader, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-site-header />
-    @if (hotel(); as h) {
+    @if (dacha(); as h) {
       <main class="detail">
         <div class="hero only-mobile">
-          <img [src]="h.photos[0]" [alt]="h.name + ' binosi'" class="hero__img" />
+          <img [src]="h.photos[0]" [alt]="h.name" class="hero__img" />
           <div class="hero__actions">
             <button type="button" class="icon-btn icon-btn--lg" aria-label="Orqaga" (click)="back()">
               <app-icon name="chevron-left" [size]="22" />
@@ -52,7 +51,7 @@ import { BookingSheet } from './booking-sheet';
               <h1 class="h1 detail-top__title">{{ h.name }}</h1>
               <p class="muted detail-top__meta">
                 <app-icon name="star" [size]="16" class="filled star" /> {{ h.rating.toFixed(2) }} · {{ h.reviewsCount }} sharh ·
-                {{ place() }}, O‘zbekiston · {{ h.ownership === 'own' ? 'Marmaris tarmog‘i' : 'Hamkor mehmonxona' }}
+                {{ place() }} · Toshkentdan {{ fromTashkent() }} km@if (h.verified) { · Tekshirilgan }
               </p>
             </div>
             <span class="hero__right">
@@ -70,7 +69,7 @@ import { BookingSheet } from './booking-sheet';
         <ul class="gallery only-desktop" aria-label="Rasmlar">
           @for (p of h.photos; track $index; let i = $index; let last = $last) {
             <li class="gallery__item" [class.thumb--more]="last">
-              <img [src]="p" [alt]="i === 0 ? h.name + ' binosi' : ''" />
+              <img [src]="p" [alt]="i === 0 ? h.name : ''" />
               @if (last) {
                 <span>+{{ h.photosTotal - h.photos.length + 1 }} rasm</span>
               }
@@ -82,11 +81,9 @@ import { BookingSheet } from './booking-sheet';
         <article class="detail__sheet">
           <div class="detail__head only-mobile">
             <h1 class="h2">{{ h.name }}</h1>
-            @if (room(); as r) {
-              <p class="detail__price"><span class="price-lg">{{ r.pricePerNight | sum }}</span><span class="muted">/kecha</span></p>
-            }
+            <p class="detail__price"><span class="price-lg">{{ h.pricePerNight | sum }}</span><span class="muted">/kecha</span></p>
           </div>
-          <p class="muted detail__loc only-mobile">{{ place() }}, O‘zbekiston · {{ h.ownership === 'own' ? 'Marmaris tarmog‘i' : 'Hamkor mehmonxona' }}</p>
+          <p class="muted detail__loc only-mobile">{{ place() }} · Toshkentdan {{ fromTashkent() }} km@if (h.verified) { · Tekshirilgan }</p>
           <p class="pill pill--soft points-pill only-mobile">
             <app-icon name="gift" [size]="16" /> Bu bron uchun +{{ points() | num }} ball
           </p>
@@ -102,35 +99,64 @@ import { BookingSheet } from './booking-sheet';
             }
           </ul>
 
-          <section class="section" aria-labelledby="rooms-h">
-            <h2 class="section__title" id="rooms-h">Xonalar</h2>
-            <div class="rooms" role="radiogroup" aria-labelledby="rooms-h">
-              @for (r of h.rooms; track r.id) {
-                @let fits = r.maxGuests >= guests();
-                <button type="button" role="radio" class="room" [class.is-active]="room()?.id === r.id"
-                  [attr.aria-checked]="room()?.id === r.id" [disabled]="!fits" (click)="roomId.set(r.id)">
-                  <span class="room__name">{{ r.name }}</span>
-                  <span class="meta">{{ fits ? r.maxGuests + ' kishigacha' : 'Faqat ' + r.maxGuests + ' kishi uchun' }} · {{ r.areaM2 }} m²</span>
-                  <span class="room__price">{{ r.pricePerNight | sum }}</span>
-                </button>
-              }
-            </div>
+          <section class="section" aria-labelledby="details-h">
+            <h2 class="section__title" id="details-h">Dacha haqida</h2>
+            <ul class="facts">
+              <li class="fact"><app-icon name="users" [size]="16" /> {{ h.maxGuests }} mehmongacha</li>
+              <li class="fact"><app-icon name="door-open" [size]="16" /> {{ h.bedrooms }} yotoqxona</li>
+              <li class="fact"><app-icon name="bed" [size]="16" /> {{ h.beds }} karavot</li>
+              <li class="fact"><app-icon name="bath" [size]="16" /> {{ h.baths }} hammom</li>
+              <li class="fact"><app-icon name="area" [size]="16" /> {{ h.areaM2 }} m²</li>
+            </ul>
+            <p class="desc" [class.desc--clamped]="!expanded()" id="desc">{{ h.description }}</p>
+            <button type="button" class="link-btn" aria-controls="desc" [attr.aria-expanded]="expanded()"
+              (click)="expanded.set(!expanded())">{{ expanded() ? 'Yopish' : 'Batafsil' }}</button>
           </section>
 
-          @if (room(); as r) {
-            <section class="section" aria-labelledby="details-h">
-              <h2 class="section__title" id="details-h">Xona tafsilotlari</h2>
-              <ul class="facts">
-                <li class="fact"><app-icon name="area" [size]="16" /> {{ r.areaM2 }} m²</li>
-                <li class="fact"><app-icon name="user" [size]="16" /> {{ r.maxGuests }} mehmon</li>
-                <li class="fact"><app-icon name="bath" [size]="16" /> {{ r.baths }} hammom</li>
-                <li class="fact"><app-icon name="bed" [size]="16" /> {{ r.beds }} karavot</li>
-              </ul>
-              <p class="desc" [class.desc--clamped]="!expanded()" id="desc">{{ h.description }}</p>
-              <button type="button" class="link-btn" aria-controls="desc" [attr.aria-expanded]="expanded()"
-                (click)="expanded.set(!expanded())">{{ expanded() ? 'Yopish' : 'Batafsil' }}</button>
-            </section>
-          }
+          <section class="section" aria-labelledby="amen-h">
+            <h2 class="section__title" id="amen-h">Qulayliklar</h2>
+            <ul class="amenities">
+              @for (a of h.amenities; track a) {
+                <li class="amenity"><app-icon [name]="amenityIcons[a]" [size]="20" /> {{ amenityLabels[a] }}</li>
+              }
+            </ul>
+          </section>
+
+          <section class="section" aria-labelledby="price-h">
+            <h2 class="section__title" id="price-h">Narxlar</h2>
+            <dl class="rows rows--card">
+              <div class="rows__row"><dt>Ish kunlari</dt><dd>{{ h.pricePerNight | sum }}</dd></div>
+              <div class="rows__row"><dt>Juma va shanba</dt><dd>{{ h.weekendPrice | sum }}</dd></div>
+              <div class="rows__row"><dt>Eng kam muddat</dt><dd>{{ h.minNights }} kecha</dd></div>
+              <div class="rows__row"><dt>Depozit</dt><dd>{{ h.deposit | sum }}</dd></div>
+            </dl>
+            <p class="meta note">Narxlar bir kecha uchun. Depozit kelganda uy egasiga beriladi va ketishda qaytariladi.</p>
+          </section>
+
+          <section class="section" aria-labelledby="rules-h">
+            <h2 class="section__title" id="rules-h">Qoidalar</h2>
+            <ul class="rules">
+              <li><app-icon name="clock" [size]="18" /> Kelish {{ h.checkInTime }} dan, ketish {{ h.checkOutTime }} gacha</li>
+              @for (r of h.rules; track r) {
+                <li><app-icon name="info" [size]="18" /> {{ r }}</li>
+              }
+            </ul>
+          </section>
+
+          <section class="section" aria-labelledby="host-h">
+            <h2 class="section__title" id="host-h">Uy egasi</h2>
+            <div class="host">
+              <span class="avatar-sm host__avatar" aria-hidden="true">{{ h.host.name[0] }}</span>
+              <div>
+                <p class="host__name">{{ h.host.name }}</p>
+                <p class="meta">{{ h.host.since }}-yildan beri · odatda {{ h.host.responseMins }} daqiqada javob beradi</p>
+                @if (h.host.verified) {
+                  <p class="meta host__ok"><app-icon name="shield-check" [size]="16" /> Telefon va pasport tekshirilgan</p>
+                }
+              </div>
+            </div>
+            <p class="meta note">Uy egasining raqami bron tasdiqlangach ko‘rsatiladi.</p>
+          </section>
 
           <section class="section" aria-labelledby="rating-h">
             <h2 class="section__title" id="rating-h">Reyting va sharhlar</h2>
@@ -154,10 +180,8 @@ import { BookingSheet } from './booking-sheet';
         </article>
 
         <aside class="book-card only-desktop" aria-label="Bron qilish">
-          @if (room(); as r) {
-            <p class="book-card__price"><span class="price-lg">{{ r.pricePerNight | sum }}</span><span class="muted"> / kecha</span></p>
-            <p class="meta">{{ r.name }} · {{ r.areaM2 }} m²</p>
-          }
+          <p class="book-card__price"><span class="price-lg">{{ h.pricePerNight | sum }}</span><span class="muted"> / kecha</span></p>
+          <p class="meta">Dam olish kunlari {{ h.weekendPrice | sum }} · kamida {{ h.minNights }} kecha</p>
           <div class="split book-card__dates">
             <label class="split__half split__half--labeled">
               <span class="websearch__label">Kelish</span>
@@ -171,80 +195,89 @@ import { BookingSheet } from './booking-sheet';
           <div class="grid-2">
             <div class="field">
               <span class="field__label field__label--sm">Kattalar</span>
-              <app-stepper label="Kattalar" [min]="1" [max]="8" [value]="store.criteria().adults" (valueChange)="store.patch({ adults: $event })" />
+              <app-stepper label="Kattalar" [min]="1" [max]="30" [value]="store.criteria().adults" (valueChange)="store.patch({ adults: $event })" />
             </div>
             <div class="field">
               <span class="field__label field__label--sm">Bolalar</span>
-              <app-stepper label="Bolalar" [min]="0" [max]="6" [value]="store.criteria().children" (valueChange)="store.patch({ children: $event })" />
+              <app-stepper label="Bolalar" [min]="0" [max]="20" [value]="store.criteria().children" (valueChange)="store.patch({ children: $event })" />
             </div>
           </div>
-          @if (room(); as r) {
-            <dl class="book-card__rows">
-              <div><dt>{{ nights() }} kecha × {{ r.pricePerNight | sum }}</dt><dd>{{ total() | sum }}</dd></div>
-              <div class="book-card__total"><dt>Jami</dt><dd>{{ total() | sum }}</dd></div>
-            </dl>
-          } @else {
-            <p class="error">{{ guests() }} mehmonga mos xona yo‘q</p>
+          <dl class="book-card__rows">
+            @if (quote().weekdayNights) {
+              <div><dt>{{ quote().weekdayNights }} kecha × {{ h.pricePerNight | sum }}</dt><dd>{{ quote().weekdayNights * h.pricePerNight | sum }}</dd></div>
+            }
+            @if (quote().weekendNights) {
+              <div><dt>{{ quote().weekendNights }} dam olish kechasi × {{ h.weekendPrice | sum }}</dt><dd>{{ quote().weekendNights * h.weekendPrice | sum }}</dd></div>
+            }
+            <div class="book-card__total"><dt>Jami</dt><dd>{{ quote().subtotal | sum }}</dd></div>
+          </dl>
+          @if (blocker()) {
+            <p class="error" role="alert">{{ blocker() }}</p>
           }
-          <button type="button" class="btn btn--primary btn--block" [disabled]="!room()" (click)="bookOpen.set(true)">Bron qilish</button>
-          <p class="meta book-card__note"><app-icon name="gift" [size]="16" /> Joylashgach +{{ points() | num }} ball</p>
+          <button type="button" class="btn btn--primary btn--block" [disabled]="!!blocker()" (click)="bookOpen.set(true)">Bron qilish</button>
+          <p class="meta book-card__note"><app-icon name="gift" [size]="16" /> Kelganingizdan keyin +{{ points() | num }} ball</p>
         </aside>
         </div>
         </div>
 
         <div class="bookbar only-mobile">
           <div>
-            <p class="bookbar__total">{{ total() | sum }}</p>
-            <p class="meta">{{ guests() }} mehmon · {{ nights() }} kecha</p>
+            <p class="bookbar__total">{{ quote().subtotal | sum }}</p>
+            <p class="meta" [class.error]="blocker()">{{ blocker() || guests() + ' mehmon · ' + quote().nights + ' kecha' }}</p>
           </div>
-          <button type="button" class="btn btn--primary" [disabled]="!room()" (click)="bookOpen.set(true)">Bron qilish</button>
+          <button type="button" class="btn btn--primary" [disabled]="!!blocker()" (click)="bookOpen.set(true)">Bron qilish</button>
         </div>
       </main>
 
-      @if (room(); as r) {
-        <app-booking-sheet [(open)]="bookOpen" [hotel]="h" [room]="r" />
-      }
-    } @else if (store.hotels().length) {
+      <app-booking-sheet [(open)]="bookOpen" [dacha]="h" />
+    } @else if (store.dachas().length) {
       <main class="page">
         <div class="empty">
-          <h1 class="h3">Mehmonxona topilmadi</h1>
+          <h1 class="h3">Dacha topilmadi</h1>
           <button type="button" class="btn btn--primary" (click)="back()">Orqaga qaytish</button>
         </div>
       </main>
     }
   `,
 })
-export class HotelDetail {
+export class DachaDetail {
   readonly id = input.required<string>();
-  protected store = inject(HotelStore);
+  protected store = inject(DachaStore);
   protected favorites = inject(FavoritesStore);
   private toast = inject(ToastStore);
   private location = inject(Location);
   private router = inject(Router);
 
-  protected hotel = computed(() => this.store.hotels().find((h) => h.id === this.id()));
+  protected readonly amenityLabels = AMENITY_LABELS;
+  protected readonly amenityIcons = AMENITY_ICONS;
+  protected dacha = computed(() => this.store.dachas().find((h) => h.id === this.id()));
   protected guests = computed(() => guestsOf(this.store.criteria()));
-  protected nights = computed(() => {
+  protected quote = computed(() => {
+    const d = this.dacha();
     const c = this.store.criteria();
-    return Math.max(1, nightsBetween(c.checkIn, c.checkOut));
+    return d ? stayQuote(d, c.checkIn, c.checkOut) : { nights: 0, weekdayNights: 0, weekendNights: 0, subtotal: 0, tooShort: true };
   });
-  protected roomId = signal<string | null>(null);
-  protected room = computed<Room | undefined>(() => {
-    const h = this.hotel();
-    if (!h) return undefined;
-    return h.rooms.find((r) => r.id === this.roomId()) ?? cheapestRoom(h, this.guests());
+  /** Why the current selection cannot be booked, or ''. */
+  protected blocker = computed(() => {
+    const d = this.dacha();
+    if (!d) return '';
+    if (this.quote().nights < 1) return 'Sanalarni tanlang';
+    if (this.quote().tooShort) return `Kamida ${d.minNights} kecha bron qilinadi`;
+    if (this.guests() > d.maxGuests) return `Ko‘pi bilan ${d.maxGuests} mehmon sig‘adi`;
+    if (!this.store.isFreeOnCriteria(d.id)) return 'Bu sanalarda band — boshqa sanani tanlang';
+    return '';
   });
-  protected total = computed(() => (this.room()?.pricePerNight ?? 0) * this.nights());
-  protected points = computed(() => pointsForPayment(this.total()));
+  protected points = computed(() => pointsForPayment(this.quote().subtotal));
   protected isFav = computed(() => this.favorites.ids().includes(this.id()));
   protected place = computed(() => {
-    const h = this.hotel();
-    if (!h) return '';
-    const city = CITY_NAMES[h.city];
-    return h.district === city ? city : `${h.district}, ${city}`;
+    const d = this.dacha();
+    if (!d) return '';
+    const region = REGION_NAMES[d.region];
+    return d.village === region ? region : `${d.village}, ${region}`;
   });
+  protected fromTashkent = computed(() => REGIONS.find((r) => r.id === this.dacha()?.region)?.fromTashkentKm ?? 0);
   protected ratingRows = computed(() => {
-    const r = this.hotel()?.ratings;
+    const r = this.dacha()?.ratings;
     if (!r) return [];
     return [
       { label: 'Muloqot', value: r.communication },
@@ -257,13 +290,6 @@ export class HotelDetail {
   protected minOut = computed(() => addDays(this.store.criteria().checkIn, 1));
   protected expanded = signal(false);
   protected bookOpen = signal(false);
-
-  constructor() {
-    effect(() => {
-      this.id();
-      this.roomId.set(null);
-    });
-  }
 
   setCheckIn(v: string) {
     if (!v) return;
@@ -281,11 +307,11 @@ export class HotelDetail {
   }
 
   async share() {
-    const h = this.hotel();
-    if (!h) return;
+    const d = this.dacha();
+    if (!d) return;
     const url = location.href;
     try {
-      if (navigator.share) await navigator.share({ title: h.name, url });
+      if (navigator.share) await navigator.share({ title: d.name, url });
       else {
         await navigator.clipboard.writeText(url);
         this.toast.show('Havola nusxalandi');

@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { PROPERTY_TYPES } from '../core/data/mock-data';
-import { SearchCriteria } from '../core/models';
-import { HotelStore, PRICE_MAX, PRICE_MIN, PRICE_STEP } from '../core/state/hotel.store';
+import { AMENITY_LABELS, DACHA_TYPES, FILTER_AMENITIES } from '../core/data/mock-data';
+import { AmenityId, SearchCriteria } from '../core/models';
+import { DachaStore, PRICE_MAX, PRICE_MIN, PRICE_STEP } from '../core/state/dacha.store';
 import { addDays, formatSum, todayIso } from '../core/util/format';
-import { Icon } from '../shared/icon';
+import { AMENITY_ICONS, Icon } from '../shared/icon';
 import { Stepper } from '../shared/stepper';
 
 const BINS = 26;
@@ -18,15 +18,15 @@ const BINS = 26;
   template: `
     @if (!compact()) {
       <div>
-        <h3 class="h2">Dam olish bir qadam narida</h3>
-        <p class="muted sub">Sizga mos joylarni ko‘rish uchun parametrlarni tanlang</p>
+        <h3 class="h2">Dacha qidirish</h3>
+        <p class="muted sub">Sana, mehmonlar soni va kerakli qulayliklarni tanlang</p>
       </div>
     }
 
     <label class="field">
       <span class="field__label">Joylashuv</span>
       <span class="input input--icon-end">
-        <input [name]="prefix() + 'query'" placeholder="Shahar yoki mehmonxona" [ngModel]="c().query"
+        <input [name]="prefix() + 'query'" placeholder="Hudud yoki dacha nomi" [ngModel]="c().query"
           (ngModelChange)="patch({ query: $event })" autocomplete="off" />
         <app-icon name="search" [size]="18" />
       </span>
@@ -50,16 +50,16 @@ const BINS = 26;
     <div class="grid-2">
       <div class="field">
         <span class="field__label">Kattalar</span>
-        <app-stepper label="Kattalar" [min]="1" [max]="8" [value]="c().adults" (valueChange)="patch({ adults: $event })" />
+        <app-stepper label="Kattalar" [min]="1" [max]="30" [value]="c().adults" (valueChange)="patch({ adults: $event })" />
       </div>
       <div class="field">
         <span class="field__label">Bolalar</span>
-        <app-stepper label="Bolalar" [min]="0" [max]="6" [value]="c().children" (valueChange)="patch({ children: $event })" />
+        <app-stepper label="Bolalar" [min]="0" [max]="20" [value]="c().children" (valueChange)="patch({ children: $event })" />
       </div>
     </div>
 
     <fieldset class="field">
-      <legend class="field__label">Narx oralig‘i (1 kecha)</legend>
+      <legend class="field__label">Narx oralig‘i (ish kuni, 1 kecha)</legend>
       <div class="histogram" aria-hidden="true">
         @for (b of bars(); track $index) {
           <span class="histogram__bar" [class.is-in]="b.inRange" [style.height.%]="b.h"></span>
@@ -97,6 +97,18 @@ const BINS = 26;
         }
       </div>
     </fieldset>
+
+    <fieldset class="field">
+      <legend class="field__label">Qulayliklar</legend>
+      <div class="chip-wrap">
+        @for (a of amenities; track a) {
+          @let on = c().amenities.includes(a);
+          <button type="button" class="chip" [class.is-active]="on" [attr.aria-pressed]="on" (click)="toggleAmenity(a)">
+            <app-icon [name]="amenityIcons[a]" [size]="16" /> {{ amenityLabels[a] }}
+          </button>
+        }
+      </div>
+    </fieldset>
   `,
   styles: `
     .sub { margin: 4px 0 0; }
@@ -121,7 +133,7 @@ const BINS = 26;
   `,
 })
 export class SearchFilters {
-  private store = inject(HotelStore);
+  private store = inject(DachaStore);
   readonly c = model.required<SearchCriteria>({ alias: 'criteria' });
   /** Hides the intro heading (sidebar use). */
   readonly compact = input(false);
@@ -131,11 +143,14 @@ export class SearchFilters {
   protected readonly PRICE_MIN = PRICE_MIN;
   protected readonly PRICE_MAX = PRICE_MAX;
   protected readonly PRICE_STEP = PRICE_STEP;
-  protected readonly types = PROPERTY_TYPES;
+  protected readonly types = DACHA_TYPES;
+  protected readonly amenities = FILTER_AMENITIES;
+  protected readonly amenityLabels = AMENITY_LABELS;
+  protected readonly amenityIcons = AMENITY_ICONS;
   protected readonly today = todayIso();
   protected minCheckOut = computed(() => addDays(this.c().checkIn, 1));
 
-  /** Price distribution of all rooms, smoothed — bars inside the range are dark. */
+  /** Price distribution of all dachas, smoothed — bars inside the range are dark. */
   protected bars = computed(() => {
     const prices = this.store.allPrices();
     const width = (PRICE_MAX - PRICE_MIN) / BINS;
@@ -154,6 +169,11 @@ export class SearchFilters {
 
   patch(p: Partial<SearchCriteria>) {
     this.c.update((c) => ({ ...c, ...p }));
+  }
+
+  toggleAmenity(a: AmenityId) {
+    const list = this.c().amenities;
+    this.patch({ amenities: list.includes(a) ? list.filter((x) => x !== a) : [...list, a] });
   }
 
   setCheckIn(checkIn: string) {
