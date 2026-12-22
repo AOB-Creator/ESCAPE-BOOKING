@@ -379,7 +379,7 @@ export class ListingForm {
     if (!files.length) return;
     this.uploading.set(true);
     try {
-      const urls = await Promise.all(files.map((f) => compressImage(f)));
+      const urls = await Promise.all(files.map(async (f) => this.host.uploadPhoto(await compressImage(f))));
       this.d.photos = [...this.d.photos, ...urls];
     } catch (err) {
       this.toast.show((err as Error).message);
@@ -429,7 +429,7 @@ export class ListingForm {
     };
     this.busy.set(true);
     try {
-      await this.host.save(dacha);
+      await this.host.save(dacha, !prev);
       this.toast.show(prev ? 'O‘zgarishlar saqlandi' : 'E’lon tekshiruvga yuborildi');
       this.router.navigateByUrl('/host');
     } catch (err) {

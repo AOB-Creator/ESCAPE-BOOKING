@@ -1,0 +1,80 @@
+import type { Booking, Dacha, ListingStatus, User } from '../../../src/app/core/models';
+import { bookings, dachas, users } from '../db/schema';
+
+type DachaRow = typeof dachas.$inferSelect;
+type BookingRow = typeof bookings.$inferSelect;
+type UserRow = typeof users.$inferSelect;
+
+export function toDacha(r: DachaRow): Dacha {
+  return {
+    ...r.content,
+    id: r.id,
+    region: r.region as Dacha['region'],
+    type: r.type as Dacha['type'],
+    maxGuests: r.maxGuests,
+    pricePerNight: r.pricePerNight,
+    weekendPrice: r.weekendPrice,
+    minNights: r.minNights,
+    ownerId: r.ownerId ?? undefined,
+    status: r.status as ListingStatus,
+    createdAt: r.createdAt.toISOString(),
+  };
+}
+
+export function toRow(d: Dacha): typeof dachas.$inferInsert {
+  return {
+    id: d.id,
+    ownerId: d.ownerId ?? null,
+    status: d.status ?? 'review',
+    region: d.region,
+    type: d.type,
+    maxGuests: d.maxGuests,
+    pricePerNight: d.pricePerNight,
+    weekendPrice: d.weekendPrice,
+    minNights: d.minNights,
+    content: {
+      name: d.name,
+      village: d.village,
+      description: d.description,
+      photos: d.photos,
+      photosTotal: d.photosTotal,
+      bedrooms: d.bedrooms,
+      beds: d.beds,
+      baths: d.baths,
+      areaM2: d.areaM2,
+      deposit: d.deposit,
+      checkInTime: d.checkInTime,
+      checkOutTime: d.checkOutTime,
+      amenities: d.amenities,
+      rules: d.rules,
+      host: d.host,
+      verified: d.verified,
+      rating: d.rating,
+      reviewsCount: d.reviewsCount,
+      ratings: d.ratings,
+    },
+  };
+}
+
+export function toBooking(r: BookingRow): Booking {
+  return {
+    id: r.id,
+    userId: r.userId,
+    dachaId: r.dachaId,
+    checkIn: r.checkIn,
+    checkOut: r.checkOut,
+    nights: r.nights,
+    guests: r.guests,
+    subtotal: r.subtotal,
+    pointsUsed: r.pointsUsed,
+    paid: r.paid,
+    pointsEarned: r.pointsEarned,
+    paymentMethod: r.paymentMethod as Booking['paymentMethod'],
+    status: r.status as Booking['status'],
+    createdAt: r.createdAt.toISOString(),
+  };
+}
+
+export function toUser(r: UserRow): User & { role: string } {
+  return { id: r.id, phone: r.phone, name: r.name, role: r.role, createdAt: r.createdAt.toISOString() };
+}

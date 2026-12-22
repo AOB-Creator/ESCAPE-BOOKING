@@ -1,0 +1,37 @@
+# Local stack: PostgreSQL + API.  Run from the repository root:
+#   docker compose -f server/docker-compose.yml up --build
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: escape
+      POSTGRES_USER: escape
+      POSTGRES_PASSWORD: escape
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U escape']
+      interval: 2s
+      retries: 30
+
+  api:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - '3000:3000'
+    environment:
+      DATABASE_URL: postgres://escape:escape@db:5432/escape
+      JWT_SECRET: change-me-to-a-long-random-string
+      DEMO_MODE: 'true'
+      CORS_ORIGINS: http://localhost:4200
+      PUBLIC_URL: http://localhost:3000
+    volumes:
+      - uploads:/app/uploads
+
+volumes:
+  pgdata:
+  uploads:

@@ -208,19 +208,31 @@ export class HostDashboard {
     return formatPhone(p);
   }
 
-  async setStatus(d: Dacha, status: ListingStatus) {
-    await this.host.setStatus(d.id, status);
-    this.toast.show(status === 'published' ? 'E’lon faol — qidiruvda ko‘rinadi' : 'E’lon to‘xtatildi');
+  setStatus(d: Dacha, status: ListingStatus) {
+    return this.run(
+      () => this.host.setStatus(d.id, status),
+      status === 'published' ? 'E’lon faol — qidiruvda ko‘rinadi' : 'E’lon to‘xtatildi',
+    );
   }
 
-  async arrive(b: HostBooking) {
-    await this.host.confirmArrival(b.booking.id);
-    this.toast.show('Tasdiqlandi. Mehmonga bonus ballari berildi');
+  arrive(b: HostBooking) {
+    return this.run(() => this.host.confirmArrival(b.booking.id), 'Tasdiqlandi. Mehmonga bonus ballari berildi');
   }
 
-  async remove() {
+  remove() {
     const d = this.toRemove();
     this.toRemove.set(null);
-    if (d) await this.host.remove(d.id);
+    if (d) return this.run(() => this.host.remove(d.id), 'E’lon o‘chirildi');
+    return Promise.resolve();
+  }
+
+  /** Runs a server action and reports the outcome. */
+  private async run(action: () => Promise<unknown>, done: string) {
+    try {
+      await action();
+      this.toast.show(done);
+    } catch (err) {
+      this.toast.show((err as Error).message);
+    }
   }
 }

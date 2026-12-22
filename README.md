@@ -22,6 +22,60 @@ Node.js 20.19+ / 22.12+ kerak (Angular 21).
 
 **Demo kirish:** istalgan raqam, SMS kod — `1234`.
 
+Ilova ikki rejimda ishlaydi:
+
+| Rejim | Qanday yoqiladi | Ma’lumot qayerda |
+| --- | --- | --- |
+| Demo | `npm start`, `npm run build` (sukut) | Brauzerning localStorage’ida — har bir qurilmada alohida |
+| Server | `npx ng serve -c api`, `npx ng build -c production,api` | `server/` dagi API va PostgreSQL — hamma uchun umumiy |
+
+Server manzili `src/environments/environment.api.ts` da (`apiUrl`). Server rejimida avval serverni ishga tushiring (pastda).
+
+## Server (`server/`)
+
+Node.js + Fastify + PostgreSQL (Drizzle ORM). Narx, band sanalar va ballarni server hisoblaydi — brauzerdan kelgan
+summaga ishonilmaydi. Narx qoidalari ilova bilan bitta fayldan olinadi (`src/app/core/pricing.ts`, `loyalty.ts`).
+
+```bash
+cd server
+npm install
+npm run dev        # http://localhost:3000, baza: ichki PGlite (./.data), o‘rnatish shart emas
+npm test           # API testlari (auth, bron, bir vaqtdagi bronlar, ballar, uy egasi, admin, rasm yuklash)
+```
+
+PostgreSQL bilan (Docker, repo ildizidan):
+
+```bash
+docker compose -f server/docker-compose.yml up --build    # API :3000 + PostgreSQL 17
+```
+
+Sozlamalar — `server/.env.example`. Productionda albatta: `NODE_ENV=production`, uzun `JWT_SECRET`,
+`DEMO_MODE=false`, haqiqiy `DATABASE_URL`, `CORS_ORIGINS` (sayt manzili), `PUBLIC_URL`, `ADMIN_PHONES`.
+
+| Endpoint | Vazifasi |
+| --- | --- |
+| `POST /api/auth/code`, `POST /api/auth/verify` | SMS kod (5 daqiqa, 5 urinish, qayta yuborish 1 daqiqadan keyin) → JWT (30 kun) |
+| `GET/PATCH /api/me` | Profil, ism |
+| `GET /api/dachas`, `/api/dachas/:id`, `/api/dachas/busy` | Faol dachalar va band sanalar (ochiq) |
+| `GET/POST /api/bookings` | Mehmon bronlari; bron tranzaksiya ichida, dacha qatori qulflanadi — ikki kishi bir kechani ololmaydi |
+| `GET /api/loyalty`, `GET/PUT /api/favorites` | Ballar (yozuvlar jurnalidan hisoblanadi), sevimlilar |
+| `POST /api/uploads` | Rasm yuklash (JPG/PNG/WEBP, 5 MB gacha) |
+| `/api/host/listings…`, `/api/host/bookings…` | Uy egasi: e’lonlar, kalendar, bronlar, “Mehmon keldi” |
+| `GET /api/admin/listings`, `POST /api/admin/listings/:id/approve` | Moderatsiya (`ADMIN_PHONES` dagi raqamlar) |
+
+Demo rejimda (`DEMO_MODE=true`) kod har doim `1234`, uy egasi e’lonini o‘zi tasdiqlay oladi, mehmon “yetib keldim”
+deya oladi. Productionda bular o‘chadi: e’lonni admin tasdiqlaydi, kelishni uy egasi tasdiqlaydi.
+Uy egasi tasdiqlamasa, ketish kuni kelganda bron avtomatik yakunlanadi va ballar beriladi.
+
+**Hali ulanmagan (shartnoma va kalitlar kerak):**
+
+- To‘lov — `server/src/lib/payments.ts` dagi `FakePayments` har to‘lovni qabul qiladi. Payme / Click / Uzum
+  merchant callback’lari orqali ulanadi.
+- SMS — `SMS_PROVIDER=console` kodni logga yozadi. `eskiz` adapteri Eskiz.uz hujjatlari asosida yozilgan,
+  jonli akkauntda sinalmagan.
+- Rasmlar — `server/uploads` papkasiga yoziladi. Bir nechta server yoki serverless hostingda S3-mos saqlash kerak
+  (`server/src/lib/storage.ts`).
+
 ## Ekranlar
 
 | Yo‘l | Ekran |
@@ -41,14 +95,13 @@ Node.js 20.19+ / 22.12+ kerak (Angular 21).
 ## Uy egasi kabineti (`src/app/core/state/host.store.ts`)
 
 - Istalgan foydalanuvchi profil yoki yuqori menyudagi “Uy egasi” orqali dacha joylay oladi.
-- Yangi e’lon “Tekshiruvda” holatida bo‘ladi va qidiruvda ko‘rinmaydi; jamoa tasdiqlagach “Faol” bo‘ladi
-  (prototipda “Demo: tasdiqlash” tugmasi). Faol e’lonni to‘xtatish va qayta yoqish mumkin.
+- Yangi e’lon “Tekshiruvda” holatida bo‘ladi va qidiruvda ko‘rinmaydi; admin tasdiqlagach “Faol” bo‘ladi
+  (demo rejimda “Demo: tasdiqlash” tugmasi). Faol e’lonni to‘xtatish va qayta yoqish mumkin.
 - Kalendarda yopilgan kunlar mehmonlar uchun band hisoblanadi.
 - Xizmat haqi — brondan 10% (`COMMISSION`); uy egasiga mehmon to‘lagan summaning 90% i tushadi.
   Ball bilan berilgan chegirma platforma hisobidan.
 - “Mehmon keldi” tasdig‘i mehmonning kutilayotgan ballarini balansga o‘tkazadi.
-- Rasmlar brauzerda kichraytiriladi (JPEG, 1280px). Prototipda localStorage’da saqlanadi — haqiqiy tizimda
-  fayl serveri (S3 va h.k.) kerak.
+- Rasmlar brauzerda kichraytiriladi (JPEG, 1280px). Server rejimida serverga yuklanadi, demo rejimida localStorage’da.
 
 ## Dacha qoidalari (`src/app/core/state/dacha.store.ts`)
 
@@ -71,15 +124,12 @@ UI faqat `src/app/core/data/repositories.ts` dagi abstrakt klasslarga bog‘lang
 
 - `AuthRepository` — SMS kod yuborish/tekshirish
 - `DachaRepository` — dachalar ro‘yxati va band sanalar (uy egalari kalendari)
-- `HostRepository` — uy egasining e’lonlari, kalendar yopilgan kunlari, bronlari, kelganini tasdiqlash
-- `BookingRepository` — bronlar
-- `StayStatusSource` — mehmon yetib kelganini bildiradi (uy egasi tasdig‘i)
+- `HostRepository` — uy egasining e’lonlari, rasm yuklash, kalendar yopilgan kunlari, bronlari, kelganini tasdiqlash
+- `BookingRepository` — bronlar: narx, to‘lov va ballarni ma’lumot manbai hisoblaydi
 - `LoyaltyRepository`, `FavoritesRepository`
-- `PaymentGateway` — Payme, Click, Uzum, Uzcard/Humo
 
-Prototipda ular `local-adapters.ts` dagi localStorage adapterlariga ulangan (`app.config.ts` → `LOCAL_DATA_PROVIDERS`).
-Haqiqiy API ga o‘tish uchun HTTP adapterlar yozib, shu provider ro‘yxatini almashtirish kifoya.
-Prototipda kelish sanasi kelganda (yoki “Demo: yetib keldim” bosilganda) ball balansga o‘tadi.
+`app.config.ts` ularni `apiUrl` bo‘lsa `http-adapters.ts` ga (server), bo‘lmasa `local-adapters.ts` ga (demo) ulaydi.
+Demo rejimda kelish sanasi kelganda (yoki “Demo: yetib keldim” bosilganda) ball balansga o‘tadi.
 Ba’zi dachalar namunaviy ravishda yaqin dam olish kunlariga band qilib qo‘yilgan.
 
 Rasmlar hozircha Unsplash’dan olingan namunalar (`mock-data.ts` → `PHOTOS`); dachalarning haqiqiy rasmlari bilan almashtiring.

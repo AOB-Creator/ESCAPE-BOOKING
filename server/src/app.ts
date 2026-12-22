@@ -1,0 +1,88 @@
+import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
+import fastifyStatic from '@fastify/static';
+import Fastify, { FastifyReply, FastifyRequest } from 'fastify';
+import { resolve } from 'node:path';
+import { ZodError } from 'zod';
+import type { Config } from './config';
+import type { Db } from './db/client';
+import { ApiError } from './lib/errors';
+import { verifyToken } from './lib/auth';
+import type { PaymentProvider } from './lib/payments';
+import type { SmsSender } from './lib/sms';
+import type { FileStorage } from './lib/storage';
+import { adminRoutes } from './routes/admin';
+import { authRoutes } from './routes/auth';
+import { guestRoutes } from './routes/guest';
+import { hostRoutes } from './routes/host';
+import { publicRoutes } from './routes/public';
+
+export interface Deps {
+  config: Config;
+  db: Db;
+  sms: SmsSender;
+  payments: PaymentProvider;
+  storage: FileStorage;
+}
+
+export interface Session {
+  userId: string;
+  role: string;
+}
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    session: Session | null;
+  }
+  interface FastifyInstance {
+    deps: Deps;
+    /** preHandler: 401 unless signed in. */
+    requireUser: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+    /** preHandler: 403 unless admin. */
+    requireAdmin: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+  }
+}
+
+export async function buildApp(deps: Deps) {
+  const app = Fastify({ logger: process.env.NODE_ENV !== 'test' && { level: 'info' }, bodyLimit: 1_000_000 });
+  app.decorate('deps', deps);
+  app.decorateRequest('session', null);
+
+  await app.register(cors, { origin: deps.config.corsOrigins, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] });
+  await app.register(multipart, { limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
+  await app.register(fastifyStatic, { root: resolve(deps.config.uploadDir), prefix: '/uploads/', decorateReply: false });
+
+  app.addHook('onRequest', async (req) => {
+    const header = req.headers.authorization;
+    if (!header?.startsWith('Bearer ')) return;
+    const claims = await verifyToken(header.slice(7), deps.config.jwtSecret);
+    if (claims) req.session = { userId: claims.sub, role: claims.role };
+  });
+
+  app.decorate('requireUser', async (req: FastifyRequest) => {
+    if (!req.session) throw new ApiError(401, 'Avval tizimga kiring', 'unauthorized');
+  });
+  app.decorate('requireAdmin', async (req: FastifyRequest) => {
+    if (!req.session) throw new ApiError(401, 'Avval tizimga kiring', 'unauthorized');
+    if (req.session.role !== 'admin') throw new ApiError(403, 'Faqat administrator uchun', 'forbidden');
+  });
+
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof ApiError) return reply.status(err.status).send({ error: err.code, message: err.message });
+    if (err instanceof ZodError) {
+      return reply.status(400).send({ error: 'validation', message: 'Ma’lumotlar noto‘g‘ri', issues: err.issues });
+    }
+    const status = (err as { statusCode?: number }).statusCode;
+    if (status && status < 500) return reply.status(status).send({ error: 'bad_request', message: (err as Error).message });
+    req.log.error(err);
+    return reply.status(500).send({ error: 'server_error', message: 'Serverda xatolik. Keyinroq urinib ko‘ring' });
+  });
+
+  app.get('/api/health', async () => ({ ok: true, demo: deps.config.demo }));
+  await app.register(authRoutes, { prefix: '/api' });
+  await app.register(publicRoutes, { prefix: '/api' });
+  await app.register(guestRoutes, { prefix: '/api' });
+  await app.register(hostRoutes, { prefix: '/api/host' });
+  await app.register(adminRoutes, { prefix: '/api/admin' });
+  return app;
+}

@@ -1,0 +1,8 @@
+**/node_modules
+dist
+.angular
+server/dist
+server/.data
+server/uploads
+server/.env
+.git

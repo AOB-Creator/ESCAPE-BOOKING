@@ -1,7 +1,5 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
-import { LocalStayStatusSource } from '../data/local-adapters';
-import { BookingRepository, PaymentGateway, StayStatusSource } from '../data/repositories';
-import { priceBreakdown } from '../loyalty';
+import { BookingRepository } from '../data/repositories';
 import { Booking, Dacha, PaymentMethod } from '../models';
 import { DachaStore, isFree, stayQuote } from './dacha.store';
 import { AuthStore } from './auth.store';
@@ -19,8 +17,6 @@ export interface BookingDraft {
 @Injectable({ providedIn: 'root' })
 export class BookingStore {
   private repo = inject(BookingRepository);
-  private payments = inject(PaymentGateway);
-  private stays = inject(StayStatusSource);
   private auth = inject(AuthStore);
   private loyalty = inject(LoyaltyStore);
   private dachas = inject(DachaStore);
@@ -31,70 +27,59 @@ export class BookingStore {
 
   constructor() {
     effect(() => {
-      const user = this.auth.user();
-      if (!user) return this.bookings.set([]);
-      this.repo.list(user.id).then((list) => {
-        this.bookings.set(list);
-        this.syncStatuses();
-      });
+      this.auth.user();
+      this.reload();
     });
   }
 
+  /**
+   * Checks what we can in the browser for quick feedback; the data source
+   * prices the stay, takes payment and gives points.
+   */
   async book(d: BookingDraft): Promise<{ ok: true; booking: Booking } | { ok: false; error: string }> {
     const user = this.auth.user();
     if (!user) return { ok: false, error: 'Avval tizimga kiring' };
-    await this.loyalty.ready();
-
     const quote = stayQuote(d.dacha, d.checkIn, d.checkOut);
     if (quote.nights < 1) return { ok: false, error: 'Sanalarni tekshiring' };
     if (quote.tooShort) return { ok: false, error: `Kamida ${d.dacha.minNights} kecha bron qilinadi` };
     if (d.guests > d.dacha.maxGuests) return { ok: false, error: `Ko‘pi bilan ${d.dacha.maxGuests} mehmon` };
-    await this.dachas.refreshBusy();
     if (!isFree(this.dachas.busy()[d.dacha.id], d.checkIn, d.checkOut)) {
       return { ok: false, error: 'Bu sanalarda dacha band. Boshqa sanani tanlang' };
     }
-    const price = priceBreakdown(quote.subtotal, this.loyalty.balance(), d.usePoints);
-
-    const payment = await this.payments.pay(d.paymentMethod, price.paid, d.dacha.id);
-    if (!payment.ok) return { ok: false, error: payment.error ?? 'To‘lov amalga oshmadi' };
-
-    const booking = await this.repo.create({
-      userId: user.id,
-      dachaId: d.dacha.id,
-      checkIn: d.checkIn,
-      checkOut: d.checkOut,
-      nights: quote.nights,
-      guests: d.guests,
-      subtotal: price.subtotal,
-      pointsUsed: price.pointsUsed,
-      paid: price.paid,
-      pointsEarned: price.pointsEarned,
-      paymentMethod: d.paymentMethod,
-    });
-    await this.loyalty.spend(price.pointsUsed, d.dacha.name, booking.id);
-    await this.loyalty.addPending(price.pointsEarned, d.dacha.name, booking.id);
-    this.bookings.update((list) => [booking, ...list]);
-    await this.dachas.refreshBusy();
-    await this.syncStatuses();
-    return { ok: true, booking };
-  }
-
-  /** Pulls arrival status (host confirmation later) and credits points for arrived guests. */
-  async syncStatuses() {
-    for (const b of this.bookings().filter((x) => x.status === 'pending')) {
-      if (await this.stays.isCheckedIn(b)) await this.complete(b);
+    try {
+      const booking = await this.repo.create(user.id, {
+        dachaId: d.dacha.id,
+        checkIn: d.checkIn,
+        checkOut: d.checkOut,
+        guests: d.guests,
+        usePoints: d.usePoints,
+        paymentMethod: d.paymentMethod,
+      });
+      this.bookings.update((list) => [booking, ...list]);
+      await Promise.all([this.loyalty.refresh(), this.dachas.refreshBusy()]);
+      return { ok: true, booking };
+    } catch (err) {
+      // Someone may have taken the dates meanwhile.
+      this.dachas.refreshBusy();
+      return { ok: false, error: (err as Error).message };
     }
   }
 
-  /** Prototype only: simulate the host confirming arrival. */
-  async demoCheckIn(b: Booking) {
-    if (this.stays instanceof LocalStayStatusSource) this.stays.markCheckedIn(b.id);
-    await this.syncStatuses();
+  /** Reloads bookings (arrivals complete there) and the points they released. */
+  async reload() {
+    const user = this.auth.user();
+    if (!user) return this.bookings.set([]);
+    try {
+      this.bookings.set(await this.repo.list(user.id));
+      await this.loyalty.refresh();
+    } catch {
+      /* offline: keep what we have */
+    }
   }
 
-  private async complete(b: Booking) {
-    const done = await this.repo.update({ ...b, status: 'completed' });
-    await this.loyalty.credit(b.id);
-    this.bookings.update((list) => list.map((x) => (x.id === b.id ? done : x)));
+  /** Demo only: act as if the host confirmed arrival. */
+  async demoCheckIn(b: Booking) {
+    await this.repo.demoArrive(b);
+    await this.reload();
   }
 }

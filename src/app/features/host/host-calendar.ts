@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HostStore } from '../../core/state/host.store';
+import { ToastStore } from '../../core/state/toast.store';
 import { isWeekendNight } from '../../core/state/dacha.store';
 import { addDays, parseIso, toIso, todayIso } from '../../core/util/format';
 import { Icon } from '../../shared/icon';
@@ -98,6 +99,7 @@ interface Day {
 export class HostCalendar {
   readonly id = input.required<string>();
   protected host = inject(HostStore);
+  private toast = inject(ToastStore);
   protected readonly weekdays = WEEKDAYS;
   protected offset = signal(0);
   protected blocks = signal<string[]>([]);
@@ -164,6 +166,11 @@ export class HostCalendar {
     const list = this.blocks();
     const next = day.state === 'blocked' ? list.filter((d) => d !== day.iso) : [...list, day.iso];
     this.blocks.set(next);
-    await this.host.setBlocks(this.id(), next);
+    try {
+      await this.host.setBlocks(this.id(), next);
+    } catch (err) {
+      this.blocks.set(list);
+      this.toast.show((err as Error).message);
+    }
   }
 }

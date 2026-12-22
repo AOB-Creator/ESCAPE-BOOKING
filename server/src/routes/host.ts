@@ -1,0 +1,155 @@
+import { randomUUID } from 'node:crypto';
+import { and, asc, eq, gte, inArray, ne } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { Dacha, HostBooking } from '../../../src/app/core/models';
+import { todayIso } from '../../../src/app/core/util/format';
+import { blocks, bookings, dachas, users } from '../db/schema';
+import { badRequest, forbidden, notFound } from '../lib/errors';
+import { toBooking, toDacha, toRow } from '../lib/mappers';
+import { completeBooking, completeFinishedStays } from '../services/bookings';
+
+const AMENITIES = ['pool', 'heatedPool', 'sauna', 'mangal', 'tapchan', 'wifi', 'kitchen', 'parking', 'billiards', 'karaoke', 'playground', 'fireplace', 'mountainView', 'river'] as const;
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const money = z.number().int().min(0).max(50_000_000);
+
+/** What a host may set. Rating, verification and status are ours. */
+export const listingBody = z
+  .object({
+    name: z.string().trim().min(3).max(60),
+    region: z.enum(['chimyon', 'chorvoq', 'bostonliq', 'zomin', 'parkent']),
+    village: z.string().trim().min(2).max(40),
+    type: z.enum(['dacha', 'kottej', 'villa', 'shale']),
+    maxGuests: z.number().int().min(1).max(40),
+    bedrooms: z.number().int().min(1).max(15),
+    beds: z.number().int().min(1).max(30),
+    baths: z.number().int().min(1).max(10),
+    areaM2: z.number().int().min(10).max(5000),
+    pricePerNight: money.min(100_000),
+    weekendPrice: money.min(100_000),
+    minNights: z.number().int().min(1).max(14),
+    deposit: money,
+    checkInTime: time,
+    checkOutTime: time,
+    amenities: z.array(z.enum(AMENITIES)).max(AMENITIES.length),
+    rules: z.array(z.string().trim().min(1).max(120)).max(10),
+    description: z.string().trim().min(40).max(800),
+    photos: z.array(z.string().url().regex(/^https?:\/\//)).min(3).max(8),
+  })
+  .refine((d) => d.weekendPrice >= d.pricePerNight, { message: 'Dam olish kuni narxi ish kuni narxidan kam bo‘lmasin', path: ['weekendPrice'] });
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export async function hostRoutes(app: FastifyInstance) {
+  const { db, config } = app.deps;
+  app.addHook('preHandler', app.requireUser);
+
+  /** Loads a listing the caller owns. */
+  async function own(id: string, userId: string) {
+    const [row] = await db.select().from(dachas).where(eq(dachas.id, id));
+    if (!row || row.status === 'deleted') throw notFound('E’lon topilmadi');
+    if (row.ownerId !== userId) throw forbidden();
+    return row;
+  }
+
+  app.get('/listings', async (req) => {
+    const rows = await db
+      .select()
+      .from(dachas)
+      .where(and(eq(dachas.ownerId, req.session!.userId), ne(dachas.status, 'deleted')))
+      .orderBy(asc(dachas.createdAt));
+    return rows.map(toDacha);
+  });
+
+  app.post('/listings', async (req, reply) => {
+    const body = listingBody.parse(req.body);
+    const [user] = await db.select().from(users).where(eq(users.id, req.session!.userId));
+    const dacha: Dacha = {
+      ...body,
+      id: 'd_' + randomUUID().slice(0, 12),
+      verified: false,
+      rating: 0,
+      reviewsCount: 0,
+      ratings: { communication: 0, cleanliness: 0, location: 0, value: 0 },
+      photosTotal: body.photos.length,
+      host: { name: user.name || 'Uy egasi', since: new Date().getFullYear(), verified: false, responseMins: 30 },
+      ownerId: user.id,
+      status: 'review',
+    };
+    const [row] = await db.insert(dachas).values(toRow(dacha)).returning();
+    return reply.status(201).send(toDacha(row));
+  });
+
+  app.put<{ Params: { id: string } }>('/listings/:id', async (req) => {
+    const prev = toDacha(await own(req.params.id, req.session!.userId));
+    const body = listingBody.parse(req.body);
+    const next: Dacha = { ...prev, ...body, photosTotal: body.photos.length };
+    const row = toRow(next);
+    const [saved] = await db
+      .update(dachas)
+      .set({ ...row, id: undefined, ownerId: undefined, status: undefined, updatedAt: new Date() })
+      .where(eq(dachas.id, prev.id))
+      .returning();
+    return toDacha(saved);
+  });
+
+  app.patch<{ Params: { id: string } }>('/listings/:id/status', async (req) => {
+    const { status } = z.object({ status: z.enum(['published', 'paused']) }).parse(req.body);
+    const row = await own(req.params.id, req.session!.userId);
+    // Going live the first time needs our check; in demo mode hosts approve themselves.
+    if (status === 'published' && row.status === 'review' && !config.demo) throw forbidden('E’lon hali tekshiruvda');
+    const [saved] = await db.update(dachas).set({ status, updatedAt: new Date() }).where(eq(dachas.id, row.id)).returning();
+    return toDacha(saved);
+  });
+
+  app.delete<{ Params: { id: string } }>('/listings/:id', async (req) => {
+    const row = await own(req.params.id, req.session!.userId);
+    // Soft delete: past bookings still point at it.
+    await db.update(dachas).set({ status: 'deleted', updatedAt: new Date() }).where(eq(dachas.id, row.id));
+    await db.delete(blocks).where(eq(blocks.dachaId, row.id));
+    return { ok: true };
+  });
+
+  app.get<{ Params: { id: string } }>('/listings/:id/blocks', async (req) => {
+    const row = await own(req.params.id, req.session!.userId);
+    const rows = await db.select().from(blocks).where(and(eq(blocks.dachaId, row.id), gte(blocks.day, todayIso()))).orderBy(asc(blocks.day));
+    return rows.map((r) => r.day);
+  });
+
+  app.put<{ Params: { id: string } }>('/listings/:id/blocks', async (req) => {
+    const row = await own(req.params.id, req.session!.userId);
+    const days = [...new Set(z.object({ days: z.array(isoDate).max(366) }).parse(req.body).days)].filter((d) => d >= todayIso());
+    await db.transaction(async (tx) => {
+      await tx.delete(blocks).where(eq(blocks.dachaId, row.id));
+      if (days.length) await tx.insert(blocks).values(days.map((day) => ({ dachaId: row.id, day })));
+    });
+    return days.sort();
+  });
+
+  app.get('/bookings', async (req) => {
+    await completeFinishedStays(db);
+    const mine = await db.select({ id: dachas.id }).from(dachas).where(eq(dachas.ownerId, req.session!.userId));
+    if (!mine.length) return [];
+    const rows = await db
+      .select({ b: bookings, name: users.name, phone: users.phone })
+      .from(bookings)
+      .innerJoin(users, eq(users.id, bookings.userId))
+      .where(and(inArray(bookings.dachaId, mine.map((m) => m.id)), ne(bookings.status, 'cancelled')))
+      .orderBy(asc(bookings.checkIn));
+    return rows.map<HostBooking>((r) => ({
+      booking: toBooking(r.b),
+      guestName: r.name || 'Mehmon',
+      guestPhone: r.phone,
+      arrived: r.b.status === 'completed',
+    }));
+  });
+
+  app.post<{ Params: { id: string } }>('/bookings/:id/arrived', async (req) => {
+    const [b] = await db.select().from(bookings).where(eq(bookings.id, req.params.id));
+    if (!b) throw notFound('Bron topilmadi');
+    await own(b.dachaId, req.session!.userId);
+    if (b.checkIn > todayIso() && !config.demo) throw badRequest('Mehmon hali kelmagan: kelish sanasi ' + b.checkIn);
+    await completeBooking(db, b.id);
+    return { ok: true };
+  });
+}

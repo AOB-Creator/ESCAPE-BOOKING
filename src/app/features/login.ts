@@ -121,7 +121,13 @@ export class Login {
   async sendCode() {
     if (!this.phoneValid()) return this.error.set('Raqamni to‘liq kiriting');
     this.busy.set(true);
-    const res = await this.auth.requestCode('+998' + this.digits());
+    let res: { demoCode?: string };
+    try {
+      res = await this.auth.requestCode('+998' + this.digits());
+    } catch (err) {
+      this.busy.set(false);
+      return this.error.set((err as Error).message);
+    }
     this.busy.set(false);
     this.demoCode.set(res.demoCode);
     this.error.set('');
@@ -132,14 +138,19 @@ export class Login {
     this.busy.set(true);
     const res = await this.auth.verify('+998' + this.digits(), this.code);
     this.busy.set(false);
-    if (!res.ok) return this.error.set('Kod noto‘g‘ri. Qayta urinib ko‘ring');
+    if (!res.ok) return this.error.set(res.error ?? 'Kod noto‘g‘ri. Qayta urinib ko‘ring');
     if (res.needsName) return this.go('name', () => this.nameInput());
     this.finish();
   }
 
   async register() {
     this.busy.set(true);
-    await this.auth.register('+998' + this.digits(), this.name);
+    try {
+      await this.auth.register('+998' + this.digits(), this.name);
+    } catch (err) {
+      this.busy.set(false);
+      return this.error.set((err as Error).message);
+    }
     this.busy.set(false);
     this.finish();
   }

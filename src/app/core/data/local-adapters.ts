@@ -1,21 +1,20 @@
 import { Injectable, Provider } from '@angular/core';
-import { Booking, Dacha, DateRange, HostBooking, LoyaltyAccount, PaymentMethod, User } from '../models';
+import { priceBreakdown } from '../loyalty';
+import { Booking, Dacha, DateRange, HostBooking, ListingStatus, LoyaltyAccount, PointsEntry, User } from '../models';
+import { isFree, stayQuote } from '../pricing';
 import { addDays, parseIso, todayIso, uid } from '../util/format';
 import { DACHAS } from './mock-data';
 import {
   AuthRepository,
   BookingRepository,
+  BookingRequest,
+  DachaRepository,
   FavoritesRepository,
   HostRepository,
-  DachaRepository,
   LoyaltyRepository,
-  NewBooking,
-  PaymentGateway,
-  PaymentResult,
-  StayStatusSource,
 } from './repositories';
 
-/** Prototype-only: everything lives in localStorage. */
+/** Demo mode: everything lives in this browser's localStorage. */
 const PREFIX = 'escape.';
 const DEMO_CODE = '1234';
 const latency = (ms = 250) => new Promise<void>((r) => setTimeout(r, ms));
@@ -117,39 +116,102 @@ export class LocalDachaRepository extends DachaRepository {
   }
 }
 
-@Injectable()
-export class LocalBookingRepository extends BookingRepository {
-  async list(userId: string) {
-    return read<Booking[]>('bookings.' + userId, []);
-  }
-
-  async create(data: NewBooking) {
-    await latency(400);
-    const booking: Booking = { ...data, id: uid('b_'), status: 'pending', createdAt: new Date().toISOString() };
-    write('bookings.' + data.userId, [booking, ...(await this.list(data.userId))]);
-    return booking;
-  }
-
-  async update(booking: Booking) {
-    const all = await this.list(booking.userId);
-    write('bookings.' + booking.userId, all.map((b) => (b.id === booking.id ? booking : b)));
-    return booking;
-  }
+/** Points ledger kept per user (demo). */
+function loyaltyOf(userId: string): LoyaltyAccount {
+  const saved = read<LoyaltyAccount | null>('loyalty.' + userId, null);
+  if (saved) return saved;
+  const account: LoyaltyAccount = {
+    balance: 100,
+    pending: 0,
+    lifetime: 100,
+    history: [{ id: uid('p_'), kind: 'bonus', points: 100, title: 'Xush kelibsiz bonusi', date: new Date().toISOString() }],
+  };
+  write('loyalty.' + userId, account);
+  return account;
 }
 
-/**
- * Stand-in for the host's arrival confirmation: a guest counts as arrived
- * once the check-in date has come, or when marked manually in the demo.
- */
+function addEntry(userId: string, kind: PointsEntry['kind'], points: number, title: string, bookingId: string) {
+  if (points <= 0) return;
+  const a = loyaltyOf(userId);
+  const entry: PointsEntry = { id: uid('p_'), kind, points, title, bookingId, date: new Date().toISOString() };
+  write('loyalty.' + userId, {
+    ...a,
+    balance: a.balance - (kind === 'spent' ? points : 0),
+    pending: a.pending + (kind === 'pending' ? points : 0),
+    history: [entry, ...a.history],
+  });
+}
+
+/** Moves a booking's pending points into the balance. */
+function creditPoints(userId: string, bookingId: string) {
+  const a = loyaltyOf(userId);
+  const entry = a.history.find((e) => e.bookingId === bookingId && e.kind === 'pending');
+  if (!entry) return;
+  write('loyalty.' + userId, {
+    balance: a.balance + entry.points,
+    pending: a.pending - entry.points,
+    lifetime: a.lifetime + entry.points,
+    history: a.history.map((e) => (e === entry ? { ...e, kind: 'earned', date: new Date().toISOString() } : e)),
+  });
+}
+
+const arrivedIds = () => read<string[]>('demoCheckedIn', []);
+
 @Injectable()
-export class LocalStayStatusSource extends StayStatusSource {
-  async isCheckedIn(booking: Booking) {
-    return booking.checkIn <= todayIso() || read<string[]>('demoCheckedIn', []).includes(booking.id);
+export class LocalBookingRepository extends BookingRepository {
+  private dachas = new LocalDachaRepository();
+
+  /** A guest counts as arrived once check-in day comes or the host confirms. */
+  async list(userId: string) {
+    const arrived = arrivedIds();
+    const list = read<Booking[]>('bookings.' + userId, []);
+    let changed = false;
+    const next = list.map((b) => {
+      if (b.status !== 'pending' || (b.checkIn > todayIso() && !arrived.includes(b.id))) return b;
+      changed = true;
+      creditPoints(userId, b.id);
+      return { ...b, status: 'completed' as const };
+    });
+    if (changed) write('bookings.' + userId, next);
+    return next;
   }
 
-  /** Demo helper — not part of the contract. */
-  markCheckedIn(bookingId: string) {
-    write('demoCheckedIn', [...read<string[]>('demoCheckedIn', []), bookingId]);
+  async create(userId: string, req: BookingRequest) {
+    await latency(700);
+    const dacha = await this.dachas.get(req.dachaId);
+    if (!dacha) throw new Error('Dacha topilmadi');
+    const quote = stayQuote(dacha, req.checkIn, req.checkOut);
+    if (quote.nights < 1) throw new Error('Sanalarni tekshiring');
+    if (quote.tooShort) throw new Error(`Kamida ${dacha.minNights} kecha bron qilinadi`);
+    if (req.guests > dacha.maxGuests) throw new Error(`Ko‘pi bilan ${dacha.maxGuests} mehmon`);
+    if (!isFree((await this.dachas.busy())[dacha.id], req.checkIn, req.checkOut)) {
+      throw new Error('Bu sanalarda dacha band. Boshqa sanani tanlang');
+    }
+    const price = priceBreakdown(quote.subtotal, loyaltyOf(userId).balance, req.usePoints);
+    const booking: Booking = {
+      id: uid('b_'),
+      userId,
+      dachaId: dacha.id,
+      checkIn: req.checkIn,
+      checkOut: req.checkOut,
+      nights: quote.nights,
+      guests: req.guests,
+      subtotal: price.subtotal,
+      pointsUsed: price.pointsUsed,
+      paid: price.paid,
+      pointsEarned: price.pointsEarned,
+      paymentMethod: req.paymentMethod,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    write('bookings.' + userId, [booking, ...read<Booking[]>('bookings.' + userId, [])]);
+    addEntry(userId, 'spent', price.pointsUsed, dacha.name, booking.id);
+    addEntry(userId, 'pending', price.pointsEarned, dacha.name, booking.id);
+    return booking;
+  }
+
+  async demoArrive(b: Booking) {
+    write('demoCheckedIn', [...new Set([...arrivedIds(), b.id])]);
   }
 }
 
@@ -159,7 +221,27 @@ export class LocalHostRepository extends HostRepository {
     return hostListings().filter((d) => d.ownerId === ownerId);
   }
 
-  async save(dacha: Dacha) {
+  async create(dacha: Dacha) {
+    return this.put({ ...dacha, status: 'review' });
+  }
+
+  async update(dacha: Dacha) {
+    const prev = hostListings().find((d) => d.id === dacha.id);
+    return this.put({ ...dacha, status: prev?.status ?? 'review' });
+  }
+
+  /** Demo: the host may approve their own listing. */
+  async setStatus(id: string, status: ListingStatus) {
+    const d = hostListings().find((x) => x.id === id);
+    if (!d) throw new Error('E’lon topilmadi');
+    return this.put({ ...d, status });
+  }
+
+  async uploadPhoto(dataUrl: string) {
+    return dataUrl;
+  }
+
+  private async put(dacha: Dacha) {
     await latency(300);
     const all = hostListings();
     const next = all.some((d) => d.id === dacha.id) ? all.map((d) => (d.id === dacha.id ? dacha : d)) : [dacha, ...all];
@@ -186,7 +268,7 @@ export class LocalHostRepository extends HostRepository {
 
   async bookings(dachaIds: string[]): Promise<HostBooking[]> {
     const users = read<User[]>('users', []);
-    const arrived = read<string[]>('demoCheckedIn', []);
+    const arrived = arrivedIds();
     return allBookings()
       .filter((b) => dachaIds.includes(b.dachaId) && b.status !== 'cancelled')
       .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
@@ -201,30 +283,16 @@ export class LocalHostRepository extends HostRepository {
       });
   }
 
+  /** Marks arrival; the guest's points are credited on their next load. */
   async confirmArrival(bookingId: string) {
-    write('demoCheckedIn', [...new Set([...read<string[]>('demoCheckedIn', []), bookingId])]);
+    write('demoCheckedIn', [...new Set([...arrivedIds(), bookingId])]);
   }
 }
 
 @Injectable()
 export class LocalLoyaltyRepository extends LoyaltyRepository {
   async get(userId: string): Promise<LoyaltyAccount> {
-    return read<LoyaltyAccount | null>('loyalty.' + userId, null) ?? this.welcome(userId);
-  }
-
-  async save(userId: string, account: LoyaltyAccount) {
-    write('loyalty.' + userId, account);
-  }
-
-  private welcome(userId: string): LoyaltyAccount {
-    const account: LoyaltyAccount = {
-      balance: 100,
-      pending: 0,
-      lifetime: 100,
-      history: [{ id: uid('p_'), kind: 'bonus', points: 100, title: 'Xush kelibsiz bonusi', date: new Date().toISOString() }],
-    };
-    write('loyalty.' + userId, account);
-    return account;
+    return loyaltyOf(userId);
   }
 }
 
@@ -238,23 +306,11 @@ export class LocalFavoritesRepository extends FavoritesRepository {
   }
 }
 
-/** Simulates Payme / Click / Uzum / card checkout. */
-@Injectable()
-export class FakePaymentGateway extends PaymentGateway {
-  async pay(_method: PaymentMethod, amount: number): Promise<PaymentResult> {
-    await latency(700);
-    return amount >= 0 ? { ok: true, transactionId: uid('tx_') } : { ok: false, error: 'Noto‘g‘ri summa' };
-  }
-}
-
 export const LOCAL_DATA_PROVIDERS: Provider[] = [
   { provide: AuthRepository, useClass: LocalAuthRepository },
   { provide: DachaRepository, useClass: LocalDachaRepository },
   { provide: BookingRepository, useClass: LocalBookingRepository },
-  LocalStayStatusSource,
-  { provide: StayStatusSource, useExisting: LocalStayStatusSource },
   { provide: LoyaltyRepository, useClass: LocalLoyaltyRepository },
   { provide: FavoritesRepository, useClass: LocalFavoritesRepository },
   { provide: HostRepository, useClass: LocalHostRepository },
-  { provide: PaymentGateway, useClass: FakePaymentGateway },
 ];

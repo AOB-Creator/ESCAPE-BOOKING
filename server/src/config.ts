@@ -1,0 +1,55 @@
+/** All settings come from environment variables (see .env.example). */
+process.env.TZ ||= 'Asia/Tashkent';
+
+const env = process.env;
+const isProd = env.NODE_ENV === 'production';
+
+function list(v: string | undefined): string[] {
+  return (v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+export interface Config {
+  port: number;
+  /** Postgres URL. Empty → embedded PGlite (dev and tests). */
+  databaseUrl: string;
+  /** PGlite data folder, or 'memory://' for a throwaway database. */
+  pgliteDir: string;
+  jwtSecret: string;
+  /**
+   * Demo shortcuts: SMS code is always 1234, hosts can approve their own
+   * listings, guests can mark their own arrival. Never enable in production.
+   */
+  demo: boolean;
+  corsOrigins: string[];
+  /** Public base URL of this server, used for uploaded photo links. */
+  publicUrl: string;
+  uploadDir: string;
+  sms: { provider: 'console' | 'eskiz'; eskizEmail: string; eskizPassword: string; eskizFrom: string };
+  /** Phones that get the admin role on login (+998XXXXXXXXX). */
+  adminPhones: string[];
+}
+
+export function loadConfig(overrides: Partial<Config> = {}): Config {
+  const demo = env.DEMO_MODE ? env.DEMO_MODE === 'true' : !isProd;
+  const jwtSecret = env.JWT_SECRET ?? (isProd ? '' : 'dev-only-secret-change-me');
+  if (!jwtSecret) throw new Error('JWT_SECRET is required in production');
+  const port = Number(env.PORT ?? 3000);
+  return {
+    port,
+    databaseUrl: env.DATABASE_URL ?? '',
+    pgliteDir: env.PGLITE_DIR ?? './.data/pglite',
+    jwtSecret,
+    demo,
+    corsOrigins: list(env.CORS_ORIGINS ?? 'http://localhost:4200'),
+    publicUrl: (env.PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, ''),
+    uploadDir: env.UPLOAD_DIR ?? './uploads',
+    sms: {
+      provider: env.SMS_PROVIDER === 'eskiz' ? 'eskiz' : 'console',
+      eskizEmail: env.ESKIZ_EMAIL ?? '',
+      eskizPassword: env.ESKIZ_PASSWORD ?? '',
+      eskizFrom: env.ESKIZ_FROM ?? '4546',
+    },
+    adminPhones: list(env.ADMIN_PHONES),
+    ...overrides,
+  };
+}

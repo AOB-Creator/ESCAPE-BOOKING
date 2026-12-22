@@ -6,12 +6,9 @@ import { AuthStore } from './auth.store';
 import { BookingStore } from './booking.store';
 import { DachaStore } from './dacha.store';
 
-/** Platform fee taken from each booking; the rest goes to the host. */
-export const COMMISSION = 0.1;
+import { hostPayout } from '../pricing';
 
-export function hostPayout(subtotal: number): number {
-  return Math.round(subtotal * (1 - COMMISSION));
-}
+export { COMMISSION, hostPayout } from '../pricing';
 
 @Injectable({ providedIn: 'root' })
 export class HostStore {
@@ -56,14 +53,19 @@ export class HostStore {
     return this.listings().find((d) => d.id === id);
   }
 
-  async save(dacha: Dacha) {
-    await this.repo.save(dacha);
+  /** Creates the listing when `isNew`, otherwise updates it. */
+  async save(dacha: Dacha, isNew: boolean) {
+    await (isNew ? this.repo.create(dacha) : this.repo.update(dacha));
     await Promise.all([this.load(), this.dachas.reload()]);
   }
 
   async setStatus(id: string, status: ListingStatus) {
-    const d = this.byId(id);
-    if (d) await this.save({ ...d, status });
+    await this.repo.setStatus(id, status);
+    await Promise.all([this.load(), this.dachas.reload()]);
+  }
+
+  uploadPhoto(dataUrl: string) {
+    return this.repo.uploadPhoto(dataUrl);
   }
 
   async remove(id: string) {
@@ -84,6 +86,6 @@ export class HostStore {
     await this.repo.confirmArrival(bookingId);
     await this.load();
     // Credits points right away if the guest is signed in here (demo).
-    await this.guestBookings.syncStatuses();
+    await this.guestBookings.reload();
   }
 }

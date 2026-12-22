@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node"],
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": ["src", "test", "drizzle.config.ts", "../src/app/core/pricing.ts", "../src/app/core/loyalty.ts", "../src/app/core/models.ts", "../src/app/core/util/format.ts", "../src/app/core/data/mock-data.ts"]
+}

@@ -1,14 +1,15 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 import { routes } from './app.routes';
+import { environment } from '../environments/environment';
+import { HTTP_DATA_PROVIDERS } from './core/data/http-adapters';
 import { LOCAL_DATA_PROVIDERS } from './core/data/local-adapters';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding(), withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
-    // Prototype adapters (localStorage). Replace with HTTP adapters for
-    // our listings backend and Payme, Click, Uzum, Uzcard/Humo.
-    ...LOCAL_DATA_PROVIDERS,
+    // Our server when `apiUrl` is set, otherwise the in-browser demo.
+    ...(environment.apiUrl ? HTTP_DATA_PROVIDERS : LOCAL_DATA_PROVIDERS),
   ],
 };

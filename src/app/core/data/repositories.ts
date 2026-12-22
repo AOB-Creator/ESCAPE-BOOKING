@@ -1,17 +1,17 @@
-import { Booking, Dacha, DateRange, HostBooking, LoyaltyAccount, PaymentMethod, User } from '../models';
+import { Booking, Dacha, DateRange, HostBooking, ListingStatus, LoyaltyAccount, PaymentMethod, User } from '../models';
 
 /**
  * Data-access contracts. UI and stores depend only on these abstract
- * classes (used as DI tokens). The prototype binds them to local
- * adapters in `local-adapters.ts`; production binds them to HTTP
- * adapters for our backend (listings, host calendars) and payment providers.
+ * classes (used as DI tokens). `local-adapters.ts` keeps everything in the
+ * browser (demo); `http-adapters.ts` talks to our server (`/server`).
+ * Methods reject with an `Error` whose message can be shown to the user.
  */
 
 export abstract class AuthRepository {
   /** Sends an SMS code. Resolves with a hint only in the prototype. */
   abstract requestCode(phone: string): Promise<{ demoCode?: string }>;
-  /** Verifies the code; returns the user or `null` for a new phone number. */
-  abstract verifyCode(phone: string, code: string): Promise<{ ok: boolean; user: User | null }>;
+  /** Verifies the code; `user` is `null` while the account still needs a name. */
+  abstract verifyCode(phone: string, code: string): Promise<{ ok: boolean; user: User | null; error?: string }>;
   abstract register(phone: string, name: string): Promise<User>;
   abstract updateUser(user: User): Promise<User>;
   abstract currentUser(): User | null;
@@ -28,8 +28,12 @@ export abstract class DachaRepository {
 /** Host cabinet: listings, calendar blocks and incoming bookings. */
 export abstract class HostRepository {
   abstract listings(ownerId: string): Promise<Dacha[]>;
-  /** Creates or updates a listing. Rejects with a readable message. */
-  abstract save(dacha: Dacha): Promise<Dacha>;
+  /** New listings start in review. */
+  abstract create(dacha: Dacha): Promise<Dacha>;
+  abstract update(dacha: Dacha): Promise<Dacha>;
+  abstract setStatus(id: string, status: ListingStatus): Promise<Dacha>;
+  /** Stores a compressed photo (data URL) and returns the URL to keep in the listing. */
+  abstract uploadPhoto(dataUrl: string): Promise<string>;
   abstract remove(id: string): Promise<void>;
   /** Days (ISO) the host closed by hand. */
   abstract blocks(dachaId: string): Promise<string[]>;
@@ -39,38 +43,32 @@ export abstract class HostRepository {
   abstract confirmArrival(bookingId: string): Promise<void>;
 }
 
-export type NewBooking = Omit<Booking, 'id' | 'status' | 'createdAt'>;
-
-export abstract class BookingRepository {
-  abstract list(userId: string): Promise<Booking[]>;
-  abstract create(booking: NewBooking): Promise<Booking>;
-  abstract update(booking: Booking): Promise<Booking>;
+export interface BookingRequest {
+  dachaId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  usePoints: boolean;
+  paymentMethod: PaymentMethod;
 }
 
 /**
- * Whether the guest has arrived (confirmed by the host). Points stay
- * pending until then.
+ * Bookings are priced, paid and given their points by the data source
+ * (our server), never by the browser.
  */
-export abstract class StayStatusSource {
-  abstract isCheckedIn(booking: Booking): Promise<boolean>;
+export abstract class BookingRepository {
+  /** Also completes stays whose guest has arrived. */
+  abstract list(userId: string): Promise<Booking[]>;
+  abstract create(userId: string, req: BookingRequest): Promise<Booking>;
+  /** Demo only: mark the guest as arrived without the host. */
+  abstract demoArrive(booking: Booking): Promise<void>;
 }
 
 export abstract class LoyaltyRepository {
   abstract get(userId: string): Promise<LoyaltyAccount>;
-  abstract save(userId: string, account: LoyaltyAccount): Promise<void>;
 }
 
 export abstract class FavoritesRepository {
   abstract list(userId: string): Promise<string[]>;
   abstract save(userId: string, ids: string[]): Promise<void>;
-}
-
-export interface PaymentResult {
-  ok: boolean;
-  transactionId?: string;
-  error?: string;
-}
-
-export abstract class PaymentGateway {
-  abstract pay(method: PaymentMethod, amount: number, reference: string): Promise<PaymentResult>;
 }

@@ -14,10 +14,10 @@ export class AuthStore {
   }
 
   /** `needsName` is true when the phone number is new. */
-  async verify(phone: string, code: string): Promise<{ ok: boolean; needsName: boolean }> {
+  async verify(phone: string, code: string): Promise<{ ok: boolean; needsName: boolean; error?: string }> {
     const res = await this.repo.verifyCode(phone, code);
     if (res.ok && res.user) this.user.set(res.user);
-    return { ok: res.ok, needsName: res.ok && !res.user };
+    return { ok: res.ok, needsName: res.ok && !res.user, error: res.error };
   }
 
   async register(phone: string, name: string) {
