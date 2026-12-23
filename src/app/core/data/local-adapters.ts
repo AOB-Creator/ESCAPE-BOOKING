@@ -1,3 +1,4 @@
+import { fuzzPoint } from '../geo';
 import { Injectable, Provider } from '@angular/core';
 import { priceBreakdown } from '../loyalty';
 import { AdminBooking, AdminListing, AdminStats, Booking, Dacha, DateRange, HostBooking, ListingStatus, LoyaltyAccount, PointsEntry, User } from '../models';
@@ -111,7 +112,10 @@ function allBookings(): Booking[] {
 @Injectable()
 export class LocalDachaRepository extends DachaRepository {
   async list() {
-    return everyListing().filter((d) => d.status === 'published');
+    // Same as the server: guests who have not booked see an approximate point.
+    return everyListing()
+      .filter((d) => d.status === 'published')
+      .map((d) => (d.location ? { ...d, location: fuzzPoint(d.id, d.location) } : d));
   }
   async get(id: string) {
     return (await this.list()).find((h) => h.id === id);
@@ -194,7 +198,11 @@ export class LocalBookingRepository extends BookingRepository {
       return { ...b, status: 'completed' as const };
     });
     if (changed) write('bookings.' + userId, next);
-    return next;
+    const places = new Map(everyListing().map((d) => [d.id, d.location]));
+    return next.map((b) => {
+      const location = b.status === 'pending' || b.status === 'completed' ? places.get(b.dachaId) : undefined;
+      return location ? { ...b, location } : b;
+    });
   }
 
   async create(userId: string, req: BookingRequest) {

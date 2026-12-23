@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { REGION_NAMES } from '../core/data/mock-data';
+import { navigatorLinks } from '../core/geo';
 import { guestCancelQuote, policyTimeline } from '../core/cancellation';
 import { Booking } from '../core/models';
 import { AuthStore } from '../core/state/auth.store';
@@ -77,6 +78,14 @@ import { LongDatePipe, NumPipe, RangePipe, SumPipe } from '../shared/pipes';
                   }
                 }
               </div>
+              @if (b.location) {
+                <div class="booking__route">
+                  <span class="meta"><app-icon name="map-pin" [size]="15" /> Aniq manzil ochildi</span>
+                  <a class="btn btn--primary btn--sm" [href]="routeWeb(b)" target="_blank" rel="noopener" (click)="openNavigator($event, b)">
+                    <app-icon name="navigation" [size]="16" /> Yandex Navigator
+                  </a>
+                </div>
+              }
               @if (b.status === 'cancelled' && b.cancelReason) {
                 <p class="meta booking__reason">Sabab: {{ b.cancelReason }}</p>
               }
@@ -135,6 +144,9 @@ import { LongDatePipe, NumPipe, RangePipe, SumPipe } from '../shared/pipes';
     .booking__foot .pill { white-space: nowrap; }
     .booking__actions { display: flex; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
     .booking__reason { margin: 8px 0 0; }
+    .booking__route { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .booking__route .meta { display: inline-flex; align-items: center; gap: 6px; }
+    .booking__route .btn { display: inline-flex; align-items: center; gap: 8px; }
     .policy { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 18px; }
     .policy__row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; color: var(--muted); }
     .policy__row + .policy__row { border-top: 1px solid var(--border); }
@@ -226,6 +238,25 @@ export class Bookings {
 
   dacha(b: Booking) {
     return this.map().get(b.dachaId);
+  }
+
+  routeWeb(b: Booking) {
+    return b.location ? navigatorLinks(b.location).web : '';
+  }
+
+  /**
+   * Phones: open the Yandex Navigator app; if it is not installed the page is still visible a moment
+   * later, so open the route in Yandex Maps instead. Computers follow the link to Yandex Maps.
+   */
+  openNavigator(e: MouseEvent, b: Booking) {
+    if (!b.location || !matchMedia('(pointer: coarse)').matches) return;
+    e.preventDefault();
+    const links = navigatorLinks(b.location);
+    const fallback = setTimeout(() => {
+      if (document.visibilityState === 'visible') location.href = links.web;
+    }, 1600);
+    document.addEventListener('visibilitychange', () => clearTimeout(fallback), { once: true });
+    location.href = links.app;
   }
 
   place(b: Booking) {

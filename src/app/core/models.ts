@@ -170,6 +170,8 @@ export interface Booking {
   cancelReason?: string;
   /** Amount returned to the guest. */
   refund?: number;
+  /** Exact map point of the dacha: only on paid bookings (pending, completed). */
+  location?: LatLng;
 }
 
 export type PointsEntryKind = 'earned' | 'spent' | 'pending' | 'bonus';

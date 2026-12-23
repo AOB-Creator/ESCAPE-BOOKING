@@ -36,7 +36,17 @@ export async function guestRoutes(app: FastifyInstance) {
       .where(and(eq(bookings.userId, req.session!.userId), ne(bookings.status, 'expired')))
       .orderBy(desc(bookings.createdAt));
     const links = await checkoutLinks(db, rows.filter((r) => r.status === 'awaiting_payment').map((r) => r.id));
-    return rows.map((r) => ({ ...toBooking(r), ...(links.has(r.id) ? { checkoutUrl: links.get(r.id) } : {}) }));
+    // Paid bookings get the exact point, for directions.
+    const paidIds = [...new Set(rows.filter((r) => r.status === 'pending' || r.status === 'completed').map((r) => r.dachaId))];
+    const places = new Map(
+      paidIds.length
+        ? (await db.select({ id: dachas.id, content: dachas.content }).from(dachas).where(inArray(dachas.id, paidIds))).map((d) => [d.id, d.content.location])
+        : [],
+    );
+    return rows.map((r) => {
+      const location = r.status === 'pending' || r.status === 'completed' ? places.get(r.dachaId) : undefined;
+      return { ...toBooking(r), ...(links.has(r.id) ? { checkoutUrl: links.get(r.id) } : {}), ...(location ? { location } : {}) };
+    });
   });
 
   app.post('/bookings', async (req, reply) => {

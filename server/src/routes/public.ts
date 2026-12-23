@@ -2,7 +2,12 @@ import { and, eq, or } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { dachas } from '../db/schema';
 import { notFound } from '../lib/errors';
+import { fuzzPoint } from '../../../src/app/core/geo';
+import type { Dacha } from '../../../src/app/core/models';
 import { toDacha } from '../lib/mappers';
+
+/** Guests who have not booked see an approximate point (see fuzzPoint). */
+const forPublic = (d: Dacha): Dacha => (d.location ? { ...d, location: fuzzPoint(d.id, d.location) } : d);
 import { busyMap } from '../services/bookings';
 
 export async function publicRoutes(app: FastifyInstance) {
@@ -10,7 +15,7 @@ export async function publicRoutes(app: FastifyInstance) {
 
   app.get('/dachas', async () => {
     const rows = await db.select().from(dachas).where(eq(dachas.status, 'published')).orderBy(dachas.createdAt);
-    return rows.map(toDacha);
+    return rows.map((r) => forPublic(toDacha(r)));
   });
 
   app.get('/dachas/busy', async () => busyMap(db));
@@ -22,6 +27,7 @@ export async function publicRoutes(app: FastifyInstance) {
       .from(dachas)
       .where(and(eq(dachas.id, req.params.id), me ? or(eq(dachas.status, 'published'), eq(dachas.ownerId, me)) : eq(dachas.status, 'published')));
     if (!row || row.status === 'deleted') throw notFound('Dacha topilmadi');
-    return toDacha(row);
+    // The owner sees their own exact point.
+    return row.ownerId && row.ownerId === me ? toDacha(row) : forPublic(toDacha(row));
   });
 }

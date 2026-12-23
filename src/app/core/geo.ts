@@ -36,3 +36,36 @@ export function shortSum(v: number): string {
   }
   return `${Math.round(v / 1000)} ming`;
 }
+
+/**
+ * The point guests see before booking: moved 120–300 m in a direction fixed per dacha, then
+ * rounded to ~100 m. The 700 m area circle drawn around it still covers the real spot, but its
+ * centre no longer gives the gate away. Stable per id, so the circle does not jump around.
+ */
+export function fuzzPoint(id: string, p: LatLng): LatLng {
+  let h = 2166136261;
+  for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const angle = ((h >>> 0) % 360) * (Math.PI / 180);
+  const metres = 120 + ((h >>> 9) % 181);
+  const dLat = (metres * Math.cos(angle)) / 111_320;
+  const dLng = (metres * Math.sin(angle)) / (111_320 * Math.cos((p.lat * Math.PI) / 180));
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  return { lat: r(p.lat + dLat), lng: r(p.lng + dLng) };
+}
+
+/** Distance in metres (haversine), for tests and sanity checks. */
+export function metresBetween(a: LatLng, b: LatLng): number {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(s));
+}
+
+/** Route to a point: the Yandex Navigator app on phones, Yandex Maps in the browser otherwise. */
+export function navigatorLinks(p: LatLng) {
+  return {
+    app: `yandexnavi://build_route_on_map?lat_to=${p.lat}&lon_to=${p.lng}`,
+    web: `https://yandex.uz/maps/?rtext=~${p.lat},${p.lng}&rtt=auto`,
+  };
+}

@@ -1,3 +1,4 @@
+import { metresBetween } from '../../src/app/core/geo';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -143,6 +144,12 @@ describe('demo mode', () => {
     assert.equal(acc.pending, 0);
     const mine = (await app.inject({ url: '/api/bookings', headers: auth })).json();
     assert.equal(mine[0].checkoutUrl, b.checkoutUrl);
+    assert.equal(mine[0].location, undefined, 'no exact point before payment');
+    const exact = { lat: 41.548, lng: 70.012 };
+    for (const shown of [(await app.inject('/api/dachas/chimyon-tog-dachasi')).json().location, (await app.inject('/api/dachas')).json().find((d: { id: string }) => d.id === 'chimyon-tog-dachasi').location]) {
+      const off = metresBetween(exact, shown);
+      assert.ok(off > 60 && off < 400, `public point is approximate, ${Math.round(off)} m off`);
+    }
 
     // A forged webhook is refused.
     const forged = await app.inject({
@@ -158,6 +165,7 @@ describe('demo mode', () => {
     const paid = (await app.inject({ url: '/api/bookings', headers: auth })).json()[0];
     assert.equal(paid.status, 'pending');
     assert.equal(paid.checkoutUrl, undefined);
+    assert.deepEqual(paid.location, exact, 'paid booking carries the exact point');
     acc = (await app.inject({ url: '/api/loyalty', headers: auth })).json();
     assert.equal(acc.balance, 100);
     assert.equal(acc.pending, 300);
@@ -250,7 +258,9 @@ describe('demo mode', () => {
     assert.equal(created.statusCode, 201, created.body);
     const d = created.json();
     assert.deepEqual(d.location, { lat: 41.5512, lng: 70.0211 });
-    assert.deepEqual((await app.inject('/api/dachas/chimyon-tog-dachasi')).json().location, { lat: 41.548, lng: 70.012 }, 'seeded dachas have points');
+    assert.ok((await app.inject('/api/dachas/chimyon-tog-dachasi')).json().location, 'seeded dachas have points');
+    const ownView = (await app.inject({ url: `/api/dachas/${d.id}`, headers: host })).json();
+    assert.deepEqual(ownView.location, { lat: 41.5512, lng: 70.0211 }, 'the owner sees the exact point');
     assert.equal(d.status, 'review');
     assert.equal(d.host.name, 'Sardor');
     assert.equal((await app.inject('/api/dachas')).json().length, 9, 'not public while in review');
