@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { HostStore } from '../../core/state/host.store';
+import { COMMISSION, HostStore } from '../../core/state/host.store';
 import { ToastStore } from '../../core/state/toast.store';
 import { isWeekendNight } from '../../core/state/dacha.store';
 import { addDays, parseIso, toIso, todayIso } from '../../core/util/format';
 import { Icon } from '../../shared/icon';
+import { RangePipe, SumPipe } from '../../shared/pipes';
 
 const MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
 const WEEKDAYS = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
@@ -22,78 +23,166 @@ interface Day {
 /** Host calendar: booked nights are fixed, free nights can be closed by hand. */
 @Component({
   selector: 'app-host-calendar',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, RangePipe, SumPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="page page--tabs page--narrow">
+    <main class="page page--tabs hcal">
       <a class="back-link" routerLink="/host"><app-icon name="chevron-left" [size]="18" /> Kabinet</a>
       @if (dacha(); as d) {
-        <header class="page-head">
-          <h1 class="h1">Kalendar</h1>
-          <p class="muted">{{ d.name }}</p>
-        </header>
-
-        <div class="cal">
-          <div class="cal__head">
+        <header class="page-head hcal__head">
+          <div>
+            <h1 class="h1">Kalendar</h1>
+            <p class="muted">{{ d.name }} · bo‘sh kunni bosib yoping, qayta bossangiz ochiladi</p>
+          </div>
+          <div class="hcal__nav">
             <button type="button" class="icon-btn" aria-label="Oldingi oy" [disabled]="offset() === 0" (click)="offset.set(offset() - 1)">
               <app-icon name="chevron-left" />
             </button>
-            <h2 class="cal__title" aria-live="polite">{{ title() }}</h2>
-            <button type="button" class="icon-btn" aria-label="Keyingi oy" [disabled]="offset() >= 11" (click)="offset.set(offset() + 1)">
+            <button type="button" class="btn btn--outline btn--sm" [disabled]="offset() === 0" (click)="offset.set(0)">Bugun</button>
+            <button type="button" class="icon-btn" aria-label="Keyingi oy" [disabled]="offset() >= 10" (click)="offset.set(offset() + 1)">
               <app-icon name="chevron-right" />
             </button>
           </div>
-          <div class="cal__grid" role="grid" [attr.aria-label]="title()">
-            @for (w of weekdays; track w) { <span class="cal__wd" role="columnheader">{{ w }}</span> }
-            @for (day of days(); track $index) {
-              @if (day) {
-                <button type="button" class="cal__day" [class]="'cal__day is-' + day.state" [class.is-weekend]="day.weekend"
-                  [disabled]="day.state === 'past' || day.state === 'booked'" (click)="toggle(day)"
-                  [attr.aria-pressed]="day.state === 'blocked'" [attr.aria-label]="label(day)" [title]="label(day)">
-                  <span class="cal__num">{{ day.num }}</span>
-                  <span class="cal__sub">{{ sub(day) }}</span>
-                </button>
-              } @else {
-                <span aria-hidden="true"></span>
-              }
+        </header>
+
+        <div class="hcal__layout">
+          <div class="hcal__months">
+            @for (m of months(); track m.title; let i = $index) {
+              <section class="cal" [class.cal--second]="i === 1" [attr.aria-label]="m.title">
+                <h2 class="cal__title" aria-live="polite">{{ m.title }}</h2>
+                <div class="cal__grid" role="grid" [attr.aria-label]="m.title">
+                  @for (w of weekdays; track w) { <span class="cal__wd" role="columnheader">{{ w }}</span> }
+                  @for (day of m.days; track $index) {
+                    @if (day) {
+                      <button type="button" [class]="'cal__day is-' + day.state" [class.is-weekend]="day.weekend" [class.is-today]="day.iso === today"
+                        [disabled]="day.state === 'past' || day.state === 'booked'" (click)="toggle(day)"
+                        [attr.aria-pressed]="day.state === 'blocked'" [attr.aria-label]="label(day, m.month)" [title]="label(day, m.month)">
+                        <span class="cal__num">{{ day.num }}</span>
+                        <span class="cal__sub">{{ sub(day) }}</span>
+                      </button>
+                    } @else {
+                      <span aria-hidden="true"></span>
+                    }
+                  }
+                </div>
+              </section>
             }
           </div>
-          <ul class="cal__legend">
-            <li><span class="dot dot--free"></span> Bo‘sh</li>
-            <li><span class="dot dot--booked"></span> Bron qilingan</li>
-            <li><span class="dot dot--blocked"></span> Siz yopgansiz</li>
-          </ul>
+
+          <aside class="hcal__side">
+            <div class="hcal__card">
+              <img [src]="d.photos[0]" alt="" />
+              <div>
+                <p class="hcal__name">{{ d.name }}</p>
+                <p class="meta">Ish kunlari: {{ d.pricePerNight | sum }}</p>
+                <p class="meta">Juma, shanba: {{ d.weekendPrice | sum }}</p>
+              </div>
+            </div>
+
+            <ul class="hcal__stats">
+              <li><strong>{{ stats().booked }}</strong><span class="meta">band kecha</span></li>
+              <li><strong>{{ stats().blocked }}</strong><span class="meta">siz yopgan</span></li>
+              <li><strong>{{ stats().free }}</strong><span class="meta">bo‘sh</span></li>
+            </ul>
+            <p class="meta hcal__period">{{ periodLabel() }} bo‘yicha · daromad: <strong>{{ stats().income | sum }}</strong></p>
+
+            <ul class="cal__legend">
+              <li><span class="dot dot--free"></span> Bo‘sh — narx ming so‘mda</li>
+              <li><span class="dot dot--booked"></span> Bron qilingan</li>
+              <li><span class="dot dot--blocked"></span> Siz yopgansiz</li>
+            </ul>
+
+            <h3 class="hcal__sub">Shu dacha bronlari</h3>
+            @if (bookings().length) {
+              <ul class="hcal__list">
+                @for (b of bookings(); track b.booking.id) {
+                  <li>
+                    <span class="avatar-sm" aria-hidden="true">{{ b.guestName.charAt(0).toUpperCase() }}</span>
+                    <span class="hcal__who">
+                      <strong>{{ b.guestName }}</strong>
+                      <span class="meta">{{ b.booking.checkIn | range: b.booking.checkOut }} · {{ b.booking.guests }} mehmon</span>
+                    </span>
+                    <button type="button" class="link-btn meta" (click)="jump(b.booking.checkIn)">Ko‘rish</button>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="meta">Kelayotgan bron yo‘q.</p>
+            }
+          </aside>
         </div>
-        <p class="meta note">Bo‘sh kunni bosib yoping (masalan, o‘zingiz dam olsangiz yoki boshqa joyda ijaraga bergan bo‘lsangiz). Qayta bossangiz ochiladi. Raqamlar — kechaning narxi (ming so‘m).</p>
       } @else if (host.loaded()) {
         <div class="empty"><h2 class="h3">E’lon topilmadi</h2><a class="btn btn--primary" routerLink="/host">Kabinetga qaytish</a></div>
       }
     </main>
   `,
   styles: `
-    .page-head .muted { margin: 4px 0 0; }
-    .cal { background: var(--surface); border-radius: var(--r-card); padding: 16px; margin-top: 16px; }
-    .cal__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-    .cal__title { font-size: 17px; font-weight: 500; margin: 0; }
+    .hcal { max-width: 1440px; }
+    .hcal__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .hcal__head .muted { margin: 4px 0 0; }
+    .hcal__nav { display: flex; align-items: center; gap: 8px; }
+    .hcal__nav .icon-btn { background: var(--surface); }
+    .hcal__layout { display: grid; gap: 16px; margin-top: 18px; align-items: start; }
+    .hcal__months { display: grid; gap: 16px; min-width: 0; }
+    .cal { background: var(--surface); border-radius: var(--r-card); padding: 16px; min-width: 0; }
+    .cal--second { display: none; }
+    .cal__title { font-size: 17px; font-weight: 500; margin: 0 0 12px; text-align: center; }
     .cal__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
     .cal__wd { text-align: center; font-size: 12px; color: var(--muted); padding: 4px 0; }
     .cal__day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; aspect-ratio: 1;
-      border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 0; min-width: 0; }
-    .cal__num { font-size: 15px; }
+      border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 0; min-width: 0; cursor: pointer;
+      transition: border-color 0.12s, transform 0.12s; }
+    .cal__num { font-size: 15px; font-weight: 500; }
     .cal__sub { font-size: 10.5px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+    .cal__day.is-weekend.is-free { background: #fff8d6; border-color: #f3e3a0; }
     .cal__day.is-weekend .cal__sub { color: var(--text); }
-    .cal__day.is-past { opacity: 0.35; border-color: transparent; }
-    .cal__day.is-booked { background: var(--ink); color: var(--on-ink); border-color: var(--ink); cursor: default; }
-    .cal__day.is-booked .cal__sub { color: var(--on-ink); opacity: 0.75; }
+    .cal__day.is-today { box-shadow: inset 0 0 0 2px #141414; }
+    .cal__day.is-past { opacity: 0.35; border-color: transparent; cursor: default; }
+    .cal__day.is-booked { background: #141414; color: #fff; border-color: #141414; cursor: default; }
+    .cal__day.is-booked .cal__sub { color: #ffd21f; }
     .cal__day.is-blocked { background: repeating-linear-gradient(-45deg, var(--soft) 0 6px, var(--surface) 6px 12px); }
     .cal__day.is-blocked .cal__num { text-decoration: line-through; color: var(--muted); }
-    .cal__day:not(:disabled):hover { border-color: var(--text); }
-    .cal__legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+    .cal__day:not(:disabled):hover { border-color: var(--text); transform: translateY(-1px); }
+    .cal__legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 16px; font-size: 13px; color: var(--muted); }
     .cal__legend li { display: flex; align-items: center; gap: 6px; }
     .dot { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--border); }
-    .dot--booked { background: var(--ink); border-color: var(--ink); }
+    .dot--booked { background: #141414; border-color: #141414; }
     .dot--blocked { background: repeating-linear-gradient(-45deg, var(--soft) 0 3px, var(--surface) 3px 6px); }
-    @media (min-width: 960px) { .cal { padding: 24px; } .cal__grid { gap: 8px; } .cal__day { aspect-ratio: 1.25; } .cal__num { font-size: 16px; } }
+
+    .hcal__side { background: var(--surface); border-radius: var(--r-card); padding: 18px; display: flex; flex-direction: column; gap: 16px; }
+    .hcal__side p { margin: 0; }
+    .hcal__card { display: flex; gap: 12px; align-items: center; }
+    .hcal__card img { width: 64px; height: 64px; border-radius: 16px; object-fit: cover; background: var(--soft); flex: none; }
+    .hcal__name { font-weight: 500; }
+    .hcal__stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .hcal__stats li { background: var(--soft); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+    .hcal__stats li:first-child { background: #141414; color: #fff; }
+    .hcal__stats li:first-child strong { color: #ffd21f; }
+    .hcal__stats li:first-child .meta { color: rgb(255 255 255 / 0.65); }
+    .hcal__stats strong { font-size: 22px; font-weight: 600; }
+    .hcal__period strong { color: var(--text); font-weight: 600; }
+    .hcal__sub { margin: 4px 0 0; font-size: 15px; font-weight: 500; }
+    .hcal__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .hcal__list li { display: flex; align-items: center; gap: 10px; }
+    .hcal__who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .hcal__who strong { font-weight: 500; }
+    .btn--sm { height: 38px; padding: 0 16px; font-size: 14px; }
+
+    @media (min-width: 960px) {
+      .cal { padding: 22px; }
+      .cal__grid { gap: 6px; }
+      .cal__day { aspect-ratio: 1.15; }
+      .cal__num { font-size: 16px; }
+      .cal__sub { font-size: 11.5px; }
+    }
+    @media (min-width: 1100px) {
+      .hcal__layout { grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; }
+      .hcal__side { position: sticky; top: 96px; }
+    }
+    @media (min-width: 1280px) {
+      .hcal__months { grid-template-columns: 1fr 1fr; }
+      .cal--second { display: block; }
+    }
   `,
 })
 export class HostCalendar {
@@ -105,11 +194,11 @@ export class HostCalendar {
   protected blocks = signal<string[]>([]);
   protected dacha = computed(() => this.host.byId(this.id()));
 
-  private month = computed(() => {
+  protected readonly today = todayIso();
+  private monthAt(offset: number) {
     const t = parseIso(todayIso());
-    return new Date(t.getFullYear(), t.getMonth() + this.offset(), 1);
-  });
-  protected title = computed(() => `${MONTHS[this.month().getMonth()]} ${this.month().getFullYear()}`);
+    return new Date(t.getFullYear(), t.getMonth() + offset, 1);
+  }
 
   /** Night → guest name, for this dacha's bookings. */
   private booked = computed(() => {
@@ -121,8 +210,7 @@ export class HostCalendar {
     return map;
   });
 
-  protected days = computed<(Day | null)[]>(() => {
-    const first = this.month();
+  private build(first: Date): (Day | null)[] {
     const lead = (first.getDay() + 6) % 7; // Monday first
     const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
     const today = todayIso();
@@ -135,7 +223,43 @@ export class HostCalendar {
       out.push({ iso, num: n, state, weekend: isWeekendNight(iso), guest });
     }
     return out;
+  }
+
+  /** The chosen month and the next one (shown side by side on wide screens). */
+  protected months = computed(() =>
+    [this.offset(), this.offset() + 1].map((o) => {
+      const first = this.monthAt(o);
+      return { month: first.getMonth(), title: `${MONTHS[first.getMonth()]} ${first.getFullYear()}`, days: this.build(first) };
+    }),
+  );
+  protected periodLabel = computed(() => {
+    const [a, b] = this.months();
+    return `${MONTHS[a.month]}–${MONTHS[b.month]}`;
   });
+  /** Nights from today on, over the two months shown. */
+  protected stats = computed(() => {
+    const d = this.dacha();
+    let booked = 0, blocked = 0, free = 0, income = 0;
+    for (const m of this.months())
+      for (const day of m.days) {
+        if (!day || day.state === 'past') continue;
+        if (day.state === 'booked') {
+          booked++;
+          if (d) income += Math.round((day.weekend ? d.weekendPrice : d.pricePerNight) * (1 - COMMISSION));
+        } else if (day.state === 'blocked') blocked++;
+        else free++;
+      }
+    return { booked, blocked, free, income };
+  });
+  protected bookings = computed(() =>
+    this.host.upcoming().filter((b) => b.booking.dachaId === this.id()),
+  );
+
+  jump(iso: string) {
+    const t = parseIso(todayIso());
+    const d = parseIso(iso);
+    this.offset.set(Math.max(0, Math.min(10, (d.getFullYear() - t.getFullYear()) * 12 + d.getMonth() - t.getMonth())));
+  }
 
   constructor() {
     effect(() => {
@@ -152,8 +276,8 @@ export class HostCalendar {
     return String(Math.round((day.weekend ? d.weekendPrice : d.pricePerNight) / 1000));
   }
 
-  label(day: Day): string {
-    const base = `${day.num} ${MONTHS[this.month().getMonth()]}`;
+  label(day: Day, month: number): string {
+    const base = `${day.num} ${MONTHS[month]}`;
     switch (day.state) {
       case 'booked': return `${base}: bron qilingan (${day.guest})`;
       case 'blocked': return `${base}: yopiq, ochish uchun bosing`;
