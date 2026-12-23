@@ -49,7 +49,8 @@ export interface Host {
 }
 
 /** Host listing lifecycle: new listings wait for our team's check. */
-export type ListingStatus = 'review' | 'published' | 'paused';
+/** review → published (admin approves) or rejected (with a reason); the host can pause a published one. */
+export type ListingStatus = 'review' | 'published' | 'paused' | 'rejected';
 
 /** Whole-property rental: one dacha = one bookable unit. */
 export interface Dacha {
@@ -87,6 +88,8 @@ export interface Dacha {
   /** Set for listings created in the host cabinet. */
   ownerId?: string;
   status?: ListingStatus;
+  /** Why moderation rejected or hid the listing. */
+  rejectReason?: string;
   createdAt?: string;
 }
 
@@ -121,6 +124,7 @@ export interface User {
   phone: string; // +998XXXXXXXXX
   name: string;
   createdAt: string;
+  role?: 'guest' | 'admin';
 }
 
 export type PaymentMethod = 'payme' | 'click' | 'uzum' | 'card';
@@ -173,4 +177,29 @@ export interface Tier {
   id: TierId;
   name: string;
   min: number;
+}
+
+/** A listing as moderation sees it. */
+export interface AdminListing {
+  dacha: Dacha;
+  ownerName: string;
+  ownerPhone: string;
+}
+
+export interface AdminBooking {
+  booking: Booking;
+  dachaName: string;
+  guestName: string;
+  guestPhone: string;
+}
+
+export interface AdminStats {
+  users: number;
+  listings: Record<ListingStatus, number>;
+  bookings: number;
+  upcoming: number;
+  /** Sum of stay prices (before points). */
+  turnover: number;
+  /** Our share of `turnover`. */
+  commission: number;
 }

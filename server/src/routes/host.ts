@@ -83,11 +83,13 @@ export async function hostRoutes(app: FastifyInstance) {
   app.put<{ Params: { id: string } }>('/listings/:id', async (req) => {
     const prev = toDacha(await own(req.params.id, req.session!.userId));
     const body = listingBody.parse(req.body);
-    const next: Dacha = { ...prev, ...body, photosTotal: body.photos.length };
+    const next: Dacha = { ...prev, ...body, photosTotal: body.photos.length, rejectReason: undefined };
     const row = toRow(next);
+    // A rejected listing goes back to review once the host fixes it.
+    const status = prev.status === 'rejected' ? 'review' : undefined;
     const [saved] = await db
       .update(dachas)
-      .set({ ...row, id: undefined, ownerId: undefined, status: undefined, updatedAt: new Date() })
+      .set({ ...row, id: undefined, ownerId: undefined, status, updatedAt: new Date() })
       .where(eq(dachas.id, prev.id))
       .returning();
     return toDacha(saved);
@@ -97,6 +99,7 @@ export async function hostRoutes(app: FastifyInstance) {
     const { status } = z.object({ status: z.enum(['published', 'paused']) }).parse(req.body);
     const row = await own(req.params.id, req.session!.userId);
     // Going live the first time needs our check; in demo mode hosts approve themselves.
+    if (row.status === 'rejected') throw forbidden('E’lon rad etilgan. Tahrirlab, qayta yuboring');
     if (status === 'published' && row.status === 'review' && !config.demo) throw forbidden('E’lon hali tekshiruvda');
     const [saved] = await db.update(dachas).set({ status, updatedAt: new Date() }).where(eq(dachas.id, row.id)).returning();
     return toDacha(saved);

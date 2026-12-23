@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { DEMO } from '../config';
 import { AuthRepository } from '../data/repositories';
 import { User } from '../models';
 
@@ -8,6 +9,12 @@ export class AuthStore {
   readonly user = signal<User | null>(this.repo.currentUser());
   readonly isSignedIn = computed(() => this.user() !== null);
   readonly firstName = computed(() => this.user()?.name.split(' ')[0] ?? '');
+  /** In the demo everyone may open the admin panel. */
+  readonly isAdmin = computed(() => this.isSignedIn() && (DEMO || this.user()?.role === 'admin'));
+
+  constructor() {
+    if (this.user()) this.repo.refresh().then((u) => u && this.user.set(u));
+  }
 
   requestCode(phone: string) {
     return this.repo.requestCode(phone);

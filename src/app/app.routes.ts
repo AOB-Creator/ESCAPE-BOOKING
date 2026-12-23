@@ -7,6 +7,8 @@ import { Welcome } from './features/welcome';
 const signedIn: CanActivateFn = (_route, state) =>
   inject(AuthStore).isSignedIn() || inject(Router).createUrlTree(['/login'], { queryParams: { redirect: state.url } });
 
+const admin: CanActivateFn = () => inject(AuthStore).isAdmin() || inject(Router).createUrlTree(['/home']);
+
 const signedOut: CanActivateFn = () => !inject(AuthStore).isSignedIn() || inject(Router).createUrlTree(['/home']);
 
 export const routes: Routes = [
@@ -26,6 +28,7 @@ export const routes: Routes = [
       { path: 'host', loadComponent: () => import('./features/host/host-dashboard').then((m) => m.HostDashboard), title: 'Uy egasi · Escape' },
       { path: 'host/new', loadComponent: () => import('./features/host/listing-form').then((m) => m.ListingForm), title: 'Dacha qo‘shish · Escape' },
       { path: 'host/:id/edit', loadComponent: () => import('./features/host/listing-form').then((m) => m.ListingForm), title: 'Tahrirlash · Escape' },
+      { path: 'admin', canActivate: [admin], loadComponent: () => import('./features/admin/admin').then((m) => m.Admin), title: 'Boshqaruv · Escape' },
       { path: 'host/:id/calendar', loadComponent: () => import('./features/host/host-calendar').then((m) => m.HostCalendar), title: 'Kalendar · Escape' },
     ],
   },

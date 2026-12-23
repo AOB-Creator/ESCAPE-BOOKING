@@ -53,6 +53,16 @@ import { NumPipe } from '../shared/pipes';
               <app-icon name="chevron-right" [size]="18" class="muted" />
             </a>
           </li>
+          @if (auth.isAdmin()) {
+            <li>
+              <a class="list-row" routerLink="/admin">
+                <span class="list-row__icon"><app-icon name="shield-check" [size]="18" /></span>
+                <span class="list-row__main">Boshqaruv paneli</span>
+                <span class="meta">E’lonlarni tekshirish</span>
+                <app-icon name="chevron-right" [size]="18" class="muted" />
+              </a>
+            </li>
+          }
           <li>
             <a class="list-row" routerLink="/bonuses">
               <span class="list-row__icon"><app-icon name="gift" [size]="18" /></span>

@@ -1,7 +1,8 @@
 import { Injectable, Provider, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { Booking, Dacha, DateRange, HostBooking, ListingStatus, LoyaltyAccount, User } from '../models';
+import { AdminBooking, AdminListing, AdminStats, Booking, Dacha, DateRange, HostBooking, ListingStatus, LoyaltyAccount, User } from '../models';
 import {
+  AdminRepository,
   AuthRepository,
   BookingRepository,
   BookingRequest,
@@ -119,6 +120,17 @@ export class HttpAuthRepository extends AuthRepository {
       return JSON.parse(storage(USER_KEY) ?? 'null');
     } catch {
       return null;
+    }
+  }
+
+  async refresh() {
+    if (!this.api.hasToken()) return null;
+    try {
+      const user = await this.api.get<User>('/me');
+      this.remember(user);
+      return user.name ? user : null;
+    } catch {
+      return this.currentUser();
     }
   }
 
@@ -247,6 +259,26 @@ export class HttpHostRepository extends HostRepository {
   }
 }
 
+@Injectable()
+export class HttpAdminRepository extends AdminRepository {
+  private api = inject(ApiClient);
+  stats() {
+    return this.api.get<AdminStats>('/admin/stats');
+  }
+  listings(status: ListingStatus) {
+    return this.api.get<AdminListing[]>(`/admin/listings?status=${status}`);
+  }
+  async approve(id: string, verified: boolean) {
+    await this.api.post(`/admin/listings/${id}/approve`, { verified });
+  }
+  async reject(id: string, reason: string) {
+    await this.api.post(`/admin/listings/${id}/reject`, { reason });
+  }
+  bookings() {
+    return this.api.get<AdminBooking[]>('/admin/bookings');
+  }
+}
+
 export const HTTP_DATA_PROVIDERS: Provider[] = [
   { provide: AuthRepository, useClass: HttpAuthRepository },
   { provide: DachaRepository, useClass: HttpDachaRepository },
@@ -254,4 +286,5 @@ export const HTTP_DATA_PROVIDERS: Provider[] = [
   { provide: LoyaltyRepository, useClass: HttpLoyaltyRepository },
   { provide: FavoritesRepository, useClass: HttpFavoritesRepository },
   { provide: HostRepository, useClass: HttpHostRepository },
+  { provide: AdminRepository, useClass: HttpAdminRepository },
 ];

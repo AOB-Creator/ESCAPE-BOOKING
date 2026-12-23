@@ -19,7 +19,7 @@ import { NumPipe } from './pipes';
 
       <nav aria-label="Asosiy menyu">
         <ul class="site-nav">
-          @for (item of items; track item.path) {
+          @for (item of items(); track item.path) {
             <li>
               <a class="site-nav__link" [routerLink]="item.path" routerLinkActive="is-active"
                 #rla="routerLinkActive" [attr.aria-current]="rla.isActive ? 'page' : null">{{ item.label }}</a>
@@ -53,11 +53,12 @@ export class SiteHeader {
   private bookings = inject(BookingStore);
   protected notifOpen = signal(false);
   protected badge = computed(() => this.bookings.upcoming().length);
-  protected readonly items = [
+  protected readonly items = computed(() => [
     { path: '/home', label: 'Asosiy' },
     { path: '/favorites', label: 'Sevimlilar' },
     { path: '/bonuses', label: 'Bonuslar' },
     { path: '/bookings', label: 'Bronlarim' },
     { path: '/host', label: 'Uy egasi' },
-  ];
+    ...(this.auth.isAdmin() ? [{ path: '/admin', label: 'Admin' }] : []),
+  ]);
 }

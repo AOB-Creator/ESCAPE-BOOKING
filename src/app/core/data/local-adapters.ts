@@ -1,10 +1,12 @@
 import { Injectable, Provider } from '@angular/core';
 import { priceBreakdown } from '../loyalty';
-import { Booking, Dacha, DateRange, HostBooking, ListingStatus, LoyaltyAccount, PointsEntry, User } from '../models';
+import { AdminBooking, AdminListing, AdminStats, Booking, Dacha, DateRange, HostBooking, ListingStatus, LoyaltyAccount, PointsEntry, User } from '../models';
+import { COMMISSION } from '../pricing';
 import { isFree, stayQuote } from '../pricing';
 import { addDays, parseIso, todayIso, uid } from '../util/format';
 import { DACHAS } from './mock-data';
 import {
+  AdminRepository,
   AuthRepository,
   BookingRepository,
   BookingRequest,
@@ -69,6 +71,10 @@ export class LocalAuthRepository extends AuthRepository {
     return read<User[]>('users', []).find((u) => u.id === id) ?? null;
   }
 
+  async refresh() {
+    return this.currentUser();
+  }
+
   signOut() {
     write('session', null);
   }
@@ -76,6 +82,19 @@ export class LocalAuthRepository extends AuthRepository {
 
 /** Listings created in the host cabinet (all hosts in this browser). */
 const hostListings = () => read<Dacha[]>('host.listings', []);
+
+/** Moderation changes to the starter dachas (demo admin). */
+type SeedOverride = Pick<Dacha, 'status' | 'rejectReason' | 'verified'>;
+const seedOverrides = () => read<Record<string, SeedOverride>>('admin.seed', {});
+
+/** Starter dachas with moderation applied. */
+function seedDachas(): Dacha[] {
+  const o = seedOverrides();
+  return DACHAS.map((d) => ({ ...d, status: 'published' as ListingStatus, ...o[d.id] }));
+}
+
+/** Every listing in this browser, whatever its status. */
+const everyListing = () => [...seedDachas(), ...hostListings()];
 
 /** Every booking stored in this browser, across users. */
 function allBookings(): Booking[] {
@@ -90,7 +109,7 @@ function allBookings(): Booking[] {
 @Injectable()
 export class LocalDachaRepository extends DachaRepository {
   async list() {
-    return [...DACHAS, ...hostListings().filter((d) => d.status === 'published')];
+    return everyListing().filter((d) => d.status === 'published');
   }
   async get(id: string) {
     return (await this.list()).find((h) => h.id === id);
@@ -227,13 +246,16 @@ export class LocalHostRepository extends HostRepository {
 
   async update(dacha: Dacha) {
     const prev = hostListings().find((d) => d.id === dacha.id);
-    return this.put({ ...dacha, status: prev?.status ?? 'review' });
+    // A rejected listing goes back to review once the host fixes it.
+    const status = !prev?.status || prev.status === 'rejected' ? 'review' : prev.status;
+    return this.put({ ...dacha, status, rejectReason: undefined });
   }
 
   /** Demo: the host may approve their own listing. */
   async setStatus(id: string, status: ListingStatus) {
     const d = hostListings().find((x) => x.id === id);
     if (!d) throw new Error('E’lon topilmadi');
+    if (d.status === 'rejected') throw new Error('E’lon rad etilgan. Tahrirlab, qayta yuboring');
     return this.put({ ...d, status });
   }
 
@@ -306,6 +328,73 @@ export class LocalFavoritesRepository extends FavoritesRepository {
   }
 }
 
+/** Demo admin: works on everything stored in this browser. */
+@Injectable()
+export class LocalAdminRepository extends AdminRepository {
+  async stats(): Promise<AdminStats> {
+    const listings: Record<ListingStatus, number> = { review: 0, published: 0, paused: 0, rejected: 0 };
+    for (const d of everyListing()) listings[d.status ?? 'review']++;
+    const bookings = allBookings().filter((b) => b.status !== 'cancelled');
+    const turnover = bookings.reduce((s, b) => s + b.subtotal, 0);
+    return {
+      users: read<User[]>('users', []).length,
+      listings,
+      bookings: bookings.length,
+      upcoming: bookings.filter((b) => b.status === 'pending' && b.checkOut > todayIso()).length,
+      turnover,
+      commission: Math.round(turnover * COMMISSION),
+    };
+  }
+
+  async listings(status: ListingStatus): Promise<AdminListing[]> {
+    await latency(150);
+    const users = read<User[]>('users', []);
+    return everyListing()
+      .filter((d) => d.status === status)
+      .map((dacha) => {
+        const owner = users.find((u) => u.id === dacha.ownerId);
+        return { dacha, ownerName: owner?.name ?? dacha.host.name, ownerPhone: owner?.phone ?? '' };
+      });
+  }
+
+  async approve(id: string, verified: boolean) {
+    this.change(id, (d) => ({ ...d, status: 'published', rejectReason: undefined, verified, host: { ...d.host, verified } }));
+  }
+
+  async reject(id: string, reason: string) {
+    this.change(id, (d) => ({ ...d, status: 'rejected', rejectReason: reason }));
+  }
+
+  async bookings(): Promise<AdminBooking[]> {
+    const users = read<User[]>('users', []);
+    const names = new Map(everyListing().map((d) => [d.id, d.name]));
+    return allBookings()
+      .filter((b) => b.status !== 'cancelled')
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((booking) => {
+        const guest = users.find((u) => u.id === booking.userId);
+        return {
+          booking,
+          dachaName: names.get(booking.dachaId) ?? 'Dacha',
+          guestName: guest?.name ?? 'Mehmon',
+          guestPhone: guest?.phone ?? '',
+        };
+      });
+  }
+
+  private change(id: string, fn: (d: Dacha) => Dacha) {
+    const hosted = hostListings();
+    if (hosted.some((d) => d.id === id)) {
+      write('host.listings', hosted.map((d) => (d.id === id ? fn(d) : d)));
+      return;
+    }
+    const seed = seedDachas().find((d) => d.id === id);
+    if (!seed) throw new Error('E’lon topilmadi');
+    const next = fn(seed);
+    write('admin.seed', { ...seedOverrides(), [id]: { status: next.status, rejectReason: next.rejectReason, verified: next.verified } });
+  }
+}
+
 export const LOCAL_DATA_PROVIDERS: Provider[] = [
   { provide: AuthRepository, useClass: LocalAuthRepository },
   { provide: DachaRepository, useClass: LocalDachaRepository },
@@ -313,4 +402,5 @@ export const LOCAL_DATA_PROVIDERS: Provider[] = [
   { provide: LoyaltyRepository, useClass: LocalLoyaltyRepository },
   { provide: FavoritesRepository, useClass: LocalFavoritesRepository },
   { provide: HostRepository, useClass: LocalHostRepository },
+  { provide: AdminRepository, useClass: LocalAdminRepository },
 ];

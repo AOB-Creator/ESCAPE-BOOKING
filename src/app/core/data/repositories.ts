@@ -1,4 +1,16 @@
-import { Booking, Dacha, DateRange, HostBooking, ListingStatus, LoyaltyAccount, PaymentMethod, User } from '../models';
+import {
+  AdminBooking,
+  AdminListing,
+  AdminStats,
+  Booking,
+  Dacha,
+  DateRange,
+  HostBooking,
+  ListingStatus,
+  LoyaltyAccount,
+  PaymentMethod,
+  User,
+} from '../models';
 
 /**
  * Data-access contracts. UI and stores depend only on these abstract
@@ -15,6 +27,8 @@ export abstract class AuthRepository {
   abstract register(phone: string, name: string): Promise<User>;
   abstract updateUser(user: User): Promise<User>;
   abstract currentUser(): User | null;
+  /** Re-reads the signed-in user (role or name may have changed elsewhere). */
+  abstract refresh(): Promise<User | null>;
   abstract signOut(): void;
 }
 
@@ -71,4 +85,15 @@ export abstract class LoyaltyRepository {
 export abstract class FavoritesRepository {
   abstract list(userId: string): Promise<string[]>;
   abstract save(userId: string, ids: string[]): Promise<void>;
+}
+
+/** Moderation and overview for our team. */
+export abstract class AdminRepository {
+  abstract stats(): Promise<AdminStats>;
+  abstract listings(status: ListingStatus): Promise<AdminListing[]>;
+  /** Publishes the listing; `verified` adds the “Tekshirilgan” badge. */
+  abstract approve(id: string, verified: boolean): Promise<void>;
+  /** Rejects a listing in review or takes a live one down; the host sees the reason. */
+  abstract reject(id: string, reason: string): Promise<void>;
+  abstract bookings(): Promise<AdminBooking[]>;
 }

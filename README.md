@@ -61,7 +61,8 @@ Sozlamalar — `server/.env.example`. Productionda albatta: `NODE_ENV=production
 | `GET /api/loyalty`, `GET/PUT /api/favorites` | Ballar (yozuvlar jurnalidan hisoblanadi), sevimlilar |
 | `POST /api/uploads` | Rasm yuklash (JPG/PNG/WEBP, 5 MB gacha) |
 | `/api/host/listings…`, `/api/host/bookings…` | Uy egasi: e’lonlar, kalendar, bronlar, “Mehmon keldi” |
-| `GET /api/admin/listings`, `POST /api/admin/listings/:id/approve` | Moderatsiya (`ADMIN_PHONES` dagi raqamlar) |
+| `GET /api/admin/stats`, `GET /api/admin/bookings` | Ko‘rsatkichlar va oxirgi 200 ta bron (`ADMIN_PHONES` dagi raqamlar) |
+| `GET /api/admin/listings?status=`, `POST …/:id/approve`, `POST …/:id/reject` | Moderatsiya: tasdiqlash, sabab bilan rad etish yoki yashirish |
 
 Demo rejimda (`DEMO_MODE=true`) kod har doim `1234`, uy egasi e’lonini o‘zi tasdiqlay oladi, mehmon “yetib keldim”
 deya oladi. Productionda bular o‘chadi: e’lonni admin tasdiqlaydi, kelishni uy egasi tasdiqlaydi.
@@ -91,17 +92,29 @@ Uy egasi tasdiqlamasa, ketish kuni kelganda bron avtomatik yakunlanadi va ballar
 | `/host` | Uy egasi kabineti: daromad, dachalarim (holati, amallar), kelgan bronlar, “Mehmon keldi” |
 | `/host/new`, `/host/:id/edit` | Dacha qo‘shish / tahrirlash: joylashuv, sig‘im, narxlar, qulayliklar, qoidalar, rasmlar (3–8), tavsif |
 | `/host/:id/calendar` | Oylik kalendar: bron qilingan kunlar, qo‘lda yopish/ochish, har kun narxi |
+| `/admin` | Boshqaruv paneli: ko‘rsatkichlar, e’lonlarni tasdiqlash / rad etish / yashirish, barcha bronlar |
 
 ## Uy egasi kabineti (`src/app/core/state/host.store.ts`)
 
 - Istalgan foydalanuvchi profil yoki yuqori menyudagi “Uy egasi” orqali dacha joylay oladi.
 - Yangi e’lon “Tekshiruvda” holatida bo‘ladi va qidiruvda ko‘rinmaydi; admin tasdiqlagach “Faol” bo‘ladi
-  (demo rejimda “Demo: tasdiqlash” tugmasi). Faol e’lonni to‘xtatish va qayta yoqish mumkin.
+  (demo rejimda “Demo: tasdiqlash” tugmasi ham bor).
+- Admin e’lonni sabab bilan rad etsa (yoki faol e’lonni yashirsa), uy egasi sababni kabinetida ko‘radi.
+  Tahrirlab saqlasa, e’lon qayta tekshiruvga tushadi. Faol e’lonni to‘xtatish va qayta yoqish mumkin.
 - Kalendarda yopilgan kunlar mehmonlar uchun band hisoblanadi.
 - Xizmat haqi — brondan 10% (`COMMISSION`); uy egasiga mehmon to‘lagan summaning 90% i tushadi.
   Ball bilan berilgan chegirma platforma hisobidan.
 - “Mehmon keldi” tasdig‘i mehmonning kutilayotgan ballarini balansga o‘tkazadi.
 - Rasmlar brauzerda kichraytiriladi (JPEG, 1280px). Server rejimida serverga yuklanadi, demo rejimida localStorage’da.
+
+## Boshqaruv paneli (`src/app/features/admin/admin.ts`)
+
+- Kim kiradi: server rejimida faqat `ADMIN_PHONES` dagi raqamlar (shu raqam bilan qayta kirganda admin bo‘ladi);
+  demo rejimda hamma.
+- Ko‘rsatkichlar: tekshiruvni kutayotgan va faol e’lonlar, bronlar, foydalanuvchilar, aylanma va xizmat haqi (10%).
+- Bo‘limlar: Tekshiruvda (to‘liq ma’lumot, rasmlar, uy egasi raqami — tasdiqlash, “Tekshirilgan” belgisi, rad etish),
+  Faol (yashirish), Rad etilgan (qayta faollashtirish), To‘xtatilgan (uy egasi o‘zi to‘xtatgan), Bronlar.
+- Rad etish sababi tayyor variantlardan tanlanadi yoki yoziladi (5–300 belgi) va uy egasiga ko‘rsatiladi.
 
 ## Dacha qoidalari (`src/app/core/state/dacha.store.ts`)
 

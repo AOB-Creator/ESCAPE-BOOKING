@@ -52,6 +52,7 @@ export function toRow(d: Dacha): typeof dachas.$inferInsert {
       rating: d.rating,
       reviewsCount: d.reviewsCount,
       ratings: d.ratings,
+      ...(d.rejectReason ? { rejectReason: d.rejectReason } : {}),
     },
   };
 }
@@ -75,6 +76,6 @@ export function toBooking(r: BookingRow): Booking {
   };
 }
 
-export function toUser(r: UserRow): User & { role: string } {
-  return { id: r.id, phone: r.phone, name: r.name, role: r.role, createdAt: r.createdAt.toISOString() };
+export function toUser(r: UserRow): User {
+  return { id: r.id, phone: r.phone, name: r.name, role: r.role === 'admin' ? 'admin' : 'guest', createdAt: r.createdAt.toISOString() };
 }

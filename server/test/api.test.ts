@@ -249,7 +249,7 @@ describe('production mode', () => {
     assert.equal(again.statusCode, 429);
   });
 
-  it('needs an admin to publish a new listing', async () => {
+  it('moderation: admin rejects, host fixes, admin approves, then hides; stats and bookings', async () => {
     const host = await login(app, '908888888', 'Rustam');
     const photo = 'https://example.com/a.jpg';
     const d = (await app.inject({ method: 'POST', url: '/api/host/listings', headers: host, payload: listing([photo, photo, photo]) })).json();
@@ -258,11 +258,55 @@ describe('production mode', () => {
     assert.equal((await app.inject({ url: '/api/admin/listings', headers: host })).statusCode, 403);
 
     const admin = await login(app, '909999999', 'Admin');
+    const me = (await app.inject({ url: '/api/me', headers: admin })).json();
+    assert.equal(me.role, 'admin');
     const queue = (await app.inject({ url: '/api/admin/listings', headers: admin })).json();
-    assert.deepEqual(queue.map((x: { id: string }) => x.id), [d.id]);
+    assert.deepEqual(queue.map((x: { dacha: { id: string } }) => x.dacha.id), [d.id]);
+    assert.equal(queue[0].ownerName, 'Rustam');
+    assert.equal(queue[0].ownerPhone, '+998908888888');
+
+    const short = await app.inject({ method: 'POST', url: `/api/admin/listings/${d.id}/reject`, headers: admin, payload: { reason: 'yo‘q' } });
+    assert.equal(short.statusCode, 400);
+    const rej = await app.inject({ method: 'POST', url: `/api/admin/listings/${d.id}/reject`, headers: admin, payload: { reason: 'Rasmlar sifatsiz, boshqasini yuklang' } });
+    assert.equal(rej.json().status, 'rejected');
+    const mine = (await app.inject({ url: '/api/host/listings', headers: host })).json();
+    assert.equal(mine[0].rejectReason, 'Rasmlar sifatsiz, boshqasini yuklang');
+    const pubRejected = await app.inject({ method: 'PATCH', url: `/api/host/listings/${d.id}/status`, headers: host, payload: { status: 'published' } });
+    assert.equal(pubRejected.statusCode, 403);
+
+    const fixed = await app.inject({ method: 'PUT', url: `/api/host/listings/${d.id}`, headers: host, payload: listing([photo, photo, photo]) });
+    assert.equal(fixed.json().status, 'review');
+    assert.equal(fixed.json().rejectReason, undefined);
+
     const ok = await app.inject({ method: 'POST', url: `/api/admin/listings/${d.id}/approve`, headers: admin, payload: {} });
     assert.equal(ok.json().status, 'published');
     assert.equal(ok.json().verified, true);
+    assert.equal((await app.inject('/api/dachas')).json().length, 10);
+
+    const guest = await login(app, '901212121', 'Laylo');
+    const booked = await app.inject({
+      method: 'POST',
+      url: '/api/bookings',
+      headers: guest,
+      payload: { dachaId: d.id, checkIn: fri, checkOut: sun, guests: 2, usePoints: false, paymentMethod: 'payme' },
+    });
+    assert.equal(booked.statusCode, 201);
+
+    const hide = await app.inject({ method: 'POST', url: `/api/admin/listings/${d.id}/reject`, headers: admin, payload: { reason: 'Shikoyat tushdi, tekshirilmoqda' } });
+    assert.equal(hide.json().status, 'rejected');
+    assert.equal((await app.inject('/api/dachas')).json().length, 9);
+
+    const stats = (await app.inject({ url: '/api/admin/stats', headers: admin })).json();
+    assert.equal(stats.listings.rejected, 1);
+    assert.equal(stats.listings.published, 9);
+    assert.equal(stats.bookings, 1);
+    assert.equal(stats.upcoming, 1);
+    assert.equal(stats.turnover, 5_000_000);
+    assert.equal(stats.commission, 500_000);
+    const all = (await app.inject({ url: '/api/admin/bookings', headers: admin })).json();
+    assert.equal(all[0].guestName, 'Laylo');
+    assert.equal(all[0].dachaName, 'Test Ko‘l Dachasi');
+    assert.equal((await app.inject({ url: '/api/admin/stats', headers: guest })).statusCode, 403);
   });
 
   it('does not allow guests to mark their own arrival', async () => {

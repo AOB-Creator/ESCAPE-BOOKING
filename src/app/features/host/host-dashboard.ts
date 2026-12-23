@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { REGION_NAMES } from '../../core/data/mock-data';
+import { DEMO } from '../../core/config';
 import { Dacha, HostBooking, ListingStatus } from '../../core/models';
 import { AuthStore } from '../../core/state/auth.store';
 import { COMMISSION, HostStore, hostPayout } from '../../core/state/host.store';
@@ -15,6 +16,7 @@ const STATUS: Record<ListingStatus, string> = {
   review: 'Tekshiruvda',
   published: 'Faol',
   paused: 'To‘xtatilgan',
+  rejected: 'Rad etilgan',
 };
 
 @Component({
@@ -74,13 +76,19 @@ const STATUS: Record<ListingStatus, string> = {
                     @if (d.status === 'review') {
                       <p class="meta listing__note">Jamoamiz 24 soat ichida qo‘ng‘iroq qilib, dachani ko‘rib chiqadi.</p>
                     }
+                    @if (d.status === 'rejected') {
+                      <p class="listing__reason"><app-icon name="info" [size]="16" />
+                        <span><strong>Sabab:</strong> {{ d.rejectReason }}. Tuzatib saqlasangiz, e’lon qayta tekshiruvga yuboriladi.</span></p>
+                    }
                   </div>
                   <div class="listing__actions">
                     <a class="chip chip--sm" [routerLink]="['/host', d.id, 'calendar']"><app-icon name="calendar" [size]="16" /> Kalendar</a>
                     <a class="chip chip--sm" [routerLink]="['/host', d.id, 'edit']"><app-icon name="edit" [size]="16" /> Tahrirlash</a>
                     @switch (d.status) {
                       @case ('review') {
-                        <button type="button" class="chip chip--sm" title="Prototip: jamoa tekshiruvini taqlid qiladi" (click)="setStatus(d, 'published')">Demo: tasdiqlash</button>
+                        @if (demo) {
+                          <button type="button" class="chip chip--sm" title="Demo: jamoa tekshiruvini taqlid qiladi" (click)="setStatus(d, 'published')">Demo: tasdiqlash</button>
+                        }
                       }
                       @case ('published') {
                         <a class="chip chip--sm" [routerLink]="['/dacha', d.id]">Ko‘rish</a>
@@ -168,6 +176,9 @@ const STATUS: Record<ListingStatus, string> = {
     .listing__main p { margin: 0; }
     .listing__name { font-weight: 500; }
     .listing__note { margin-top: 2px !important; }
+    .listing__reason { display: flex; gap: 6px; align-items: flex-start; background: var(--soft); border-radius: 14px; padding: 10px 12px; font-size: 14px; margin-top: 4px !important; }
+    .listing__reason app-icon { flex: none; margin-top: 2px; }
+    .listing__reason strong { font-weight: 500; }
     .listing__actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
     .hb { background: var(--surface); border-radius: var(--r-card); padding: 14px; display: flex; flex-direction: column; gap: 8px; }
     .hb p { margin: 0; }
@@ -188,6 +199,7 @@ export class HostDashboard {
   protected auth = inject(AuthStore);
   private toast = inject(ToastStore);
   protected readonly status = STATUS;
+  protected readonly demo = DEMO;
   protected readonly pct = COMMISSION * 100;
   protected toRemove = signal<Dacha | null>(null);
   private names = computed(() => new Map(this.host.listings().map((d) => [d.id, d.name])));

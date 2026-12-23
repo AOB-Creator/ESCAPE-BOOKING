@@ -40,6 +40,7 @@ export interface DachaContent {
   rating: number;
   reviewsCount: number;
   ratings: RatingBreakdown;
+  rejectReason?: string;
 }
 
 export const dachas = pgTable(
@@ -47,7 +48,7 @@ export const dachas = pgTable(
   {
     id: text('id').primaryKey(),
     ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
-    /** 'review' | 'published' | 'paused' | 'deleted' */
+    /** 'review' | 'published' | 'paused' | 'rejected' | 'deleted' */
     status: text('status').notNull().default('review'),
     region: text('region').notNull(),
     type: text('type').notNull(),

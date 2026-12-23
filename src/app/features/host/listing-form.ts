@@ -224,7 +224,7 @@ function emptyDraft(): Draft {
         <div class="lf__actions">
           <a class="btn btn--outline" routerLink="/host">Bekor qilish</a>
           <button type="submit" class="btn btn--primary" [disabled]="busy()">
-            {{ busy() ? 'Saqlanmoqda…' : editing() ? 'Saqlash' : 'Tekshiruvga yuborish' }}
+            {{ busy() ? 'Saqlanmoqda…' : !editing() ? 'Tekshiruvga yuborish' : existing()?.status === 'rejected' ? 'Qayta yuborish' : 'Saqlash' }}
           </button>
         </div>
       </form>
@@ -430,7 +430,9 @@ export class ListingForm {
     this.busy.set(true);
     try {
       await this.host.save(dacha, !prev);
-      this.toast.show(prev ? 'O‘zgarishlar saqlandi' : 'E’lon tekshiruvga yuborildi');
+      this.toast.show(
+        !prev ? 'E’lon tekshiruvga yuborildi' : prev.status === 'rejected' ? 'E’lon qayta tekshiruvga yuborildi' : 'O‘zgarishlar saqlandi',
+      );
       this.router.navigateByUrl('/host');
     } catch (err) {
       this.error.set((err as Error).message);
