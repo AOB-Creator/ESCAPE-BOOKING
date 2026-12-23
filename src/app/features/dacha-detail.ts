@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, resource, signal } from '@angular/core';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { DachaCard } from '../shared/dacha-card';
+import { GalleryView, PhotoGallery } from '../shared/photo-gallery';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AMENITY_GROUPS, AMENITY_LABELS, REGIONS, REGION_NAMES } from '../core/data/mock-data';
@@ -14,7 +15,7 @@ import { DachaStore, guestsOf, stayQuote } from '../core/state/dacha.store';
 import { ToastStore } from '../core/state/toast.store';
 import { addDays, formatLongDate, todayIso } from '../core/util/format';
 import { AMENITY_ICONS, Icon } from '../shared/icon';
-import { LongDatePipe, ShortDatePipe, SumPipe } from '../shared/pipes';
+import { LongDatePipe, ShortDatePipe, SumPipe, PhotoPipe } from '../shared/pipes';
 import { IconName } from '../shared/icon';
 import { policyTimeline } from '../core/cancellation';
 import { SiteHeader } from '../shared/site-header';
@@ -25,7 +26,7 @@ import { BookingSheet } from './booking-sheet';
 
 @Component({
   selector: 'app-dacha-detail',
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, DachaCard, Icon, SumPipe, LongDatePipe, ShortDatePipe, BookingSheet, SiteHeader, Stepper, DachaMap],
+  imports: [PhotoPipe, PhotoGallery, FormsModule, NgTemplateOutlet, RouterLink, DachaCard, Icon, SumPipe, LongDatePipe, ShortDatePipe, BookingSheet, SiteHeader, Stepper, DachaMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-site-header />
@@ -34,10 +35,16 @@ import { BookingSheet } from './booking-sheet';
         <div class="hero only-mobile">
           <ul class="hero__track" aria-label="Rasmlar" (scroll)="onHeroScroll($event)">
             @for (p of h.photos; track $index; let i = $index) {
-              <li class="hero__slide"><img [src]="p" [alt]="photoAlt(i)" class="hero__img" [attr.loading]="i ? 'lazy' : null" /></li>
+              <li class="hero__slide">
+                <button type="button" class="hero__open" [attr.aria-label]="'Rasmni kattalashtirish, ' + (i + 1) + ' / ' + h.photos.length" (click)="openPhoto(i)">
+                  <img [src]="p | photo: 900" [alt]="photoAlt(i)" class="hero__img" [attr.loading]="i ? 'lazy' : null" />
+                </button>
+              </li>
             }
           </ul>
-          <span class="hero__count" aria-hidden="true">{{ slide() + 1 }} / {{ h.photos.length }}</span>
+          <button type="button" class="hero__count" [attr.aria-label]="'Barcha ' + h.photos.length + ' ta rasm'" (click)="galleryView.set('grid')">
+            <app-icon name="grid" [size]="13" /> {{ slide() + 1 }} / {{ h.photos.length }}
+          </button>
           <div class="hero__actions">
             <button type="button" class="icon-btn icon-btn--lg" aria-label="Orqaga" (click)="back()">
               <app-icon name="chevron-left" [size]="22" />
@@ -83,16 +90,20 @@ import { BookingSheet } from './booking-sheet';
           </div>
         </div>
 
-        <ul class="gallery only-desktop" aria-label="Rasmlar">
-          @for (p of h.photos; track $index; let i = $index; let last = $last) {
-            <li class="gallery__item" [class.thumb--more]="last">
-              <img [src]="p" [alt]="photoAlt(i)" />
-              @if (last) {
-                <span>+{{ h.photosTotal - h.photos.length + 1 }} rasm</span>
-              }
-            </li>
-          }
-        </ul>
+        <div class="gallery-wrap only-desktop">
+          <ul class="gallery" [class.gallery--few]="h.photos.length < 5" aria-label="Rasmlar">
+            @for (p of h.photos.slice(0, 5); track $index; let i = $index) {
+              <li class="gallery__item">
+                <button type="button" class="gallery__open" [attr.aria-label]="'Rasmni kattalashtirish: ' + photoAlt(i)" (click)="openPhoto(i)">
+                  <img [src]="p | photo: i === 0 ? 1400 : 800" [alt]="photoAlt(i)" [attr.loading]="i ? 'lazy' : null" />
+                </button>
+              </li>
+            }
+          </ul>
+          <button type="button" class="gallery__all" (click)="galleryView.set('grid')">
+            <app-icon name="grid" [size]="16" /> Barcha rasmlar ({{ h.photos.length }})
+          </button>
+        </div>
 
         <div class="detail__grid">
         <article class="detail__sheet">
@@ -356,6 +367,7 @@ import { BookingSheet } from './booking-sheet';
       </main>
 
       <app-booking-sheet [(open)]="bookOpen" [dacha]="h" />
+      <app-photo-gallery [photos]="h.photos" [title]="h.name" [(view)]="galleryView" [(index)]="galleryIndex" />
       <ng-template #crumbs>
         <nav class="crumbs" aria-label="Sahifa yo‘li">
           <ol>
@@ -497,6 +509,12 @@ export class DachaDetail {
     return out.slice(0, 3);
   });
   protected slide = signal(0);
+  protected galleryView = signal<GalleryView>('closed');
+  protected galleryIndex = signal(0);
+  openPhoto(i: number) {
+    this.galleryIndex.set(i);
+    this.galleryView.set('viewer');
+  }
   onHeroScroll(e: Event) {
     const el = e.target as HTMLElement;
     this.slide.set(Math.round(el.scrollLeft / el.clientWidth));

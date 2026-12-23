@@ -5,7 +5,7 @@ import { ToastStore } from '../../core/state/toast.store';
 import { isWeekendNight } from '../../core/state/dacha.store';
 import { addDays, parseIso, toIso, todayIso } from '../../core/util/format';
 import { Icon } from '../../shared/icon';
-import { RangePipe, SumPipe } from '../../shared/pipes';
+import { RangePipe, SumPipe, PhotoPipe } from '../../shared/pipes';
 
 const MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
 const WEEKDAYS = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
@@ -23,7 +23,7 @@ interface Day {
 /** Host calendar: booked nights are fixed, free nights can be closed by hand. */
 @Component({
   selector: 'app-host-calendar',
-  imports: [RouterLink, Icon, RangePipe, SumPipe],
+  imports: [PhotoPipe, RouterLink, Icon, RangePipe, SumPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs hcal">
@@ -71,7 +71,7 @@ interface Day {
 
           <aside class="hcal__side">
             <div class="hcal__card">
-              <img [src]="d.photos[0]" alt="" />
+              <img [src]="d.photos[0] | photo: 200" alt="" />
               <div>
                 <p class="hcal__name">{{ d.name }}</p>
                 <p class="meta">Ish kunlari: {{ d.pricePerNight | sum }}</p>

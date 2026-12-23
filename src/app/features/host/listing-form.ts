@@ -15,7 +15,7 @@ import { DachaMap } from '../../shared/dacha-map';
 import { REGION_CENTERS } from '../../core/geo';
 
 const MIN_PHOTOS = 3;
-const MAX_PHOTOS = 8;
+const MAX_PHOTOS = 20;
 
 interface Draft {
   name: string;

@@ -10,7 +10,7 @@ import { ToastStore } from '../../core/state/toast.store';
 import { formatPhone } from '../../core/util/format';
 import { BottomSheet } from '../../shared/bottom-sheet';
 import { Icon, IconName } from '../../shared/icon';
-import { LongDatePipe, NumPipe, RangePipe, SumPipe } from '../../shared/pipes';
+import { LongDatePipe, NumPipe, RangePipe, SumPipe, PhotoPipe } from '../../shared/pipes';
 import { Toggle } from '../../shared/toggle';
 import { AdminAnalyticsPanel } from './admin-stats';
 
@@ -49,7 +49,7 @@ const BOOKING_STATUS: Record<string, string> = {
 
 @Component({
   selector: 'app-admin',
-  imports: [FormsModule, RouterLink, Icon, Toggle, AdminAnalyticsPanel, BottomSheet, SumPipe, NumPipe, RangePipe, LongDatePipe],
+  imports: [PhotoPipe, FormsModule, RouterLink, Icon, Toggle, AdminAnalyticsPanel, BottomSheet, SumPipe, NumPipe, RangePipe, LongDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs adm">
@@ -240,7 +240,7 @@ const BOOKING_STATUS: Record<string, string> = {
                 @for (l of store.listings(); track l.dacha.id) {
                   <li class="ac">
                     <div class="ac__media">
-                      <img [src]="l.dacha.photos[0]" alt="" loading="lazy" />
+                      <img [src]="l.dacha.photos[0] | photo: 480" alt="" loading="lazy" />
                       @if (l.dacha.verified) { <span class="photo-tag"><app-icon name="shield-check" [size]="13" /> Tekshirilgan</span> }
                     </div>
                     <div class="ac__body">

@@ -11,13 +11,13 @@ import { AMENITY_LABELS, REGION_NAMES } from '../core/data/mock-data';
 import { DachaCard } from '../shared/dacha-card';
 import { DachaMap } from '../shared/dacha-map';
 import { Icon } from '../shared/icon';
-import { RangePipe, SumPipe } from '../shared/pipes';
+import { RangePipe, SumPipe, PhotoPipe } from '../shared/pipes';
 import { SearchFilters } from './search-filters';
 import { SearchSheet } from './search-sheet';
 
 @Component({
   selector: 'app-results',
-  imports: [FormsModule, RouterLink, RegionIntro, RegionMore, DachaCard, DachaMap, Icon, RangePipe, SumPipe, SearchFilters, SearchSheet],
+  imports: [PhotoPipe, FormsModule, RouterLink, RegionIntro, RegionMore, DachaCard, DachaMap, Icon, RangePipe, SumPipe, SearchFilters, SearchSheet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs" [class.page--map]="isMap()">
@@ -61,7 +61,7 @@ import { SearchSheet } from './search-sheet';
               <div class="map-card" role="dialog" [attr.aria-label]="d.name">
                 <a class="map-card__link" [routerLink]="['/dacha', d.id]">
                   <span class="map-card__media">
-                    <img [src]="d.photos[0]" alt="" class="map-card__img" />
+                    <img [src]="d.photos[0] | photo: 480" alt="" class="map-card__img" />
                     @if (takenIds().includes(d.id)) {
                       <span class="photo-tag photo-tag--dark">Bu sanalarda band</span>
                     } @else if (d.verified) {

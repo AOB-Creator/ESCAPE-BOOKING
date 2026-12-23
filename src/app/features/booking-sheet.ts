@@ -10,18 +10,18 @@ import { DachaStore, guestsOf, stayQuote } from '../core/state/dacha.store';
 import { addDays, todayIso } from '../core/util/format';
 import { BottomSheet } from '../shared/bottom-sheet';
 import { Icon } from '../shared/icon';
-import { LongDatePipe, SumPipe } from '../shared/pipes';
+import { LongDatePipe, SumPipe, PhotoPipe } from '../shared/pipes';
 
 @Component({
   selector: 'app-booking-sheet',
-  imports: [FormsModule, RouterLink, BottomSheet, Icon, SumPipe, LongDatePipe],
+  imports: [PhotoPipe, FormsModule, RouterLink, BottomSheet, Icon, SumPipe, LongDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-bottom-sheet [(open)]="open" [title]="done() ? '' : 'Bronni tasdiqlash'" label="Bron tasdiqlandi">
       @if (!done()) {
         <div class="stack">
           <div class="bk-dacha">
-            <img [src]="dacha().photos[0]" alt="" class="bk-hotel__img" />
+            <img [src]="dacha().photos[0] | photo: 200" alt="" class="bk-hotel__img" />
             <div>
               <p class="bk-hotel__name">{{ dacha().name }}</p>
               <p class="meta">{{ dacha().maxGuests }} kishigacha · {{ dacha().bedrooms }} yotoqxona</p>

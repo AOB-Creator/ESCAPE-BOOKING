@@ -118,7 +118,7 @@ const RULES = {
   family: 'Faqat oilalar va tanish davralar',
 };
 
-export const DACHAS: Dacha[] = [
+const SEED_DACHAS: Dacha[] = [
   {
     id: 'chimyon-tog-dachasi',
     location: { lat: 41.548, lng: 70.012 },
@@ -390,3 +390,31 @@ export const DACHAS: Dacha[] = [
     host: { name: 'Farrux', since: 2022, verified: true, responseMins: 40 },
   },
 ];
+
+/** Extra photos (interiors, pool, mangal) so every seed dacha has a full gallery. */
+const ROOMS = {
+  living: ['photo-1600607687939-ce8a6c25118c', 'photo-1600210492486-724fe5c67fb0', 'photo-1560448204-e02f11c3d0e2', 'photo-1522708323590-d24dbb6b0267', 'photo-1502672260266-1c1ef2d93688', 'photo-1493809842364-78817add7ffb', 'photo-1583847268964-b28dc8f51f92', 'photo-1600121848594-d8644e57abab'],
+  bedroom: ['photo-1616594039964-ae9021a400a0', 'photo-1540518614846-7eded433c457', 'photo-1600566752355-35792bedcfea', 'photo-1595526114035-0d45ed16cfbf', 'photo-1617104678098-de229db51175', 'photo-1631049307264-da0ec9d70304'],
+  kitchen: ['photo-1484154218962-a197022b5858', 'photo-1600566753190-17f0baa2a6c3', 'photo-1556909114-f6e7ad7d3136'],
+  bath: ['photo-1584622650111-993a426fbf0a', 'photo-1552321554-5fefe8c9ef14', 'photo-1600607687644-c7171b42498f'],
+  outside: ['photo-1505843513577-22bb7d21e455', 'photo-1576013551627-0cc20b96c2a7', 'photo-1529692236671-f1f6cf9683ba', 'photo-1600585154526-990dced4db0d'],
+};
+
+/** The listing's own photos first, then a stable mix of rooms: 11–15 photos per dacha. */
+function fullGallery(own: string[], i: number): string[] {
+  const pick = (list: string[], n: number) => Array.from({ length: n }, (_, k) => img(list[(i * 3 + k) % list.length], 1600));
+  const more = [
+    ...pick(ROOMS.living, 2 + (i % 2)),
+    ...pick(ROOMS.bedroom, 2 + (i % 3 === 0 ? 1 : 0)),
+    ...pick(ROOMS.kitchen, 1),
+    ...pick(ROOMS.bath, 1 + (i % 2)),
+    ...pick(ROOMS.outside, 2),
+  ];
+  const ownBig = own.map((u) => u.replace(/w=\d+/, 'w=1600'));
+  return [...new Set([...ownBig, ...more])];
+}
+
+export const DACHAS: Dacha[] = SEED_DACHAS.map((d, i) => {
+  const photos = fullGallery(d.photos, i);
+  return { ...d, photos, photosTotal: photos.length };
+});

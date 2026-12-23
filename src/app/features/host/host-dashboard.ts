@@ -10,7 +10,7 @@ import { ToastStore } from '../../core/state/toast.store';
 import { addDays, formatPhone, todayIso } from '../../core/util/format';
 import { BottomSheet } from '../../shared/bottom-sheet';
 import { Icon } from '../../shared/icon';
-import { RangePipe, SumPipe } from '../../shared/pipes';
+import { RangePipe, SumPipe, PhotoPipe } from '../../shared/pipes';
 
 const STATUS: Record<ListingStatus, string> = {
   review: 'Tekshiruvda',
@@ -21,7 +21,7 @@ const STATUS: Record<ListingStatus, string> = {
 
 @Component({
   selector: 'app-host-dashboard',
-  imports: [NgTemplateOutlet, RouterLink, Icon, SumPipe, RangePipe, BottomSheet],
+  imports: [PhotoPipe, NgTemplateOutlet, RouterLink, Icon, SumPipe, RangePipe, BottomSheet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs hostd">
@@ -97,7 +97,7 @@ const STATUS: Record<ListingStatus, string> = {
               @for (d of host.listings(); track d.id) {
                 <li class="hcard">
                   <div class="hcard__media">
-                    <img [src]="d.photos[0]" alt="" />
+                    <img [src]="d.photos[0] | photo: 600" alt="" />
                     <span class="hcard__status" [class]="'hcard__status is-' + (d.status ?? 'review')">{{ status[d.status ?? 'review'] }}</span>
                     @if (upcomingCount(d); as c) { <span class="hcard__count">{{ c }} ta bron</span> }
                   </div>

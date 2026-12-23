@@ -36,7 +36,7 @@ export const listingBody = z
     amenities: z.array(z.enum(AMENITIES)).max(AMENITIES.length),
     rules: z.array(z.string().trim().min(1).max(120)).max(10),
     description: z.string().trim().min(40).max(800),
-    photos: z.array(z.string().url().regex(/^https?:\/\//)).min(3).max(8),
+    photos: z.array(z.string().url().regex(/^https?:\/\//)).min(3).max(20),
     /** Inside Uzbekistan's bounding box. */
     location: z.object({ lat: z.number().min(37).max(46), lng: z.number().min(55).max(74) }).optional(),
   })

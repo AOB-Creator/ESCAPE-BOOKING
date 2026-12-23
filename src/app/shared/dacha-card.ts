@@ -4,16 +4,16 @@ import { AMENITY_LABELS, REGION_NAMES } from '../core/data/mock-data';
 import { Dacha } from '../core/models';
 import { FavoritesStore } from '../core/state/favorites.store';
 import { Icon } from './icon';
-import { SumPipe } from './pipes';
+import { SumPipe, PhotoPipe } from './pipes';
 
 @Component({
   selector: 'app-dacha-card',
-  imports: [RouterLink, Icon, SumPipe],
+  imports: [PhotoPipe, RouterLink, Icon, SumPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'dacha-card', '[class.dacha-card--wide]': 'wide()', '[class.is-taken]': 'taken()' },
   template: `
     <div class="dacha-card__media">
-      <img [src]="dacha().photos[0]" alt="" loading="lazy" class="dacha-card__img" />
+      <img [src]="dacha().photos[0] | photo: 720" alt="" loading="lazy" class="dacha-card__img" />
       @if (taken()) {
         <span class="photo-tag photo-tag--dark">Bu sanalarda band</span>
       } @else if (dacha().verified) {

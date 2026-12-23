@@ -35,3 +35,19 @@ export class RangePipe implements PipeTransform {
     return formatRange(checkIn, checkOut);
   }
 }
+
+/**
+ * Photo at a given width. Unsplash (seed) photos are resized by the CDN;
+ * uploaded photos are served as they are.
+ */
+export function sizedPhoto(url: string, width: number): string {
+  if (!url || !url.includes('images.unsplash.com')) return url;
+  return url.includes('w=') ? url.replace(/([?&])w=\d+/, `$1w=${width}`) : `${url}${url.includes('?') ? '&' : '?'}w=${width}`;
+}
+
+@Pipe({ name: 'photo' })
+export class PhotoPipe implements PipeTransform {
+  transform(url: string, width = 800): string {
+    return sizedPhoto(url, width);
+  }
+}
