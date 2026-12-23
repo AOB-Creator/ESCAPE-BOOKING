@@ -1,9 +1,10 @@
-import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { AdminBooking, AdminListing, AdminStats, ListingStatus } from '../../../src/app/core/models';
+import type { AdminAnalytics, AdminBooking, AdminListing, AdminStats, BookingStatus, ListingStatus, PaymentMethod } from '../../../src/app/core/models';
+import { ANALYTICS_PERIODS, buildAnalytics } from '../../../src/app/core/analytics';
 import { COMMISSION } from '../../../src/app/core/pricing';
-import { todayIso } from '../../../src/app/core/util/format';
+import { addDays, todayIso } from '../../../src/app/core/util/format';
 import { bookings, dachas, paymentSplits, payments, users } from '../db/schema';
 import { badRequest, notFound } from '../lib/errors';
 import { toBooking, toDacha } from '../lib/mappers';
@@ -117,6 +118,41 @@ export async function adminRoutes(app: FastifyInstance) {
           ? { payout: { amount: s.amount, status: s.status as 'held' | 'released', ...(s.error ? { error: s.error } : {}) } }
           : {}),
       };
+    });
+  });
+
+  /** Sales report: the chosen period and the one before it, by the day bookings were placed. */
+  app.get<{ Querystring: { days?: string } }>('/analytics', async (req): Promise<AdminAnalytics> => {
+    const days = z.coerce
+      .number()
+      .int()
+      .refine((n) => (ANALYTICS_PERIODS as readonly number[]).includes(n))
+      .default(30)
+      .parse(req.query.days);
+    const today = todayIso();
+    const since = new Date(addDays(today, -(days * 2 + 31)) + 'T00:00:00Z');
+    const rows = await db
+      .select({ b: bookings, name: sql<string>`${dachas.content}->>'name'`, region: dachas.region })
+      .from(bookings)
+      .innerJoin(dachas, eq(dachas.id, bookings.dachaId))
+      .where(gte(bookings.createdAt, since));
+    const joined = await db.select({ c: users.createdAt }).from(users).where(gte(users.createdAt, since));
+    return buildAnalytics({
+      bookings: rows.map((r) => ({
+        userId: r.b.userId,
+        dachaId: r.b.dachaId,
+        dachaName: r.name,
+        region: r.region,
+        checkIn: r.b.checkIn,
+        nights: r.b.nights,
+        subtotal: r.b.subtotal,
+        status: r.b.status as BookingStatus,
+        paymentMethod: r.b.paymentMethod as PaymentMethod,
+        createdAt: r.b.createdAt.toISOString(),
+      })),
+      userCreated: joined.map((u) => u.c.toISOString()),
+      days,
+      today,
     });
   });
 }

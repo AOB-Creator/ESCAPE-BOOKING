@@ -1,10 +1,10 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { AdminRepository } from '../data/repositories';
-import { AdminBooking, AdminListing, AdminStats, ListingStatus } from '../models';
+import { AdminAnalytics, AdminBooking, AdminListing, AdminStats, ListingStatus } from '../models';
 import { DachaStore } from './dacha.store';
 import { HostStore } from './host.store';
 
-export type AdminTab = ListingStatus | 'bookings';
+export type AdminTab = ListingStatus | 'bookings' | 'stats';
 
 @Injectable({ providedIn: 'root' })
 export class AdminStore {
@@ -16,6 +16,8 @@ export class AdminStore {
   readonly listings = signal<AdminListing[]>([]);
   readonly bookings = signal<AdminBooking[]>([]);
   readonly tab = signal<AdminTab>('review');
+  readonly analytics = signal<AdminAnalytics | null>(null);
+  readonly period = signal(30);
   readonly loading = signal(false);
   readonly error = signal('');
   readonly reviewCount = computed(() => this.stats()?.listings.review ?? 0);
@@ -27,15 +29,22 @@ export class AdminStore {
     try {
       const [stats] = await Promise.all([
         this.repo.stats(),
-        tab === 'bookings'
-          ? this.repo.bookings().then((b) => this.bookings.set(b))
-          : this.repo.listings(tab).then((l) => this.listings.set(l)),
+        tab === 'stats'
+          ? this.repo.analytics(this.period()).then((a) => this.analytics.set(a))
+          : tab === 'bookings'
+            ? this.repo.bookings().then((b) => this.bookings.set(b))
+            : this.repo.listings(tab).then((l) => this.listings.set(l)),
       ]);
       this.stats.set(stats);
     } catch (err) {
       this.error.set((err as Error).message);
     }
     this.loading.set(false);
+  }
+
+  async setPeriod(days: number) {
+    this.period.set(days);
+    await this.load('stats');
   }
 
   async approve(id: string, verified: boolean) {

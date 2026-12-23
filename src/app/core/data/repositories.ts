@@ -1,4 +1,5 @@
 import {
+  AdminAnalytics,
   AdminBooking,
   AdminListing,
   AdminStats,
@@ -112,4 +113,5 @@ export abstract class AdminRepository {
   /** Rejects a listing in review or takes a live one down; the host sees the reason. */
   abstract reject(id: string, reason: string): Promise<void>;
   abstract bookings(): Promise<AdminBooking[]>;
+  abstract analytics(days: number): Promise<AdminAnalytics>;
 }

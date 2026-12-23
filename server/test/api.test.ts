@@ -546,6 +546,20 @@ describe('production mode', () => {
     assert.equal(all[0].dachaName, 'Test Ko‘l Dachasi');
     assert.deepEqual(all[0].payout, { amount: 4_500_000, status: 'held' });
     assert.equal((await app.inject({ url: '/api/admin/stats', headers: guest })).statusCode, 403);
+
+    const an = (await app.inject({ url: '/api/admin/analytics?days=30', headers: admin })).json();
+    assert.equal(an.days, 30);
+    assert.equal(an.series.length, 30);
+    assert.equal(an.totals.bookings, 1);
+    assert.equal(an.totals.turnover, 5_000_000);
+    assert.equal(an.totals.commission, 500_000);
+    assert.equal(an.series.at(-1).turnover, 5_000_000);
+    assert.equal(an.top[0].name, 'Test Ko‘l Dachasi');
+    assert.equal(an.regions[0].bookings, 1);
+    assert.equal(an.statuses.pending, 1);
+    assert.equal((await app.inject({ url: '/api/admin/analytics?days=365', headers: admin })).json().series.length, 12);
+    assert.equal((await app.inject({ url: '/api/admin/analytics?days=13', headers: admin })).statusCode, 400);
+    assert.equal((await app.inject({ url: '/api/admin/analytics', headers: guest })).statusCode, 403);
   });
 
   it('does not allow guests to mark their own arrival', async () => {

@@ -12,8 +12,10 @@ import { BottomSheet } from '../../shared/bottom-sheet';
 import { Icon, IconName } from '../../shared/icon';
 import { LongDatePipe, NumPipe, RangePipe, SumPipe } from '../../shared/pipes';
 import { Toggle } from '../../shared/toggle';
+import { AdminAnalyticsPanel } from './admin-stats';
 
 const TABS: { id: AdminTab; label: string; title: string; icon: IconName }[] = [
+  { id: 'stats', label: 'Statistika', title: 'Sotuvlar statistikasi', icon: 'chart' },
   { id: 'review', label: 'Tekshiruvda', title: 'Tekshiruvni kutayotgan e’lonlar', icon: 'clock' },
   { id: 'published', label: 'Faol', title: 'Faol e’lonlar', icon: 'check' },
   { id: 'rejected', label: 'Rad etilgan', title: 'Rad etilgan e’lonlar', icon: 'x' },
@@ -47,7 +49,7 @@ const BOOKING_STATUS: Record<string, string> = {
 
 @Component({
   selector: 'app-admin',
-  imports: [FormsModule, RouterLink, Icon, Toggle, BottomSheet, SumPipe, NumPipe, RangePipe, LongDatePipe],
+  imports: [FormsModule, RouterLink, Icon, Toggle, AdminAnalyticsPanel, BottomSheet, SumPipe, NumPipe, RangePipe, LongDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs adm">
@@ -62,7 +64,7 @@ const BOOKING_STATUS: Record<string, string> = {
         }
       </header>
 
-      @if (store.stats(); as s) {
+      @if (store.tab() !== 'stats' && store.stats(); as s) {
         <ul class="adm-stats" aria-label="Ko‘rsatkichlar">
           <li class="adm-stat adm-stat--dark">
             <span class="adm-stat__label"><app-icon name="coins" [size]="16" /> Aylanma</span>
@@ -99,10 +101,12 @@ const BOOKING_STATUS: Record<string, string> = {
                 [attr.aria-selected]="store.tab() === t.id" (click)="store.load(t.id)">
                 <app-icon [name]="t.icon" [size]="18" />
                 <span>{{ t.label }}</span>
-                @if (t.id !== 'bookings' && store.stats(); as s) {
-                  <span class="adm-nav__count" [class.is-hot]="t.id === 'review' && s.listings.review">{{ s.listings[t.id] }}</span>
-                } @else if (store.stats(); as s) {
-                  <span class="adm-nav__count">{{ s.bookings }}</span>
+                @if (store.stats(); as s) {
+                  @if (t.id === 'bookings') {
+                    <span class="adm-nav__count">{{ s.bookings }}</span>
+                  } @else if (t.id !== 'stats') {
+                    <span class="adm-nav__count" [class.is-hot]="t.id === 'review' && s.listings.review">{{ s.listings[t.id] }}</span>
+                  }
                 }
               </button>
             }
@@ -126,7 +130,9 @@ const BOOKING_STATUS: Record<string, string> = {
             <p class="error" role="alert">{{ store.error() }}</p>
           }
 
-          @if (store.tab() === 'bookings') {
+          @if (store.tab() === 'stats') {
+            <app-admin-stats />
+          } @else if (store.tab() === 'bookings') {
             @if (shownBookings().length) {
               <div class="adm-table" role="table" aria-label="Bronlar">
                 <div class="adm-table__row adm-table__head" role="row">
@@ -458,6 +464,7 @@ export class Admin {
       rejected: 'Rad etilgan e’lon yo‘q.',
       paused: 'To‘xtatilgan e’lon yo‘q.',
       bookings: '',
+      stats: '',
     })[this.store.tab()],
   );
 

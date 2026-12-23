@@ -1,9 +1,12 @@
 import { REVIEW_WINDOW_DAYS, addToAggregate, average } from '../reviews';
 import { fuzzPoint } from '../geo';
+import { buildAnalytics } from '../analytics';
 import { Injectable, Provider } from '@angular/core';
 import { priceBreakdown } from '../loyalty';
 import {
+  AdminAnalytics,
   AdminBooking,
+  AnalyticsBooking,
   AdminListing,
   AdminStats,
   Booking,
@@ -500,6 +503,22 @@ export class LocalAdminRepository extends AdminRepository {
       });
   }
 
+  async analytics(days: number): Promise<AdminAnalytics> {
+    await latency(150);
+    const today = todayIso();
+    const listings = new Map(everyListing().map((d) => [d.id, d]));
+    const real: AnalyticsBooking[] = allBookings().flatMap((b) => {
+      const d = listings.get(b.dachaId);
+      return d ? [{ ...b, dachaName: d.name, region: d.region }] : [];
+    });
+    const sample = sampleHistory(today, days * 2 + 31);
+    const users = read<User[]>('users', []).map((u) => u.createdAt);
+    return {
+      ...buildAnalytics({ bookings: [...sample.bookings, ...real], userCreated: [...sample.users, ...users], days, today }),
+      sample: true,
+    };
+  }
+
   private change(id: string, fn: (d: Dacha) => Dacha) {
     const hosted = hostListings();
     if (hosted.some((d) => d.id === id)) {
@@ -522,3 +541,41 @@ export const LOCAL_DATA_PROVIDERS: Provider[] = [
   { provide: HostRepository, useClass: LocalHostRepository },
   { provide: AdminRepository, useClass: LocalAdminRepository },
 ];
+
+/**
+ * Demo only: a made-up but stable sales history for the seed dachas, so the admin
+ * charts have something to show. Busier in summer and on weekends.
+ */
+function sampleHistory(today: string, span: number): { bookings: AnalyticsBooking[]; users: string[] } {
+  let seed = 20251;
+  const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const methods = ['payme', 'click', 'uzum', 'card'] as const;
+  const bookings: AnalyticsBooking[] = [];
+  const users: string[] = [];
+  for (let i = span - 1; i >= 0; i--) {
+    const day = addDays(today, -i);
+    const month = Number(day.slice(5, 7));
+    const season = [0.5, 0.5, 0.8, 1.1, 1.5, 2.3, 2.8, 2.7, 1.7, 1.1, 0.7, 0.9][month - 1];
+    const count = Math.floor(season * (1 + rand() * 1.6));
+    for (let n = 0; n < count; n++) {
+      const d = DACHAS[Math.floor(rand() * rand() * DACHAS.length)];
+      const nights = 1 + Math.floor(rand() * rand() * 4);
+      const r = rand();
+      const status = r < 0.08 ? 'cancelled' : r < 0.14 ? 'expired' : 'completed';
+      bookings.push({
+        userId: 'demo-' + Math.floor(rand() * 900),
+        dachaId: d.id,
+        dachaName: d.name,
+        region: d.region,
+        checkIn: addDays(day, 2 + Math.floor(rand() * 20)),
+        nights,
+        subtotal: d.pricePerNight * nights,
+        status,
+        paymentMethod: methods[Math.floor(rand() * rand() * 4)],
+        createdAt: day + 'T10:00:00.000Z',
+      });
+    }
+    for (let n = Math.floor(season * rand() * 3); n > 0; n--) users.push(day);
+  }
+  return { bookings, users };
+}

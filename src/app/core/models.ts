@@ -258,6 +258,57 @@ export interface AdminStats {
   payoutReleased?: number;
 }
 
+/** One booking as the sales report reads it. */
+export interface AnalyticsBooking {
+  userId: string;
+  dachaId: string;
+  dachaName: string;
+  region: string;
+  checkIn: string;
+  nights: number;
+  subtotal: number;
+  status: BookingStatus;
+  paymentMethod: PaymentMethod;
+  createdAt: string;
+}
+
+export interface AnalyticsTotals {
+  /** Stay prices of paid bookings placed in the period. */
+  turnover: number;
+  commission: number;
+  bookings: number;
+  nights: number;
+  avgCheck: number;
+  avgNights: number;
+  /** Days between booking and check-in, on average. */
+  leadDays: number;
+  /** Cancelled share of paid bookings, %. */
+  cancelRate: number;
+  /** Bookings that reached payment, % of all placed. */
+  paidRate: number;
+  guests: number;
+  newUsers: number;
+}
+
+export interface AdminAnalytics {
+  days: number;
+  from: string;
+  to: string;
+  totals: AnalyticsTotals;
+  /** The same length of time just before `from`. */
+  previous: AnalyticsTotals;
+  series: { start: string; end: string; label: string; turnover: number; commission: number; bookings: number }[];
+  regions: { region: string; turnover: number; bookings: number; nights: number }[];
+  top: { id: string; name: string; region: string; turnover: number; bookings: number; nights: number }[];
+  /** Every booking placed in the period, by its status now. */
+  statuses: Record<BookingStatus, number>;
+  methods: Record<PaymentMethod, number>;
+  /** Paid bookings by check-in weekday, Monday first. */
+  weekdays: number[];
+  /** Demo only: the history is made up so the charts have something to show. */
+  sample?: boolean;
+}
+
 /** A guest's review after a completed stay: four scores 1–5 and optional text. */
 export interface Review {
   id: string;

@@ -1,6 +1,7 @@
 import { Injectable, Provider, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import {
+  AdminAnalytics,
   AdminBooking,
   AdminListing,
   AdminStats,
@@ -304,6 +305,9 @@ export class HttpAdminRepository extends AdminRepository {
   }
   bookings() {
     return this.api.get<AdminBooking[]>('/admin/bookings');
+  }
+  analytics(days: number) {
+    return this.api.get<AdminAnalytics>(`/admin/analytics?days=${days}`);
   }
 }
 
