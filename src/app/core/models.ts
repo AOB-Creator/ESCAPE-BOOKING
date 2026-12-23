@@ -146,7 +146,11 @@ export interface SearchCriteria {
   maxPrice: number;
   type: DachaType | 'all';
   amenities: AmenityId[];
+  /** At least this many bedrooms; 0 = any. */
+  minBedrooms: number;
 }
+
+export type SortId = 'recommended' | 'cheap' | 'expensive' | 'rating';
 
 export interface User {
   id: string;

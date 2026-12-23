@@ -767,11 +767,160 @@ input[type='date']::-webkit-calendar-picker-indicator {
   height: 100%;
   object-fit: cover;
 }
+.dacha-card__track {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.dacha-card__track::-webkit-scrollbar {
+  display: none;
+}
+.dacha-card__slide {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+}
+.dacha-card__slide a {
+  display: block;
+  height: 100%;
+}
+.dacha-card__img {
+  display: block;
+}
+.dacha-card__nav {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.94);
+  color: #141414;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+  opacity: 0;
+  transition: opacity 0.15s, transform 0.15s;
+}
+.dacha-card__nav--prev {
+  left: 10px;
+}
+.dacha-card__nav--next {
+  right: 10px;
+}
+.dacha-card:hover .dacha-card__nav,
+.dacha-card__nav:focus-visible {
+  opacity: 1;
+}
+.dacha-card__nav:hover {
+  transform: scale(1.08);
+}
+@media (hover: none) {
+  .dacha-card__nav {
+    display: none;
+  }
+}
+.dacha-card__dots {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 3;
+  display: flex;
+  gap: 5px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.dacha-card__dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.6);
+  box-shadow: 0 0 3px rgb(0 0 0 / 0.3);
+  transition: transform 0.2s, background 0.2s;
+}
+.dacha-card__dots i.is-on {
+  background: #fff;
+  transform: scale(1.25);
+}
+.dacha-card__total {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.dacha-card__total strong {
+  color: var(--text);
+  font-weight: 500;
+}
+.res-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 14px;
+}
+.res-bar__count {
+  margin: 0;
+  font-size: 15px;
+}
+.res-sort {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.res-sort select {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  padding-right: 2px;
+  cursor: pointer;
+}
+.res-sort select:focus-visible {
+  outline: none;
+}
+@media (max-width: 599.98px) {
+  .res-bar__count {
+    font-size: 14px;
+  }
+  .res-bar__count .muted {
+    display: none;
+  }
+  .res-sort {
+    height: 36px;
+    font-size: 13.5px;
+  }
+}
+.res-sort:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 .dacha-card .fav-btn {
   position: absolute;
   top: 10px;
   right: 10px;
-  z-index: 2;
+  z-index: 3;
+}
+.dacha-card__media .photo-tag {
+  z-index: 3;
 }
 .dacha-card__body {
   display: flex;

@@ -1,8 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { REGION_NAMES } from '../data/mock-data';
 import { DachaRepository } from '../data/repositories';
-import { Dacha, DateRange, SearchCriteria } from '../models';
-import { isFree, nextFriday } from '../pricing';
+import { Dacha, DateRange, SearchCriteria, SortId } from '../models';
+import { isFree, nextFriday, stayQuote } from '../pricing';
 import { addDays } from '../util/format';
 
 export { isFree, isWeekendNight, nextFriday, overlaps, stayQuote } from '../pricing';
@@ -24,6 +24,7 @@ export function defaultCriteria(): SearchCriteria {
     maxPrice: PRICE_MAX,
     type: 'all',
     amenities: [],
+    minBedrooms: 0,
   };
 }
 
@@ -41,7 +42,28 @@ export function matches(dacha: Dacha, c: SearchCriteria): boolean {
   if (c.type !== 'all' && dacha.type !== c.type) return false;
   if (!c.amenities.every((a) => dacha.amenities.includes(a))) return false;
   if (dacha.maxGuests < guestsOf(c)) return false;
+  if (dacha.bedrooms < (c.minBedrooms ?? 0)) return false;
   return dacha.pricePerNight >= c.minPrice && dacha.pricePerNight <= c.maxPrice;
+}
+
+export const SORTS: { id: SortId; label: string }[] = [
+  { id: 'recommended', label: 'Tavsiya etilgan' },
+  { id: 'cheap', label: 'Avval arzonlari' },
+  { id: 'expensive', label: 'Avval qimmatlari' },
+  { id: 'rating', label: 'Reyting bo‘yicha' },
+];
+
+/** Recommended: verified first, then rating weighted by the number of reviews. Prices are for the chosen dates. */
+export function sortDachas(list: Dacha[], sort: SortId, c: SearchCriteria): Dacha[] {
+  const total = (d: Dacha) => stayQuote(d, c.checkIn, c.checkOut).subtotal || d.pricePerNight;
+  const score = (d: Dacha) => (d.verified ? 1 : 0) + (d.rating * d.reviewsCount + 4.5 * 5) / (d.reviewsCount + 5);
+  const by: Record<SortId, (a: Dacha, b: Dacha) => number> = {
+    recommended: (a, b) => score(b) - score(a),
+    cheap: (a, b) => total(a) - total(b),
+    expensive: (a, b) => total(b) - total(a),
+    rating: (a, b) => b.rating - a.rating || b.reviewsCount - a.reviewsCount,
+  };
+  return [...list].sort(by[sort]);
 }
 
 @Injectable({ providedIn: 'root' })
@@ -55,7 +77,8 @@ export class DachaStore {
   readonly searched = signal(false);
 
   /** Matching dachas, free on the chosen dates first. */
-  readonly matching = computed(() => this.dachas().filter((d) => matches(d, this.criteria())));
+  readonly sort = signal<SortId>('recommended');
+  readonly matching = computed(() => sortDachas(this.dachas().filter((d) => matches(d, this.criteria())), this.sort(), this.criteria()));
   readonly results = computed(() => this.matching().filter((d) => this.isFreeOnCriteria(d.id)));
   /** Matching, but already booked on the chosen dates. */
   readonly taken = computed(() => this.matching().filter((d) => !this.isFreeOnCriteria(d.id)));

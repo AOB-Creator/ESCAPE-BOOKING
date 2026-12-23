@@ -89,6 +89,16 @@ const BINS = 26;
     </fieldset>
 
     <fieldset class="field">
+      <legend class="field__label">Yotoqxonalar soni</legend>
+      <div class="chip-wrap" role="radiogroup" aria-label="Yotoqxonalar soni">
+        @for (n of bedroomOptions; track n) {
+          <button type="button" role="radio" class="chip chip--sm" [class.is-active]="c().minBedrooms === n"
+            [attr.aria-checked]="c().minBedrooms === n" (click)="patch({ minBedrooms: n })">{{ n ? n + '+' : 'Farqi yo‘q' }}</button>
+        }
+      </div>
+    </fieldset>
+
+    <fieldset class="field">
       <legend class="field__label">Joy turi</legend>
       <div class="chip-wrap" role="radiogroup" aria-label="Joy turi">
         @for (t of types; track t.id) {
@@ -105,6 +115,7 @@ const BINS = 26;
           @let on = c().amenities.includes(a);
           <button type="button" class="chip" [class.is-active]="on" [attr.aria-pressed]="on" (click)="toggleAmenity(a)">
             <app-icon [name]="amenityIcons[a]" [size]="16" /> {{ amenityLabels[a] }}
+            <span class="chip__count" [attr.aria-label]="amenityCounts()[a] + ' ta dacha'">{{ amenityCounts()[a] }}</span>
           </button>
         }
       </div>
@@ -112,6 +123,9 @@ const BINS = 26;
   `,
   styles: `
     .sub { margin: 4px 0 0; }
+    .chip--sm { height: 38px; padding: 0 14px; }
+    .chip__count { min-width: 20px; padding: 1px 6px; border-radius: 99px; background: var(--soft); color: var(--muted); font-size: 12px; text-align: center; }
+    .chip.is-active .chip__count { background: rgb(255 255 255 / 0.2); color: inherit; }
     .prices { margin-top: 14px; }
     .histogram { display: flex; align-items: flex-end; gap: 3px; height: 72px; padding: 0 10px; }
     .histogram__bar { flex: 1; background: var(--border); border-radius: 3px 3px 0 0; min-height: 4px; }
@@ -148,6 +162,14 @@ export class SearchFilters {
   protected readonly amenityLabels = AMENITY_LABELS;
   protected readonly amenityIcons = AMENITY_ICONS;
   protected readonly today = todayIso();
+  protected readonly bedroomOptions = [0, 1, 2, 3, 4, 5];
+  /** How many dachas have each amenity — shown on the chips. */
+  protected amenityCounts = computed(() => {
+    const counts = {} as Record<AmenityId, number>;
+    for (const a of FILTER_AMENITIES) counts[a] = 0;
+    for (const d of this.store.dachas()) for (const a of d.amenities) if (a in counts) counts[a]++;
+    return counts;
+  });
   protected minCheckOut = computed(() => addDays(this.c().checkIn, 1));
 
   /** Price distribution of all dachas, smoothed — bars inside the range are dark. */

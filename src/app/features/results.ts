@@ -6,7 +6,7 @@ import { Dacha, RegionId, SearchCriteria } from '../core/models';
 import { SeoStore } from '../core/state/seo.store';
 import { regionJsonLd, regionMeta, regionPage } from '../core/region-guides';
 import { RegionIntro, RegionMore } from './region-guide';
-import { DachaStore, defaultCriteria, guestsOf, stayQuote } from '../core/state/dacha.store';
+import { DachaStore, SORTS, defaultCriteria, guestsOf, stayQuote } from '../core/state/dacha.store';
 import { AMENITY_LABELS, REGION_NAMES } from '../core/data/mock-data';
 import { DachaCard } from '../shared/dacha-card';
 import { DachaMap } from '../shared/dacha-map';
@@ -111,11 +111,24 @@ import { SearchSheet } from './search-sheet';
           @if (!isMap() && regionInfo(); as rp) {
             <app-region-intro [page]="rp" />
           }
+          <div class="res-bar">
+            <p class="res-bar__count"><strong>{{ store.results().length }} ta dacha</strong> bo‘sh
+              @if (store.taken().length) { <span class="muted">· {{ store.taken().length }} tasi band</span> }
+            </p>
+            <label class="res-sort">
+              <app-icon name="sliders" [size]="16" />
+              <span class="visually-hidden">Saralash</span>
+              <select [ngModel]="store.sort()" (ngModelChange)="store.sort.set($event)" name="sort" aria-label="Saralash">
+                @for (s of sorts; track s.id) { <option [value]="s.id">{{ s.label }}</option> }
+              </select>
+              <app-icon name="chevron-down" [size]="16" />
+            </label>
+          </div>
           @if (store.results().length) {
             <ul class="v-list v-list--grid">
               @for (h of store.results(); track h.id) {
                 <li [id]="'r-' + h.id" [class.is-hl]="isMap() && selected() === h.id" (mouseenter)="hover(h.id)">
-                  <app-dacha-card [dacha]="h" [wide]="true" />
+                  <app-dacha-card [dacha]="h" [wide]="true" [stay]="quoteOf(h)" />
                 </li>
               }
             </ul>
@@ -175,6 +188,7 @@ export class Results {
   protected card = signal<string | null>(null);
   protected cardDacha = computed(() => this.mapDachas().find((d) => d.id === this.card()) ?? null);
   protected readonly amenityLabels = AMENITY_LABELS;
+  protected readonly sorts = SORTS;
   protected placeOf(d: Dacha) {
     const region = REGION_NAMES[d.region];
     return d.village === region ? region : `${d.village}, ${region}`;

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AMENITY_LABELS, REGION_NAMES } from '../core/data/mock-data';
 import { Dacha } from '../core/models';
@@ -13,7 +13,26 @@ import { SumPipe, PhotoPipe } from './pipes';
   host: { class: 'dacha-card', '[class.dacha-card--wide]': 'wide()', '[class.is-taken]': 'taken()' },
   template: `
     <div class="dacha-card__media">
-      <img [src]="dacha().photos[0] | photo: 720" alt="" loading="lazy" class="dacha-card__img" />
+      <ul class="dacha-card__track" (scroll)="onScroll($event)" #track>
+        @for (p of shots(); track $index; let i = $index) {
+          <li class="dacha-card__slide">
+            <a [routerLink]="['/dacha', dacha().id]" tabindex="-1" aria-hidden="true">
+              <img [src]="p | photo: 720" alt="" [attr.loading]="'lazy'" class="dacha-card__img" draggable="false" />
+            </a>
+          </li>
+        }
+      </ul>
+      @if (shots().length > 1) {
+        <button type="button" class="dacha-card__nav dacha-card__nav--prev" aria-label="Oldingi rasm" [hidden]="slide() === 0" (click)="go(track, -1)">
+          <app-icon name="chevron-left" [size]="16" />
+        </button>
+        <button type="button" class="dacha-card__nav dacha-card__nav--next" aria-label="Keyingi rasm" [hidden]="slide() === shots().length - 1" (click)="go(track, 1)">
+          <app-icon name="chevron-right" [size]="16" />
+        </button>
+        <span class="dacha-card__dots" aria-hidden="true">
+          @for (p of shots(); track $index; let i = $index) { <i [class.is-on]="i === slide()"></i> }
+        </span>
+      }
       @if (taken()) {
         <span class="photo-tag photo-tag--dark">Bu sanalarda band</span>
       } @else if (dacha().verified) {
@@ -50,6 +69,9 @@ import { SumPipe, PhotoPipe } from './pipes';
       <p class="dacha-card__price">
         <span class="price">{{ dacha().pricePerNight | sum }}</span>
         <span class="muted"> / kecha</span>
+        @if (stay(); as q) {
+          <span class="dacha-card__total">{{ q.nights }} kecha: <strong>{{ q.subtotal | sum }}</strong></span>
+        }
       </p>
     </a>
   `,
@@ -60,6 +82,18 @@ export class DachaCard {
   /** Already booked on the searched dates. */
   readonly taken = input(false);
   readonly wide = input(false);
+  /** Price for the searched dates, shown under the nightly price. */
+  readonly stay = input<{ nights: number; subtotal: number } | null>(null);
+  /** Up to five photos to flip through on the card. */
+  protected shots = computed(() => this.dacha().photos.slice(0, 5));
+  protected slide = signal(0);
+  protected onScroll(e: Event) {
+    const el = e.target as HTMLElement;
+    this.slide.set(Math.round(el.scrollLeft / el.clientWidth));
+  }
+  protected go(track: HTMLElement, step: number) {
+    track.scrollBy({ left: step * track.clientWidth, behavior: 'smooth' });
+  }
   protected readonly labels = AMENITY_LABELS;
   protected isFav = computed(() => this.favorites.ids().includes(this.dacha().id));
   protected place = computed(() => {
