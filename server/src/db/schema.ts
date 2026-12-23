@@ -89,8 +89,10 @@ export const bookings = pgTable(
     pointsEarned: integer('points_earned').notNull(),
     paymentMethod: text('payment_method').notNull(),
     paymentRef: text('payment_ref'),
-    /** 'pending' (paid, upcoming) | 'completed' (guest arrived) | 'cancelled' */
-    status: text('status').notNull().default('pending'),
+    /** see BookingStatus: awaiting_payment → pending → completed; expired; cancelled */
+    status: text('status').notNull().default('awaiting_payment'),
+    /** Dates are held for payment until then. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
     arrivedAt: timestamp('arrived_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -121,4 +123,46 @@ export const favorites = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().default(sql`now()`),
   },
   (t) => [primaryKey({ columns: [t.userId, t.dachaId] })],
+);
+
+export const payments = pgTable(
+  'payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookingId: uuid('booking_id').notNull().references(() => bookings.id),
+    provider: text('provider').notNull(),
+    method: text('method').notNull(),
+    amount: integer('amount').notNull(),
+    /** 'created' | 'paid' | 'failed' | 'expired' | 'refunding' | 'refunded' */
+    status: text('status').notNull().default('created'),
+    /** The provider's transaction id. */
+    providerRef: text('provider_ref').unique(),
+    checkoutUrl: text('checkout_url'),
+    /** Last webhook body, for support and reconciliation. */
+    lastEvent: jsonb('last_event'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+  },
+  (t) => [index('payments_booking_idx').on(t.bookingId)],
+);
+
+/**
+ * How a paid booking is divided. The host's part is released (deferred
+ * split) once the guest arrives; the platform part is our fee.
+ */
+export const paymentSplits = pgTable(
+  'payment_splits',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    paymentId: uuid('payment_id').notNull().references(() => payments.id),
+    /** 'host' | 'platform' */
+    recipient: text('recipient').notNull(),
+    hostId: uuid('host_id').references(() => users.id),
+    amount: integer('amount').notNull(),
+    /** 'held' | 'released' | 'cancelled' */
+    status: text('status').notNull().default('held'),
+    releasedAt: timestamp('released_at', { withTimezone: true }),
+    error: text('error'),
+  },
+  (t) => [index('splits_payment_idx').on(t.paymentId)],
 );

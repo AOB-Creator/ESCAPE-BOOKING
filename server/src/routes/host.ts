@@ -41,7 +41,7 @@ export const listingBody = z
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export async function hostRoutes(app: FastifyInstance) {
-  const { db, config } = app.deps;
+  const { db, config, payments } = app.deps;
   app.addHook('preHandler', app.requireUser);
 
   /** Loads a listing the caller owns. */
@@ -130,14 +130,14 @@ export async function hostRoutes(app: FastifyInstance) {
   });
 
   app.get('/bookings', async (req) => {
-    await completeFinishedStays(db);
+    await completeFinishedStays(db, payments);
     const mine = await db.select({ id: dachas.id }).from(dachas).where(eq(dachas.ownerId, req.session!.userId));
     if (!mine.length) return [];
     const rows = await db
       .select({ b: bookings, name: users.name, phone: users.phone })
       .from(bookings)
       .innerJoin(users, eq(users.id, bookings.userId))
-      .where(and(inArray(bookings.dachaId, mine.map((m) => m.id)), ne(bookings.status, 'cancelled')))
+      .where(and(inArray(bookings.dachaId, mine.map((m) => m.id)), inArray(bookings.status, ['pending', 'completed'])))
       .orderBy(asc(bookings.checkIn));
     return rows.map<HostBooking>((r) => ({
       booking: toBooking(r.b),
@@ -152,7 +152,8 @@ export async function hostRoutes(app: FastifyInstance) {
     if (!b) throw notFound('Bron topilmadi');
     await own(b.dachaId, req.session!.userId);
     if (b.checkIn > todayIso() && !config.demo) throw badRequest('Mehmon hali kelmagan: kelish sanasi ' + b.checkIn);
-    await completeBooking(db, b.id);
+    if (b.status !== 'pending' && b.status !== 'completed') throw badRequest('Bron to‘lanmagan');
+    await completeBooking(db, payments, b.id);
     return { ok: true };
   });
 }

@@ -4,8 +4,13 @@ import { Tier } from './models';
 export const SPEND_PER_POINT = 20_000;
 /** 1 ball = 1 000 so‘m chegirma. */
 export const POINT_VALUE = 1_000;
-/** Ball bilan bron summasining ko‘pi bilan 30% i to‘lanadi. */
+/** Ball bilan bron summasining ko‘pi bilan 30% i to‘lanadi (yoqilganda). */
 export const MAX_REDEEM_SHARE = 0.3;
+/**
+ * Paying with points is off for now: with split payments the host's 90% must
+ * come out of what the guest actually paid. Points are earned only.
+ */
+export const REDEMPTION_ENABLED = false;
 
 export const TIERS: Tier[] = [
   { id: 'silver', name: 'Kumush', min: 0 },
@@ -51,7 +56,7 @@ export interface PriceBreakdown {
 }
 
 export function priceBreakdown(subtotal: number, balance: number, usePoints: boolean): PriceBreakdown {
-  const pointsUsed = usePoints ? maxRedeemablePoints(subtotal, balance) : 0;
+  const pointsUsed = usePoints && REDEMPTION_ENABLED ? maxRedeemablePoints(subtotal, balance) : 0;
   const discount = pointsUsed * POINT_VALUE;
   const paid = subtotal - discount;
   return { subtotal, pointsUsed, discount, paid, pointsEarned: pointsForPayment(paid) };

@@ -22,8 +22,10 @@ export class BookingStore {
   private dachas = inject(DachaStore);
 
   readonly bookings = signal<Booking[]>([]);
+  /** False until the first list for the signed-in user arrives. */
+  readonly loaded = signal(false);
   readonly upcoming = computed(() => this.bookings().filter((b) => b.status === 'pending'));
-  readonly past = computed(() => this.bookings().filter((b) => b.status !== 'pending'));
+  readonly past = computed(() => this.bookings().filter((b) => b.status === 'completed' || b.status === 'cancelled'));
 
   constructor() {
     effect(() => {
@@ -34,7 +36,9 @@ export class BookingStore {
 
   /**
    * Checks what we can in the browser for quick feedback; the data source
-   * prices the stay, takes payment and gives points.
+   * prices the stay and holds the dates. With the server the booking comes
+   * back `awaiting_payment` with a `checkoutUrl`; it is confirmed by the
+   * payment provider, not by the browser.
    */
   async book(d: BookingDraft): Promise<{ ok: true; booking: Booking } | { ok: false; error: string }> {
     const user = this.auth.user();
@@ -68,9 +72,13 @@ export class BookingStore {
   /** Reloads bookings (arrivals complete there) and the points they released. */
   async reload() {
     const user = this.auth.user();
-    if (!user) return this.bookings.set([]);
+    if (!user) {
+      this.loaded.set(false);
+      return this.bookings.set([]);
+    }
     try {
       this.bookings.set(await this.repo.list(user.id));
+      this.loaded.set(true);
       await this.loyalty.refresh();
     } catch {
       /* offline: keep what we have */

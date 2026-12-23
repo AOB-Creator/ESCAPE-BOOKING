@@ -1,7 +1,7 @@
 import { Injectable, Provider } from '@angular/core';
 import { priceBreakdown } from '../loyalty';
 import { AdminBooking, AdminListing, AdminStats, Booking, Dacha, DateRange, HostBooking, ListingStatus, LoyaltyAccount, PointsEntry, User } from '../models';
-import { COMMISSION } from '../pricing';
+import { COMMISSION, hostPayout } from '../pricing';
 import { isFree, stayQuote } from '../pricing';
 import { addDays, parseIso, todayIso, uid } from '../util/format';
 import { DACHAS } from './mock-data';
@@ -343,6 +343,8 @@ export class LocalAdminRepository extends AdminRepository {
       upcoming: bookings.filter((b) => b.status === 'pending' && b.checkOut > todayIso()).length,
       turnover,
       commission: Math.round(turnover * COMMISSION),
+      payoutHeld: bookings.filter((b) => b.status === 'pending').reduce((s, b) => s + hostPayout(b.subtotal), 0),
+      payoutReleased: bookings.filter((b) => b.status === 'completed').reduce((s, b) => s + hostPayout(b.subtotal), 0),
     };
   }
 
@@ -378,6 +380,10 @@ export class LocalAdminRepository extends AdminRepository {
           dachaName: names.get(booking.dachaId) ?? 'Dacha',
           guestName: guest?.name ?? 'Mehmon',
           guestPhone: guest?.phone ?? '',
+          payout: {
+            amount: hostPayout(booking.subtotal),
+            status: booking.status === 'completed' ? ('released' as const) : ('held' as const),
+          },
         };
       });
   }

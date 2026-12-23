@@ -73,6 +73,7 @@ export function toBooking(r: BookingRow): Booking {
     paymentMethod: r.paymentMethod as Booking['paymentMethod'],
     status: r.status as Booking['status'],
     createdAt: r.createdAt.toISOString(),
+    ...(r.status === 'awaiting_payment' && r.expiresAt ? { expiresAt: r.expiresAt.toISOString() } : {}),
   };
 }
 

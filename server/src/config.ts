@@ -27,6 +27,16 @@ export interface Config {
   sms: { provider: 'console' | 'eskiz'; eskizEmail: string; eskizPassword: string; eskizFrom: string };
   /** Phones that get the admin role on login (+998XXXXXXXXX). */
   adminPhones: string[];
+  /** The guest site; the payment page sends guests back to its /bookings. */
+  appUrl: string;
+  payments: {
+    /** 'fake' until the WLCM / Paylov contract and API documentation arrive. */
+    provider: 'fake';
+    /** Shared secret that authenticates payment webhooks. */
+    webhookSecret: string;
+    /** How long unpaid bookings hold their dates. */
+    holdMinutes: number;
+  };
 }
 
 export function loadConfig(overrides: Partial<Config> = {}): Config {
@@ -34,13 +44,15 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
   const jwtSecret = env.JWT_SECRET ?? (isProd ? '' : 'dev-only-secret-change-me');
   if (!jwtSecret) throw new Error('JWT_SECRET is required in production');
   const port = Number(env.PORT ?? 3000);
+  const corsOrigins = list(env.CORS_ORIGINS ?? 'http://localhost:4200');
+  const webhookSecret = env.PAYMENT_WEBHOOK_SECRET ?? (isProd ? jwtSecret + ':payments' : 'dev-only-webhook-secret');
   return {
     port,
     databaseUrl: env.DATABASE_URL ?? '',
     pgliteDir: env.PGLITE_DIR ?? './.data/pglite',
     jwtSecret,
     demo,
-    corsOrigins: list(env.CORS_ORIGINS ?? 'http://localhost:4200'),
+    corsOrigins,
     publicUrl: (env.PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, ''),
     uploadDir: env.UPLOAD_DIR ?? './uploads',
     sms: {
@@ -50,6 +62,12 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
       eskizFrom: env.ESKIZ_FROM ?? '4546',
     },
     adminPhones: list(env.ADMIN_PHONES),
+    appUrl: (env.APP_URL ?? corsOrigins[0] ?? 'http://localhost:4200').replace(/\/$/, ''),
+    payments: {
+      provider: 'fake',
+      webhookSecret,
+      holdMinutes: Number(env.PAYMENT_HOLD_MINUTES ?? 15),
+    },
     ...overrides,
   };
 }

@@ -1,14 +1,16 @@
-import { asc, count, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AdminBooking, AdminListing, AdminStats, ListingStatus } from '../../../src/app/core/models';
 import { COMMISSION } from '../../../src/app/core/pricing';
 import { todayIso } from '../../../src/app/core/util/format';
-import { bookings, dachas, users } from '../db/schema';
+import { bookings, dachas, paymentSplits, payments, users } from '../db/schema';
 import { badRequest, notFound } from '../lib/errors';
 import { toBooking, toDacha } from '../lib/mappers';
 
 const STATUSES = ['review', 'published', 'paused', 'rejected'] as const;
+/** Bookings that were paid for. */
+const PAID = ['pending', 'completed'];
 
 /** Moderation and overview for our team (users listed in ADMIN_PHONES). */
 export async function adminRoutes(app: FastifyInstance) {
@@ -31,7 +33,13 @@ export async function adminRoutes(app: FastifyInstance) {
         upcoming: sql<string>`count(*) filter (where ${bookings.status} = 'pending' and ${bookings.checkOut} > ${todayIso()})`,
       })
       .from(bookings)
-      .where(ne(bookings.status, 'cancelled'));
+      .where(inArray(bookings.status, PAID));
+    const splits = await db
+      .select({ status: paymentSplits.status, total: sql<string>`coalesce(sum(${paymentSplits.amount}), 0)` })
+      .from(paymentSplits)
+      .where(eq(paymentSplits.recipient, 'host'))
+      .groupBy(paymentSplits.status);
+    const split = (s: string) => Number(splits.find((r) => r.status === s)?.total ?? 0);
     const listings = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<ListingStatus, number>;
     for (const r of byStatus) if (r.status in listings) listings[r.status as ListingStatus] = Number(r.n);
     const turnover = Number(b.turnover);
@@ -42,6 +50,8 @@ export async function adminRoutes(app: FastifyInstance) {
       upcoming: Number(b.upcoming),
       turnover,
       commission: Math.round(turnover * COMMISSION),
+      payoutHeld: split('held'),
+      payoutReleased: split('released'),
     };
   });
 
@@ -85,14 +95,28 @@ export async function adminRoutes(app: FastifyInstance) {
       .from(bookings)
       .innerJoin(users, eq(users.id, bookings.userId))
       .innerJoin(dachas, eq(dachas.id, bookings.dachaId))
-      .where(ne(bookings.status, 'cancelled'))
+      .where(inArray(bookings.status, PAID))
       .orderBy(desc(bookings.createdAt))
       .limit(200);
-    return rows.map((r) => ({
-      booking: toBooking(r.b),
-      dachaName: r.dacha.name,
-      guestName: r.guestName || 'Mehmon',
-      guestPhone: r.guestPhone,
-    }));
+    const hostSplits = rows.length
+      ? await db
+          .select({ bookingId: payments.bookingId, s: paymentSplits })
+          .from(paymentSplits)
+          .innerJoin(payments, eq(payments.id, paymentSplits.paymentId))
+          .where(and(eq(paymentSplits.recipient, 'host'), inArray(payments.bookingId, rows.map((r) => r.b.id))))
+      : [];
+    const byBooking = new Map(hostSplits.map((h) => [h.bookingId, h.s]));
+    return rows.map((r) => {
+      const s = byBooking.get(r.b.id);
+      return {
+        booking: toBooking(r.b),
+        dachaName: r.dacha.name,
+        guestName: r.guestName || 'Mehmon',
+        guestPhone: r.guestPhone,
+        ...(s && s.status !== 'cancelled'
+          ? { payout: { amount: s.amount, status: s.status as 'held' | 'released', ...(s.error ? { error: s.error } : {}) } }
+          : {}),
+      };
+    });
   });
 }

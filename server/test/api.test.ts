@@ -10,6 +10,8 @@ import { buildApp } from '../src/app';
 import { loadConfig, type Config } from '../src/config';
 import { openDatabase, type Database } from '../src/db/client';
 import { seed } from '../src/db/seed';
+import { bookings } from '../src/db/schema';
+import { eq } from 'drizzle-orm';
 import { FakePayments } from '../src/lib/payments';
 import { LocalStorage } from '../src/lib/storage';
 
@@ -20,14 +22,25 @@ async function start(overrides: Partial<Config>) {
   const config = loadConfig({ pgliteDir: 'memory://', databaseUrl: '', uploadDir, publicUrl: 'http://test', ...overrides });
   const database = await openDatabase(config);
   await seed(database.db);
+  const payments = new FakePayments(config.publicUrl, config.payments.webhookSecret);
   const app = await buildApp({
     config,
     db: database.db,
     sms: { send: async (phone, text) => void sent.push({ phone, text }) },
-    payments: new FakePayments(),
+    payments,
     storage: new LocalStorage(uploadDir, config.publicUrl),
   });
-  return { app, database };
+  return { app, database, payments };
+}
+
+/** Presses a button on the test provider's payment page, like the guest would. */
+async function pay(app: FastifyInstance, booking: { checkoutUrl: string }, result: 'paid' | 'failed' = 'paid') {
+  const url = new URL(booking.checkoutUrl).pathname;
+  const page = await app.inject(url);
+  assert.equal(page.statusCode, 200);
+  const r = await app.inject({ method: 'POST', url, payload: `result=${result}`, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+  assert.equal(r.statusCode, 303, r.body);
+  return r;
 }
 
 async function login(app: FastifyInstance, phone: string, name: string, code?: string) {
@@ -70,7 +83,8 @@ const sun = addDays(fri, 2);
 describe('demo mode', () => {
   let app: FastifyInstance;
   let database: Database;
-  before(async () => ({ app, database } = await start({ demo: true })));
+  let payments: FakePayments;
+  before(async () => ({ app, database, payments } = await start({ demo: true })));
   after(async () => {
     await app.close();
     await database.close();
@@ -105,7 +119,7 @@ describe('demo mode', () => {
     assert.equal((await app.inject('/api/bookings')).statusCode, 401);
   });
 
-  it('prices on the server, spends and holds points, and blocks the nights', async () => {
+  it('prices on the server, holds the nights while the guest pays, and confirms on the webhook', async () => {
     const auth = await login(app, '901111111', 'Alisher');
     const r = await app.inject({
       method: 'POST',
@@ -115,13 +129,41 @@ describe('demo mode', () => {
     });
     assert.equal(r.statusCode, 201, r.body);
     const b = r.json();
+    assert.equal(b.status, 'awaiting_payment');
+    assert.ok(b.checkoutUrl.startsWith('http://test/api/payments/fake/'));
     assert.equal(b.subtotal, 6_000_000); // 2 weekend nights × 3 000 000
-    assert.equal(b.pointsUsed, 100);
-    assert.equal(b.paid, 5_900_000);
-    assert.equal(b.pointsEarned, 295);
-    const acc = (await app.inject({ url: '/api/loyalty', headers: auth })).json();
-    assert.equal(acc.balance, 0);
-    assert.equal(acc.pending, 295);
+    // Points are earned only: the guest pays the full price even when asking to use them.
+    assert.equal(b.pointsUsed, 0);
+    assert.equal(b.paid, 6_000_000);
+    assert.equal(b.pointsEarned, 300);
+    let acc = (await app.inject({ url: '/api/loyalty', headers: auth })).json();
+    assert.equal(acc.balance, 100);
+    assert.equal(acc.pending, 0);
+    const mine = (await app.inject({ url: '/api/bookings', headers: auth })).json();
+    assert.equal(mine[0].checkoutUrl, b.checkoutUrl);
+
+    // A forged webhook is refused.
+    const forged = await app.inject({
+      method: 'POST',
+      url: '/api/payments/webhook/fake',
+      headers: { 'content-type': 'application/json', 'x-escape-signature': 'ab'.repeat(32) },
+      payload: JSON.stringify({ paymentId: b.id, providerRef: 'x', status: 'paid', amount: 6_000_000 }),
+    });
+    assert.equal(forged.statusCode, 401);
+
+    const back = await pay(app, b);
+    assert.equal(back.headers.location, `http://localhost:4200/bookings?booking=${b.id}`);
+    const paid = (await app.inject({ url: '/api/bookings', headers: auth })).json()[0];
+    assert.equal(paid.status, 'pending');
+    assert.equal(paid.checkoutUrl, undefined);
+    acc = (await app.inject({ url: '/api/loyalty', headers: auth })).json();
+    assert.equal(acc.balance, 100);
+    assert.equal(acc.pending, 300);
+    // The page is closed now, and a repeated notification changes nothing.
+    const closed = await app.inject({ method: 'POST', url: new URL(b.checkoutUrl).pathname, payload: 'result=paid', headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+    assert.equal(closed.statusCode, 303);
+    assert.equal((await app.inject({ url: '/api/loyalty', headers: auth })).json().pending, 300);
+
     const busy = (await app.inject('/api/dachas/busy')).json();
     assert.ok(busy['chimyon-tog-dachasi'].some((x: { from: string }) => x.from === fri));
 
@@ -134,6 +176,29 @@ describe('demo mode', () => {
     });
     assert.equal(clash.statusCode, 409);
     assert.equal(clash.json().error, 'dates_taken');
+  });
+
+  it('releases the nights when payment fails or the hold runs out, and refunds a late payment that lost them', async () => {
+    const a = await login(app, '904444441', 'Dilshod');
+    const b = await login(app, '904444442', 'Sardor');
+    const payload = { dachaId: 'zomin-archazor', checkIn: addDays(fri, 28), checkOut: addDays(fri, 30), guests: 2, paymentMethod: 'click' };
+    const book = (h: Record<string, string>) => app.inject({ method: 'POST', url: '/api/bookings', headers: h, payload });
+
+    const first = (await book(a)).json();
+    assert.equal((await book(b)).statusCode, 409);
+    await pay(app, first, 'failed');
+    assert.deepEqual((await app.inject({ url: '/api/bookings', headers: a })).json(), []);
+
+    const second = (await book(a)).json();
+    await database.db.update(bookings).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(bookings.id, second.id));
+    const third = await book(b);
+    assert.equal(third.statusCode, 201, third.body);
+    await pay(app, third.json());
+    // The first guest pays after their hold expired and the nights went to someone else.
+    await pay(app, second);
+    assert.deepEqual(payments.refunds.at(-1), { paymentId: new URL(second.checkoutUrl).pathname.split('/').pop(), amount: second.paid });
+    assert.deepEqual((await app.inject({ url: '/api/bookings', headers: a })).json(), []);
+    assert.equal((await app.inject({ url: '/api/bookings', headers: b })).json()[0].status, 'pending');
   });
 
   it('lets only one of two simultaneous bookings through', async () => {
@@ -202,6 +267,9 @@ describe('demo mode', () => {
     const ok = await app.inject({ method: 'POST', url: '/api/bookings', headers: guest, payload: { dachaId: d.id, checkIn: fri, checkOut: sun, guests: 4, usePoints: false, paymentMethod: 'payme' } });
     assert.equal(ok.statusCode, 201, ok.body);
     assert.equal(ok.json().subtotal, 5_000_000);
+    // Unpaid bookings do not reach the host.
+    assert.equal((await app.inject({ url: '/api/host/bookings', headers: host })).json().length, 0);
+    await pay(app, ok.json());
 
     const hb = (await app.inject({ url: '/api/host/bookings', headers: host })).json();
     assert.equal(hb.length, 1);
@@ -213,6 +281,17 @@ describe('demo mode', () => {
     assert.equal(notMine.statusCode, 403);
     const arrived = await app.inject({ method: 'POST', url: `/api/host/bookings/${hb[0].booking.id}/arrived`, headers: host });
     assert.equal(arrived.statusCode, 200);
+    // Deferred split: the host's 90% is sent only now.
+    const paymentId = new URL(ok.json().checkoutUrl).pathname.split('/').pop();
+    const released = payments.released.find((x) => x.paymentId === paymentId)!;
+    assert.deepEqual(
+      released.parts.map((p) => [p.recipient, p.amount]),
+      [['host', 4_500_000], ['platform', 500_000]],
+    );
+    assert.ok(released.parts[0].hostId);
+    const again = await app.inject({ method: 'POST', url: `/api/host/bookings/${hb[0].booking.id}/arrived`, headers: host });
+    assert.equal(again.statusCode, 200);
+    assert.equal(payments.released.filter((x) => x.paymentId === paymentId).length, 1);
     const acc = (await app.inject({ url: '/api/loyalty', headers: guest })).json();
     assert.equal(acc.balance, 100 + 250);
     assert.equal(acc.pending, 0);
@@ -291,6 +370,7 @@ describe('production mode', () => {
       payload: { dachaId: d.id, checkIn: fri, checkOut: sun, guests: 2, usePoints: false, paymentMethod: 'payme' },
     });
     assert.equal(booked.statusCode, 201);
+    await pay(app, booked.json());
 
     const hide = await app.inject({ method: 'POST', url: `/api/admin/listings/${d.id}/reject`, headers: admin, payload: { reason: 'Shikoyat tushdi, tekshirilmoqda' } });
     assert.equal(hide.json().status, 'rejected');
@@ -303,9 +383,12 @@ describe('production mode', () => {
     assert.equal(stats.upcoming, 1);
     assert.equal(stats.turnover, 5_000_000);
     assert.equal(stats.commission, 500_000);
+    assert.equal(stats.payoutHeld, 4_500_000);
+    assert.equal(stats.payoutReleased, 0);
     const all = (await app.inject({ url: '/api/admin/bookings', headers: admin })).json();
     assert.equal(all[0].guestName, 'Laylo');
     assert.equal(all[0].dachaName, 'Test Ko‘l Dachasi');
+    assert.deepEqual(all[0].payout, { amount: 4_500_000, status: 'held' });
     assert.equal((await app.inject({ url: '/api/admin/stats', headers: guest })).statusCode, 403);
   });
 

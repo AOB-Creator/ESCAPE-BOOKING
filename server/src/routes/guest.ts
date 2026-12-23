@@ -1,10 +1,10 @@
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { bookings, dachas, favorites } from '../db/schema';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { toBooking } from '../lib/mappers';
-import { completeBooking, completeFinishedStays, createBooking } from '../services/bookings';
+import { checkoutLinks, completeBooking, completeFinishedStays, createBooking } from '../services/bookings';
 import { loyaltyAccount } from '../services/loyalty';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -14,7 +14,8 @@ const bookingBody = z.object({
   checkIn: isoDate,
   checkOut: isoDate,
   guests: z.number().int().min(1).max(60),
-  usePoints: z.boolean(),
+  /** Ignored: paying with points is off (REDEMPTION_ENABLED). */
+  usePoints: z.boolean().optional(),
   paymentMethod: z.enum(['payme', 'click', 'uzum', 'card']),
 });
 
@@ -28,13 +29,21 @@ export async function guestRoutes(app: FastifyInstance) {
   });
 
   app.get('/bookings', async (req) => {
-    await completeFinishedStays(db);
-    const rows = await db.select().from(bookings).where(eq(bookings.userId, req.session!.userId)).orderBy(desc(bookings.createdAt));
-    return rows.map(toBooking);
+    await completeFinishedStays(db, payments);
+    const rows = await db
+      .select()
+      .from(bookings)
+      .where(and(eq(bookings.userId, req.session!.userId), ne(bookings.status, 'expired')))
+      .orderBy(desc(bookings.createdAt));
+    const links = await checkoutLinks(db, rows.filter((r) => r.status === 'awaiting_payment').map((r) => r.id));
+    return rows.map((r) => ({ ...toBooking(r), ...(links.has(r.id) ? { checkoutUrl: links.get(r.id) } : {}) }));
   });
 
   app.post('/bookings', async (req, reply) => {
-    const booking = await createBooking(db, payments, req.session!.userId, bookingBody.parse(req.body));
+    const booking = await createBooking(db, payments, req.session!.userId, bookingBody.parse(req.body), {
+      holdMinutes: config.payments.holdMinutes,
+      returnUrl: `${config.appUrl}/bookings`,
+    });
     return reply.status(201).send(booking);
   });
 
@@ -43,7 +52,7 @@ export async function guestRoutes(app: FastifyInstance) {
     if (!config.demo) throw forbidden('Faqat demo rejimda');
     const [b] = await db.select().from(bookings).where(eq(bookings.id, req.params.id));
     if (!b || b.userId !== req.session!.userId) throw notFound('Bron topilmadi');
-    await completeBooking(db, b.id);
+    await completeBooking(db, payments, b.id);
     return { ok: true };
   });
 

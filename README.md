@@ -75,10 +75,25 @@ Kerakli sozlamalar: `DATABASE_URL` (masalan Neon Postgres, Vercel → Storage), 
 Demo rejimda (`DEMO_MODE=true`) hech kimga admin roli berilmaydi: kod `1234` bo‘lgani uchun admin raqami bilan
 istalgan odam kira olardi. Admin panel serverda haqiqiy SMS ulangach ishlaydi.
 
+**To‘lov va split.** Bron ikki bosqichda bo‘ladi:
+
+1. `POST /api/bookings` narxni serverda hisoblaydi, sanalarni `PAYMENT_HOLD_MINUTES` (15) daqiqaga band qiladi
+   (`awaiting_payment`) va to‘lov tizimida checkout ochadi; sayt mehmonni `checkoutUrl` ga yuboradi.
+2. To‘lov tizimi `POST /api/payments/webhook/:provider` ga imzolangan xabar yuboradi. Faqat shu xabar bronni
+   tasdiqlaydi (`pending`), ballarni “kutilmoqda”ga yozadi va pulni bo‘lishni (`payment_splits`) qayd qiladi:
+   uy egasiga 90%, Escape’ga 10%. Takroriy xabar hech narsani o‘zgartirmaydi. Vaqti o‘tib to‘langan bron,
+   sanalar boshqaga o‘tgan bo‘lsa, avtomatik qaytariladi (refund).
+3. Kechiktirilgan split: uy egasining ulushi mehmon kelganda (`arrived` yoki ketish kuni avtomatik)
+   `PaymentProvider.releaseSplit` orqali o‘tkaziladi. Xato bo‘lsa, ulush “held” qoladi va keyingi so‘rovda
+   qayta urinadi. Admin panel kutilayotgan va o‘tkazilgan summalarni ko‘rsatadi.
+
+Hozir faqat `FakePayments` bor: serverning o‘zidagi test to‘lov sahifasi (`/api/payments/fake/:id`), pul
+yechmaydi. WLCM (Octagram) shartnomasi va API hujjati kelganda `PaymentProvider` ning yangi adapteri
+yoziladi (`createCheckout`, `parseWebhook`, `releaseSplit`, `refund`) — qolgan kod o‘zgarmaydi.
+
 **Hali ulanmagan (shartnoma va kalitlar kerak):**
 
-- To‘lov — `server/src/lib/payments.ts` dagi `FakePayments` har to‘lovni qabul qiladi. Payme / Click / Uzum
-  merchant callback’lari orqali ulanadi.
+- To‘lov — WLCM / Paylov adapteri (yuqoriga qarang).
 - SMS — `SMS_PROVIDER=console` kodni logga yozadi. `eskiz` adapteri Eskiz.uz hujjatlari asosida yozilgan,
   jonli akkauntda sinalmagan.
 - Rasmlar — `server/uploads` papkasiga yoziladi. Bir nechta server yoki serverless hostingda S3-mos saqlash kerak
@@ -133,8 +148,9 @@ istalgan odam kira olardi. Admin panel serverda haqiqiy SMS ulangach ishlaydi.
 
 ## Bonus qoidalari (`src/app/core/loyalty.ts`)
 
-- 20 000 so‘m to‘lov = 1 ball; 1 ball = 1 000 so‘m chegirma.
-- Ball bilan bron summasining ko‘pi bilan 30% i to‘lanadi.
+- 20 000 so‘m to‘lov = 1 ball.
+- Hozircha ballar faqat yig‘iladi (`REDEMPTION_ENABLED = false`): split’da uy egasining 90% ulushi mehmon
+  to‘lagan puldan chiqishi kerak. Ball bilan to‘lash keyin yoqilsa, chegirma Escape ulushidan oshmasligi kerak.
 - Ball mehmon dachaga yetib kelguncha “kutilmoqda” holatida turadi, keyin balansga o‘tadi.
 - Darajalar jami hisoblangan ball bo‘yicha: Kumush 0+, Oltin 1000+, Platina 3000+.
 

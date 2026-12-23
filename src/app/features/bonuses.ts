@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { MAX_REDEEM_SHARE, POINT_VALUE, SPEND_PER_POINT, TIERS } from '../core/loyalty';
+import { SPEND_PER_POINT, TIERS } from '../core/loyalty';
 import { PointsEntry } from '../core/models';
 import { LoyaltyStore } from '../core/state/loyalty.store';
 import { Icon } from '../shared/icon';
@@ -20,7 +20,6 @@ import { LongDatePipe, NumPipe, SumPipe } from '../shared/pipes';
       <section class="loyalty-card" aria-label="Ball hisobi">
         <span class="pill pill--light">{{ loyalty.progress().tier.name }}</span>
         <p class="loyalty-card__balance"><span>{{ loyalty.balance() | num }}</span> ball</p>
-        <p class="loyalty-card__value">≈ {{ loyalty.balanceValue() | sum }} chegirma</p>
         @if (loyalty.account().pending) {
           <p class="loyalty-card__value">{{ loyalty.account().pending | num }} ball kutilmoqda</p>
         }
@@ -51,7 +50,7 @@ import { LongDatePipe, NumPipe, SumPipe } from '../shared/pipes';
           <li class="steps__item">
             <span class="steps__num">3</span>
             <div><p>Ball hisobingizga tushadi</p>
-              <p class="meta">1 ball = {{ pointValue | sum }}, bronning {{ sharePct }}% gacha</p></div>
+              <p class="meta">Ballar yig‘ilib, darajangizni oshiradi</p></div>
           </li>
         </ol>
       </section>
@@ -99,8 +98,6 @@ export class Bonuses {
   protected loyalty = inject(LoyaltyStore);
   protected readonly tiers = TIERS;
   protected readonly spendPerPoint = SPEND_PER_POINT;
-  protected readonly pointValue = POINT_VALUE;
-  protected readonly sharePct = MAX_REDEEM_SHARE * 100;
 
   round(v: number) {
     return Math.round(v);

@@ -29,7 +29,13 @@ const REASONS = [
   'Mehmonlardan shikoyat tushdi',
 ];
 
-const BOOKING_STATUS = { pending: 'Kutilmoqda', completed: 'Yakunlangan', cancelled: 'Bekor qilingan' };
+const BOOKING_STATUS: Record<string, string> = {
+  awaiting_payment: 'To‘lov kutilmoqda',
+  pending: 'Kutilmoqda',
+  completed: 'Yakunlangan',
+  expired: 'To‘lanmagan',
+  cancelled: 'Bekor qilingan',
+};
 
 @Component({
   selector: 'app-admin',
@@ -54,7 +60,10 @@ const BOOKING_STATUS = { pending: 'Kutilmoqda', completed: 'Yakunlangan', cancel
           <li class="adm-stat"><span class="meta">Bronlar</span><strong>{{ s.bookings | num }}</strong>
             <span class="meta">{{ s.upcoming }} tasi oldinda · {{ s.users | num }} foydalanuvchi</span></li>
           <li class="adm-stat"><span class="meta">Aylanma</span><strong>{{ s.turnover | sum }}</strong>
-            <span class="meta">xizmat haqi ({{ pct }}%): {{ s.commission | sum }}</span></li>
+            <span class="meta">xizmat haqi ({{ pct }}%): {{ s.commission | sum }}</span>
+            @if (s.payoutHeld !== undefined) {
+              <span class="meta">Uy egalariga: {{ s.payoutHeld | sum }} kutilmoqda · {{ s.payoutReleased ?? 0 | sum }} o‘tkazildi</span>
+            }</li>
         </ul>
       }
 
@@ -88,6 +97,10 @@ const BOOKING_STATUS = { pending: 'Kutilmoqda', completed: 'Yakunlangan', cancel
                   <div class="ab__money">
                     <strong>{{ b.booking.subtotal | sum }}</strong>
                     <span class="meta">to‘landi {{ b.booking.paid | sum }}@if (b.booking.pointsUsed) { + {{ b.booking.pointsUsed }} ball}</span>
+                    @if (b.payout; as p) {
+                      <span class="meta" [class.ab__err]="p.error" [attr.title]="p.error || null">uy egasiga {{ p.amount | sum }} ·
+                        {{ p.status === 'released' ? 'o‘tkazildi' : p.error ? 'xato, qayta urinadi' : 'kelgach o‘tkaziladi' }}</span>
+                    }
                     <span class="pill" [class.pill--dark]="b.booking.status === 'pending'" [class.pill--soft]="b.booking.status !== 'pending'">
                       {{ bookingStatus[b.booking.status] }}</span>
                   </div>
@@ -225,6 +238,7 @@ const BOOKING_STATUS = { pending: 'Kutilmoqda', completed: 'Yakunlangan', cancel
     .ab p { margin: 0; }
     .ab__main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .ab__title { font-weight: 500; }
+    .ab__err { color: #c0392b; }
     .ab__money { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; flex: none; }
     .ab__money strong { font-weight: 500; }
     .adm__field { margin-top: 16px; }

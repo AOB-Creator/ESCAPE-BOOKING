@@ -129,7 +129,11 @@ export interface User {
 
 export type PaymentMethod = 'payme' | 'click' | 'uzum' | 'card';
 
-export type BookingStatus = 'pending' | 'completed' | 'cancelled';
+/**
+ * awaiting_payment: dates held while the guest pays · pending: paid, stay ahead ·
+ * completed: guest arrived · expired: not paid in time · cancelled.
+ */
+export type BookingStatus = 'awaiting_payment' | 'pending' | 'completed' | 'expired' | 'cancelled';
 
 export interface Booking {
   id: string;
@@ -148,6 +152,10 @@ export interface Booking {
   paymentMethod: PaymentMethod;
   status: BookingStatus;
   createdAt: string;
+  /** Payment page to send the guest to while `awaiting_payment`. */
+  checkoutUrl?: string;
+  /** Until when the dates are held for payment. */
+  expiresAt?: string;
 }
 
 export type PointsEntryKind = 'earned' | 'spent' | 'pending' | 'bonus';
@@ -191,6 +199,8 @@ export interface AdminBooking {
   dachaName: string;
   guestName: string;
   guestPhone: string;
+  /** The host's share: held until the guest arrives, then released. */
+  payout?: { amount: number; status: 'held' | 'released'; error?: string };
 }
 
 export interface AdminStats {
@@ -202,4 +212,8 @@ export interface AdminStats {
   turnover: number;
   /** Our share of `turnover`. */
   commission: number;
+  /** Hosts' money waiting for check-in (deferred split). */
+  payoutHeld?: number;
+  /** Hosts' money already sent. */
+  payoutReleased?: number;
 }

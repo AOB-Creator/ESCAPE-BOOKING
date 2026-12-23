@@ -1,20 +1,18 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { MAX_REDEEM_SHARE, priceBreakdown } from '../core/loyalty';
+import { priceBreakdown } from '../core/loyalty';
 import { Booking, Dacha, PaymentMethod } from '../core/models';
 import { BookingStore } from '../core/state/booking.store';
 import { DachaStore, guestsOf, stayQuote } from '../core/state/dacha.store';
-import { LoyaltyStore } from '../core/state/loyalty.store';
 import { addDays, todayIso } from '../core/util/format';
 import { BottomSheet } from '../shared/bottom-sheet';
 import { Icon } from '../shared/icon';
 import { NumPipe, SumPipe } from '../shared/pipes';
-import { Toggle } from '../shared/toggle';
 
 @Component({
   selector: 'app-booking-sheet',
-  imports: [FormsModule, BottomSheet, Icon, SumPipe, NumPipe, Toggle],
+  imports: [FormsModule, BottomSheet, Icon, SumPipe, NumPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-bottom-sheet [(open)]="open" [title]="done() ? '' : 'Bronni tasdiqlash'" label="Bron tasdiqlandi">
@@ -47,26 +45,14 @@ import { Toggle } from '../shared/toggle';
             <div class="rows__row"><dt>Depozit (joyida, qaytariladi)</dt><dd>{{ dacha().deposit | sum }}</dd></div>
           </dl>
 
-          <div class="points-box">
-            <div class="points-box__row">
-              <div>
-                <p id="pts-l">Ball bilan to‘lash</p>
-                <p class="meta">
-                  Balansda {{ loyalty.balance() | num }} ball · ko‘pi bilan {{ sharePct }}%
-                </p>
-              </div>
-              <app-toggle [(checked)]="usePoints" label="Ball bilan to‘lash" [disabled]="!canRedeem()" />
-            </div>
-            @if (usePoints() && price().pointsUsed) {
-              <p class="meta points-box__used">−{{ price().pointsUsed | num }} ball = −{{ price().discount | sum }}</p>
-            }
-          </div>
-
           <div class="total-row">
             <span>Jami</span>
             <span class="price-lg">{{ price().paid | sum }}</span>
           </div>
-          <p class="meta earn-note">Kelganingizdan keyin +{{ price().pointsEarned | num }} ball beriladi</p>
+          <div class="points-box">
+            <app-icon name="gift" [size]="20" />
+            <p>Bu bron uchun <strong>+{{ price().pointsEarned | num }} ball</strong>. Ball dachaga yetib kelganingizda hisobingizga tushadi.</p>
+          </div>
 
           <fieldset class="field">
             <legend class="field__label">To‘lov usuli</legend>
@@ -77,6 +63,7 @@ import { Toggle } from '../shared/toggle';
               }
             </div>
           </fieldset>
+          <p class="meta pay-note">To‘lov xavfsiz sahifada amalga oshiriladi. Sanalar {{ holdMinutes }} daqiqa siz uchun band turadi.</p>
           @if (error()) {
             <p class="error" role="alert">{{ error() }}</p>
           }
@@ -95,7 +82,7 @@ import { Toggle } from '../shared/toggle';
       <div sheet-footer class="sheet__footer">
         @if (!done()) {
           <button type="button" class="btn btn--primary btn--block" [disabled]="busy() || nights() < 1" (click)="pay()">
-            {{ busy() ? 'To‘lanmoqda…' : (price().paid | sum) + ' to‘lash' }}
+            {{ busy() ? 'To‘lov sahifasi ochilmoqda…' : (price().paid | sum) + ' to‘lash' }}
           </button>
         } @else {
           <button type="button" class="btn btn--outline" (click)="open.set(false)">Yopish</button>
@@ -109,12 +96,11 @@ import { Toggle } from '../shared/toggle';
     .bk-hotel__img { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; background: var(--soft); }
     .bk-hotel__name { margin: 0 0 2px; font-weight: 500; }
     .date-inline { border: 0; background: none; color: inherit; font: inherit; text-align: right; padding: 0; }
-    .points-box { background: var(--soft); border-radius: 22px; padding: 14px 16px; }
-    .points-box__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .points-box__row p { margin: 0; }
-    .points-box__used { margin: 8px 0 0; }
+    .points-box { display: flex; gap: 12px; align-items: flex-start; background: var(--soft); border-radius: 22px; padding: 14px 16px; }
+    .points-box p { margin: 0; }
+    .points-box strong { font-weight: 600; }
     .total-row { display: flex; justify-content: space-between; align-items: baseline; font-weight: 500; }
-    .earn-note { margin: -8px 0 0; }
+    .pay-note { margin: -6px 0 0; }
     .success { text-align: center; padding: 18px 8px 8px; }
     .success__icon { display: inline-grid; place-items: center; width: 76px; height: 76px; border-radius: 50%;
       background: var(--text); color: var(--bg); margin-bottom: 16px; }
@@ -125,13 +111,12 @@ export class BookingSheet {
   readonly open = model(false);
   readonly dacha = input.required<Dacha>();
 
-  protected loyalty = inject(LoyaltyStore);
   private dachas = inject(DachaStore);
   private bookings = inject(BookingStore);
   private router = inject(Router);
 
   protected readonly today = todayIso();
-  protected readonly sharePct = MAX_REDEEM_SHARE * 100;
+  protected readonly holdMinutes = 15;
   protected readonly methods: { id: PaymentMethod; label: string }[] = [
     { id: 'payme', label: 'Payme' },
     { id: 'click', label: 'Click' },
@@ -145,22 +130,19 @@ export class BookingSheet {
   protected guests = computed(() => guestsOf(this.dachas.criteria()));
   protected quote = computed(() => stayQuote(this.dacha(), this.checkIn(), this.checkOut()));
   protected nights = computed(() => this.quote().nights);
-  protected usePoints = signal(false);
   protected method = signal<PaymentMethod>('payme');
   protected busy = signal(false);
   protected done = signal<Booking | null>(null);
   protected error = signal('');
-  protected price = computed(() =>
-    priceBreakdown(this.quote().subtotal, this.loyalty.balance(), this.usePoints()),
-  );
-  protected canRedeem = computed(() => priceBreakdown(this.price().subtotal, this.loyalty.balance(), true).pointsUsed > 0);
+  /** Points are earned only for now (REDEMPTION_ENABLED), so the guest pays the full price. */
+  protected price = computed(() => priceBreakdown(this.quote().subtotal, 0, false));
 
   constructor() {
     effect(() => {
       if (this.open()) untracked(() => {
         this.done.set(null);
         this.error.set('');
-        this.usePoints.set(false);
+        this.busy.set(false);
       });
     });
   }
@@ -183,9 +165,14 @@ export class BookingSheet {
       checkIn: this.checkIn(),
       checkOut: this.checkOut(),
       guests: this.guests(),
-      usePoints: this.usePoints(),
+      usePoints: false,
       paymentMethod: this.method(),
     });
+    if (res.ok && res.booking.status === 'awaiting_payment' && res.booking.checkoutUrl) {
+      // The provider's page takes the payment and sends the guest back to /bookings.
+      location.assign(res.booking.checkoutUrl);
+      return;
+    }
     this.busy.set(false);
     if (res.ok) this.done.set(res.booking);
     else this.error.set(res.error);

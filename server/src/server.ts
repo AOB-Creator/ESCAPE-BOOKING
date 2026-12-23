@@ -15,7 +15,7 @@ export async function createServer() {
     config,
     db: database.db,
     sms: createSms(config),
-    payments: new FakePayments(),
+    payments: new FakePayments(config.publicUrl, config.payments.webhookSecret),
     storage: createStorage(config),
   });
   if (config.demo) app.log.warn('DEMO_MODE is on: SMS code is always 1234 and nobody gets the admin role.');
