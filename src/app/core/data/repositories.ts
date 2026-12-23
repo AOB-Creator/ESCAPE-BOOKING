@@ -43,7 +43,8 @@ export abstract class DachaRepository {
 export abstract class HostRepository {
   abstract listings(ownerId: string): Promise<Dacha[]>;
   /** New listings start in review. */
-  abstract create(dacha: Dacha): Promise<Dacha>;
+  /** `acceptOffer`: the host accepted the agency offer (needed once, with the first listing). */
+  abstract create(dacha: Dacha, acceptOffer?: boolean): Promise<Dacha>;
   abstract update(dacha: Dacha): Promise<Dacha>;
   abstract setStatus(id: string, status: ListingStatus): Promise<Dacha>;
   /** Stores a compressed photo (data URL) and returns the URL to keep in the listing. */
@@ -55,6 +56,13 @@ export abstract class HostRepository {
   abstract bookings(dachaIds: string[]): Promise<HostBooking[]>;
   /** Host confirms the guest arrived — this releases the guest's points. */
   abstract confirmArrival(bookingId: string): Promise<void>;
+  /** Host cancels a paid booking: the guest gets everything back. */
+  abstract cancelBooking(bookingId: string, reason: string): Promise<CancelResult>;
+}
+
+export interface CancelResult {
+  booking: Booking;
+  refund: number;
 }
 
 export interface BookingRequest {
@@ -76,6 +84,8 @@ export abstract class BookingRepository {
   abstract create(userId: string, req: BookingRequest): Promise<Booking>;
   /** Demo only: mark the guest as arrived without the host. */
   abstract demoArrive(booking: Booking): Promise<void>;
+  /** Guest cancels; money back by the cancellation policy. */
+  abstract cancel(booking: Booking): Promise<CancelResult>;
 }
 
 export abstract class LoyaltyRepository {

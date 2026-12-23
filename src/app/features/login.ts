@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthStore } from '../core/state/auth.store';
 import { formatPhone } from '../core/util/format';
 import { Icon } from '../shared/icon';
@@ -9,7 +9,7 @@ type Step = 'phone' | 'code' | 'name';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule, Icon],
+  imports: [FormsModule, RouterLink, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page login">
@@ -33,8 +33,16 @@ type Step = 'phone' | 'code' | 'name';
                   aria-describedby="phone-error" required />
               </span>
             </label>
+            <label class="consent">
+              <input type="checkbox" name="agree" [ngModel]="agreed()" (ngModelChange)="agreed.set($event)" />
+              <span>
+                <a routerLink="/legal/terms" target="_blank">Foydalanish shartlari</a> va
+                <a routerLink="/legal/privacy" target="_blank">maxfiylik siyosati</a>ga roziman, shaxsga doir
+                ma’lumotlarimni qayta ishlashga rozilik beraman
+              </span>
+            </label>
             <p id="phone-error" class="error" role="alert">{{ error() }}</p>
-            <button type="submit" class="btn btn--primary btn--block" [disabled]="!phoneValid() || busy()">
+            <button type="submit" class="btn btn--primary btn--block" [disabled]="!phoneValid() || !agreed() || busy()">
               {{ busy() ? 'Yuborilmoqda…' : 'Kod olish' }}
             </button>
           </form>
@@ -100,6 +108,8 @@ export class Login {
   protected step = signal<Step>('phone');
   protected digits = signal('');
   protected busy = signal(false);
+  /** Consent to the terms and privacy policy; the server records it at verification. */
+  protected agreed = signal(false);
   protected error = signal('');
   protected demoCode = signal<string | undefined>(undefined);
   protected code = '';
@@ -120,6 +130,7 @@ export class Login {
 
   async sendCode() {
     if (!this.phoneValid()) return this.error.set('Raqamni to‘liq kiriting');
+    if (!this.agreed()) return this.error.set('Shartlarga rozilik bering');
     this.busy.set(true);
     let res: { demoCode?: string };
     try {

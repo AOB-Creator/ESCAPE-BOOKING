@@ -1,3 +1,4 @@
+import { HOST_OFFER_VERSION } from '../../../src/app/core/legal';
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, gte, inArray, ne } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -7,7 +8,7 @@ import { todayIso } from '../../../src/app/core/util/format';
 import { blocks, bookings, dachas, users } from '../db/schema';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { toBooking, toDacha, toRow } from '../lib/mappers';
-import { completeBooking, completeFinishedStays } from '../services/bookings';
+import { cancelBooking, completeBooking, completeFinishedStays } from '../services/bookings';
 
 const AMENITIES = ['pool', 'heatedPool', 'sauna', 'mangal', 'tapchan', 'wifi', 'kitchen', 'parking', 'billiards', 'karaoke', 'playground', 'fireplace', 'mountainView', 'river'] as const;
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -63,7 +64,17 @@ export async function hostRoutes(app: FastifyInstance) {
 
   app.post('/listings', async (req, reply) => {
     const body = listingBody.parse(req.body);
-    const [user] = await db.select().from(users).where(eq(users.id, req.session!.userId));
+    let [user] = await db.select().from(users).where(eq(users.id, req.session!.userId));
+    // Hosts accept the agency offer (we collect payments on their behalf) before their first listing.
+    if (user.hostTermsVersion !== HOST_OFFER_VERSION) {
+      const { acceptOffer } = z.object({ acceptOffer: z.boolean().optional() }).parse(req.body);
+      if (acceptOffer !== true) throw badRequest('Uy egalari uchun ofertani qabul qiling', 'offer_required');
+      [user] = await db
+        .update(users)
+        .set({ hostTermsAcceptedAt: new Date(), hostTermsVersion: HOST_OFFER_VERSION })
+        .where(eq(users.id, user.id))
+        .returning();
+    }
     const dacha: Dacha = {
       ...body,
       id: 'd_' + randomUUID().slice(0, 12),
@@ -152,8 +163,18 @@ export async function hostRoutes(app: FastifyInstance) {
     if (!b) throw notFound('Bron topilmadi');
     await own(b.dachaId, req.session!.userId);
     if (b.checkIn > todayIso() && !config.demo) throw badRequest('Mehmon hali kelmagan: kelish sanasi ' + b.checkIn);
-    if (b.status !== 'pending' && b.status !== 'completed') throw badRequest('Bron to‘lanmagan');
+    if (b.status !== 'pending' && b.status !== 'completed') throw badRequest('Bron faol emas');
     await completeBooking(db, payments, b.id);
     return { ok: true };
+  });
+
+  /** The host cancels a paid booking: the guest gets everything back. */
+  app.post<{ Params: { id: string } }>('/bookings/:id/cancel', async (req) => {
+    const { reason } = z.object({ reason: z.string().trim().min(5).max(300) }).parse(req.body);
+    const [b] = await db.select().from(bookings).where(eq(bookings.id, req.params.id));
+    if (!b) throw notFound('Bron topilmadi');
+    await own(b.dachaId, req.session!.userId);
+    if (b.status !== 'pending') throw badRequest('Faqat oldindagi bronni bekor qilish mumkin');
+    return cancelBooking(db, payments, b.id, 'host', reason);
   });
 }

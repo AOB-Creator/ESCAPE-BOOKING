@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { policyTimeline } from '../core/cancellation';
 import { priceBreakdown } from '../core/loyalty';
 import { Booking, Dacha, PaymentMethod } from '../core/models';
 import { BookingStore } from '../core/state/booking.store';
@@ -8,11 +9,11 @@ import { DachaStore, guestsOf, stayQuote } from '../core/state/dacha.store';
 import { addDays, todayIso } from '../core/util/format';
 import { BottomSheet } from '../shared/bottom-sheet';
 import { Icon } from '../shared/icon';
-import { NumPipe, SumPipe } from '../shared/pipes';
+import { LongDatePipe, NumPipe, SumPipe } from '../shared/pipes';
 
 @Component({
   selector: 'app-booking-sheet',
-  imports: [FormsModule, BottomSheet, Icon, SumPipe, NumPipe],
+  imports: [FormsModule, RouterLink, BottomSheet, Icon, SumPipe, NumPipe, LongDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-bottom-sheet [(open)]="open" [title]="done() ? '' : 'Bronni tasdiqlash'" label="Bron tasdiqlandi">
@@ -63,7 +64,15 @@ import { NumPipe, SumPipe } from '../shared/pipes';
               }
             </div>
           </fieldset>
-          <p class="meta pay-note">To‘lov xavfsiz sahifada amalga oshiriladi. Sanalar {{ holdMinutes }} daqiqa siz uchun band turadi.</p>
+          <p class="meta pay-note">
+            @if (freeUntil(); as f) {
+              {{ f | longDate }} gacha bepul bekor qilish mumkin.
+            } @else {
+              Kelishga oz qoldi: bekor qilinsa, pul to‘liq qaytmaydi.
+            }
+            <a routerLink="/legal/cancellation" (click)="open.set(false)">Qoidalar</a>.
+            To‘lov xavfsiz sahifada amalga oshiriladi, sanalar {{ holdMinutes }} daqiqa siz uchun band turadi.
+          </p>
           @if (error()) {
             <p class="error" role="alert">{{ error() }}</p>
           }
@@ -130,6 +139,11 @@ export class BookingSheet {
   protected guests = computed(() => guestsOf(this.dachas.criteria()));
   protected quote = computed(() => stayQuote(this.dacha(), this.checkIn(), this.checkOut()));
   protected nights = computed(() => this.quote().nights);
+  /** Last day a full refund is possible, if not already past. */
+  protected freeUntil = computed(() => {
+    const first = policyTimeline(this.checkIn())[0].until!;
+    return first >= this.today ? first : null;
+  });
   protected method = signal<PaymentMethod>('payme');
   protected busy = signal(false);
   protected done = signal<Booking | null>(null);

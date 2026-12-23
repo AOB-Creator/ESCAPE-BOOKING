@@ -38,5 +38,6 @@ export const routes: Routes = [
     loadComponent: () => import('./features/dacha-detail').then((m) => m.DachaDetail),
     title: 'Dacha · Escape',
   },
+  { path: 'legal/:id', loadComponent: () => import('./features/legal').then((m) => m.Legal), title: 'Hujjatlar · Escape' },
   { path: '**', redirectTo: '' },
 ];

@@ -85,6 +85,14 @@ export class BookingStore {
     }
   }
 
+  /** Guest cancels; returns the refund. */
+  async cancel(b: Booking) {
+    const res = await this.repo.cancel(b);
+    this.bookings.update((list) => list.map((x) => (x.id === b.id ? res.booking : x)));
+    await Promise.all([this.loyalty.refresh(), this.dachas.refreshBusy()]);
+    return res;
+  }
+
   /** Demo only: act as if the host confirmed arrival. */
   async demoCheckIn(b: Booking) {
     await this.repo.demoArrive(b);

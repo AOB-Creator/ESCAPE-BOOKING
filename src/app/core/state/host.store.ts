@@ -54,8 +54,9 @@ export class HostStore {
   }
 
   /** Creates the listing when `isNew`, otherwise updates it. */
-  async save(dacha: Dacha, isNew: boolean) {
-    await (isNew ? this.repo.create(dacha) : this.repo.update(dacha));
+  async save(dacha: Dacha, isNew: boolean, acceptOffer = false) {
+    await (isNew ? this.repo.create(dacha, acceptOffer) : this.repo.update(dacha));
+    if (acceptOffer) await this.auth.refresh();
     await Promise.all([this.load(), this.dachas.reload()]);
   }
 
@@ -80,6 +81,13 @@ export class HostStore {
   async setBlocks(id: string, days: string[]) {
     await this.repo.setBlocks(id, days);
     await this.dachas.refreshBusy();
+  }
+
+  async cancelBooking(bookingId: string, reason: string) {
+    const res = await this.repo.cancelBooking(bookingId, reason);
+    await Promise.all([this.load(), this.dachas.refreshBusy()]);
+    await this.guestBookings.reload();
+    return res;
   }
 
   async confirmArrival(bookingId: string) {

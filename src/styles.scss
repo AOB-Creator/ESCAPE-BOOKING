@@ -1942,3 +1942,8 @@ $desktop: 960px;
     transform: translate(-50%, -47%);
   }
 }
+
+/* Consent checkbox (login, host offer) */
+.consent { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.45; color: var(--muted); cursor: pointer; }
+.consent input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--text); cursor: pointer; }
+.consent a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }

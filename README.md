@@ -91,6 +91,18 @@ Hozir faqat `FakePayments` bor: serverning o‘zidagi test to‘lov sahifasi (`/
 yechmaydi. WLCM (Octagram) shartnomasi va API hujjati kelganda `PaymentProvider` ning yangi adapteri
 yoziladi (`createCheckout`, `parseWebhook`, `releaseSplit`, `refund`) — qolgan kod o‘zgarmaydi.
 
+**Bekor qilish** (`src/app/core/cancellation.ts`, sayt va server uchun umumiy):
+mehmon kelishdan 7+ kun oldin bekor qilsa — 100%, 3–6 kun — 50%, undan kam — 0% qaytariladi; kelish kunidan
+boshlab bekor qilib bo‘lmaydi. Uy egasi bekor qilsa (sabab majburiy) — mehmonga 100%. Qaytarilmagan qism
+odatdagidek 90/10 bo‘linadi va uy egasiga darhol o‘tkaziladi. Qaytarish `refunding` holatida saqlanadi va
+xato bo‘lsa qayta yuboriladi. API: `POST /api/bookings/:id/cancel`, `POST /api/host/bookings/:id/cancel`.
+
+**Huquqiy hujjatlar** (`src/app/core/legal-docs.ts`, sahifa `/legal/:id`): foydalanish shartlari, maxfiylik
+siyosati, uy egalari uchun agentlik ofertasi, bekor qilish qoidasi. Bular **loyiha matnlari**: yurist
+tekshirib, `COMPANY` rekvizitlarini to‘ldirgach `LEGAL_DRAFT = false` qilinadi. Rozilik qayd qilinadi:
+mehmon kirishda (`users.terms_accepted_at`, `terms_version`), uy egasi birinchi e’londa
+(`host_terms_accepted_at`, `host_terms_version`). Matn jiddiy o‘zgarsa, `legal.ts` dagi versiyani oshiring.
+
 **Hali ulanmagan (shartnoma va kalitlar kerak):**
 
 - To‘lov — WLCM / Paylov adapteri (yuqoriga qarang).

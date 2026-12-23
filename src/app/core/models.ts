@@ -125,6 +125,8 @@ export interface User {
   name: string;
   createdAt: string;
   role?: 'guest' | 'admin';
+  /** The host agency offer has been accepted (current version). */
+  hostTermsAccepted?: boolean;
 }
 
 export type PaymentMethod = 'payme' | 'click' | 'uzum' | 'card';
@@ -156,6 +158,11 @@ export interface Booking {
   checkoutUrl?: string;
   /** Until when the dates are held for payment. */
   expiresAt?: string;
+  /** Set on cancelled bookings. */
+  cancelledBy?: 'guest' | 'host' | 'admin';
+  cancelReason?: string;
+  /** Amount returned to the guest. */
+  refund?: number;
 }
 
 export type PointsEntryKind = 'earned' | 'spent' | 'pending' | 'bonus';

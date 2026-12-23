@@ -5,12 +5,12 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import type { FastifyInstance } from 'fastify';
 import { nextFriday } from '../../src/app/core/pricing';
-import { addDays } from '../../src/app/core/util/format';
+import { addDays, todayIso } from '../../src/app/core/util/format';
 import { buildApp } from '../src/app';
 import { loadConfig, type Config } from '../src/config';
 import { openDatabase, type Database } from '../src/db/client';
 import { seed } from '../src/db/seed';
-import { bookings } from '../src/db/schema';
+import { bookings, payments as paymentsTable, users } from '../src/db/schema';
 import { eq } from 'drizzle-orm';
 import { FakePayments } from '../src/lib/payments';
 import { LocalStorage } from '../src/lib/storage';
@@ -47,7 +47,7 @@ async function login(app: FastifyInstance, phone: string, name: string, code?: s
   const r1 = await app.inject({ method: 'POST', url: '/api/auth/code', payload: { phone } });
   assert.equal(r1.statusCode, 200, r1.body);
   const smsCode = code ?? r1.json().demoCode ?? sent.at(-1)!.text.match(/\d{4}/)![0];
-  const r2 = await app.inject({ method: 'POST', url: '/api/auth/verify', payload: { phone, code: smsCode } });
+  const r2 = await app.inject({ method: 'POST', url: '/api/auth/verify', payload: { phone, code: smsCode, acceptTerms: true } });
   assert.equal(r2.statusCode, 200, r2.body);
   const { token, needsName } = r2.json();
   const auth = { authorization: `Bearer ${token}` };
@@ -75,8 +75,10 @@ const listing = (photos: string[]) => ({
   rules: ['Baland musiqa 23:00 gacha'],
   description: 'Chorvoq suv omboriga 3 daqiqalik yo‘lda, basseyn va sauna bor, katta hovli.',
   photos,
+  acceptOffer: true,
 });
 
+const PH = ['https://x.test/1.jpg', 'https://x.test/2.jpg', 'https://x.test/3.jpg'];
 const fri = nextFriday();
 const sun = addDays(fri, 2);
 
@@ -301,6 +303,104 @@ describe('demo mode', () => {
     assert.equal(del.statusCode, 200);
     assert.equal((await app.inject({ url: '/api/host/listings', headers: host })).json().length, 0);
     assert.equal((await app.inject('/api/dachas')).json().length, 9);
+  });
+
+  it('requires consent: terms at sign-in, the agency offer before the first listing', async () => {
+    await app.inject({ method: 'POST', url: '/api/auth/code', payload: { phone: '905555550' } });
+    const noTerms = await app.inject({ method: 'POST', url: '/api/auth/verify', payload: { phone: '905555550', code: '1234' } });
+    assert.equal(noTerms.statusCode, 400);
+    assert.equal(noTerms.json().error, 'terms_required');
+    const host = await login(app, '905555550', 'Rustam');
+    const [u] = await database.db.select().from(users).where(eq(users.phone, '+998905555550'));
+    assert.equal(u.termsVersion, '2026-12-23');
+    assert.ok(u.termsAcceptedAt);
+    assert.equal((await app.inject({ url: '/api/me', headers: host })).json().hostTermsAccepted, false);
+    const { acceptOffer: _, ...body } = listing(PH);
+    const refused = await app.inject({ method: 'POST', url: '/api/host/listings', headers: host, payload: body });
+    assert.equal(refused.json().error, 'offer_required');
+    const ok = await app.inject({ method: 'POST', url: '/api/host/listings', headers: host, payload: listing(PH) });
+    assert.equal(ok.statusCode, 201, ok.body);
+    assert.equal((await app.inject({ url: '/api/me', headers: host })).json().hostTermsAccepted, true);
+    // Once accepted, later listings need no flag.
+    const again = await app.inject({ method: 'POST', url: '/api/host/listings', headers: host, payload: body });
+    assert.equal(again.statusCode, 201, again.body);
+  });
+
+  it('cancellation: 100% a week ahead, 50% closer, nothing on the day; host cancels in full', async () => {
+    const host = await login(app, '906060606', 'Anvar');
+    const d = (await app.inject({ method: 'POST', url: '/api/host/listings', headers: host, payload: { ...listing(PH), weekendPrice: 1_800_000 } })).json();
+    await app.inject({ method: 'PATCH', url: `/api/host/listings/${d.id}/status`, headers: host, payload: { status: 'published' } });
+    const guest = await login(app, '906060607', 'Zarina');
+    const today = todayIso();
+    const book = async (from: number) => {
+      const r = await app.inject({
+        method: 'POST',
+        url: '/api/bookings',
+        headers: guest,
+        payload: { dachaId: d.id, checkIn: addDays(today, from), checkOut: addDays(today, from + 2), guests: 2, paymentMethod: 'card' },
+      });
+      assert.equal(r.statusCode, 201, r.body);
+      await pay(app, r.json());
+      return r.json();
+    };
+    const pid = (b: { checkoutUrl: string }) => new URL(b.checkoutUrl).pathname.split('/').pop();
+    const cancel = (b: { id: string }) => app.inject({ method: 'POST', url: `/api/bookings/${b.id}/cancel`, headers: guest });
+
+    // 10 days ahead: everything back, nobody is paid, points dropped, nights free again.
+    const far = await book(10);
+    assert.equal(far.paid, 3_600_000);
+    let acc = (await app.inject({ url: '/api/loyalty', headers: guest })).json();
+    assert.equal(acc.pending, 180);
+    const c1 = await cancel(far);
+    assert.equal(c1.statusCode, 200, c1.body);
+    assert.equal(c1.json().refund, 3_600_000);
+    assert.equal(c1.json().booking.status, 'cancelled');
+    assert.equal(c1.json().booking.cancelledBy, 'guest');
+    assert.deepEqual(payments.refunds.at(-1), { paymentId: pid(far), amount: 3_600_000 });
+    assert.equal(payments.released.some((x) => x.paymentId === pid(far)), false);
+    acc = (await app.inject({ url: '/api/loyalty', headers: guest })).json();
+    assert.equal(acc.pending, 0);
+    const [p1] = await database.db.select().from(paymentsTable).where(eq(paymentsTable.id, pid(far)!));
+    assert.equal(p1.status, 'refunded');
+    await book(10); // the same nights can be booked again
+    assert.equal((await cancel(far)).statusCode, 400); // already cancelled
+
+    // 4 days ahead: half back; the kept half is split 90/10 and the host is paid now.
+    const near = await book(4);
+    const c2 = (await cancel(near)).json();
+    assert.equal(c2.refund, 1_800_000);
+    const rel = payments.released.find((x) => x.paymentId === pid(near))!;
+    assert.deepEqual(rel.parts.map((p) => [p.recipient, p.amount]), [['host', 1_620_000], ['platform', 180_000]]);
+    const [p2] = await database.db.select().from(paymentsTable).where(eq(paymentsTable.id, pid(near)!));
+    assert.equal(p2.status, 'partially_refunded');
+
+    // Check-in today: too late for the guest.
+    const now = await book(0);
+    const late = await cancel(now);
+    assert.equal(late.statusCode, 400);
+
+    // The host cancels: full refund whatever the date, reason required.
+    const noReason = await app.inject({ method: 'POST', url: `/api/host/bookings/${now.id}/cancel`, headers: host, payload: { reason: '' } });
+    assert.equal(noReason.statusCode, 400);
+    const other = await app.inject({ method: 'POST', url: `/api/host/bookings/${now.id}/cancel`, headers: guest, payload: { reason: 'Uyda suv yo‘q' } });
+    assert.equal(other.statusCode, 403);
+    const byHost = await app.inject({ method: 'POST', url: `/api/host/bookings/${now.id}/cancel`, headers: host, payload: { reason: 'Uyda suv quvuri yorildi' } });
+    assert.equal(byHost.statusCode, 200, byHost.body);
+    assert.equal(byHost.json().refund, 3_600_000);
+    const mine = (await app.inject({ url: '/api/bookings', headers: guest })).json();
+    const seen = mine.find((b: { id: string }) => b.id === now.id);
+    assert.equal(seen.cancelledBy, 'host');
+    assert.equal(seen.cancelReason, 'Uyda suv quvuri yorildi');
+    assert.equal(payments.released.some((x) => x.paymentId === pid(now)), false);
+  });
+
+  it('cancelling an unpaid booking just frees the nights', async () => {
+    const guest = await login(app, '906060608', 'Bobur');
+    const r = await app.inject({ method: 'POST', url: '/api/bookings', headers: guest, payload: { dachaId: 'zomin-archazor', checkIn: addDays(fri, 42), checkOut: addDays(fri, 44), guests: 2, paymentMethod: 'payme' } });
+    const c = await app.inject({ method: 'POST', url: `/api/bookings/${r.json().id}/cancel`, headers: guest });
+    assert.equal(c.json().refund, 0);
+    const busy = (await app.inject('/api/dachas/busy')).json();
+    assert.equal((busy['zomin-archazor'] ?? []).some((x: { from: string }) => x.from === addDays(fri, 42)), false);
   });
 
   it('keeps favorites per user and drops unknown ids', async () => {

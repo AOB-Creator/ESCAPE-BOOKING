@@ -6,6 +6,7 @@ import {
   AuthRepository,
   BookingRepository,
   BookingRequest,
+  CancelResult,
   DachaRepository,
   FavoritesRepository,
   HostRepository,
@@ -93,7 +94,8 @@ export class HttpAuthRepository extends AuthRepository {
 
   async verifyCode(phone: string, code: string) {
     try {
-      const res = await this.api.post<{ token: string; user: User }>('/auth/verify', { phone, code });
+      // The login page asks for consent before a code can be requested.
+      const res = await this.api.post<{ token: string; user: User }>('/auth/verify', { phone, code, acceptTerms: true });
       this.api.setToken(res.token);
       if (!res.user.name) return { ok: true, user: null };
       this.remember(res.user);
@@ -174,6 +176,9 @@ export class HttpBookingRepository extends BookingRepository {
   async demoArrive(b: Booking) {
     await this.api.post(`/bookings/${b.id}/demo-arrive`);
   }
+  cancel(b: Booking) {
+    return this.api.post<CancelResult>(`/bookings/${b.id}/cancel`);
+  }
 }
 
 @Injectable()
@@ -227,8 +232,8 @@ export class HttpHostRepository extends HostRepository {
   listings() {
     return this.api.get<Dacha[]>('/host/listings');
   }
-  create(d: Dacha) {
-    return this.api.post<Dacha>('/host/listings', listingBody(d));
+  create(d: Dacha, acceptOffer = false) {
+    return this.api.post<Dacha>('/host/listings', { ...listingBody(d), ...(acceptOffer ? { acceptOffer } : {}) });
   }
   update(d: Dacha) {
     return this.api.put<Dacha>(`/host/listings/${d.id}`, listingBody(d));
@@ -256,6 +261,9 @@ export class HttpHostRepository extends HostRepository {
   }
   async confirmArrival(bookingId: string) {
     await this.api.post(`/host/bookings/${bookingId}/arrived`);
+  }
+  cancelBooking(bookingId: string, reason: string) {
+    return this.api.post<CancelResult>(`/host/bookings/${bookingId}/cancel`, { reason });
   }
 }
 

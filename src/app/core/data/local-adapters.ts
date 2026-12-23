@@ -1,6 +1,7 @@
 import { Injectable, Provider } from '@angular/core';
 import { priceBreakdown } from '../loyalty';
 import { AdminBooking, AdminListing, AdminStats, Booking, Dacha, DateRange, HostBooking, ListingStatus, LoyaltyAccount, PointsEntry, User } from '../models';
+import { guestCancelQuote, hostCancelQuote } from '../cancellation';
 import { COMMISSION, hostPayout } from '../pricing';
 import { isFree, stayQuote } from '../pricing';
 import { addDays, parseIso, todayIso, uid } from '../util/format';
@@ -10,6 +11,7 @@ import {
   AuthRepository,
   BookingRepository,
   BookingRequest,
+  CancelResult,
   DachaRepository,
   FavoritesRepository,
   HostRepository,
@@ -232,6 +234,34 @@ export class LocalBookingRepository extends BookingRepository {
   async demoArrive(b: Booking) {
     write('demoCheckedIn', [...new Set([...arrivedIds(), b.id])]);
   }
+
+  async cancel(b: Booking): Promise<CancelResult> {
+    await latency(400);
+    const quote = guestCancelQuote(b);
+    if (b.status !== 'pending') throw new Error('Bu bronni bekor qilib bo‘lmaydi');
+    if (!quote) throw new Error('Kelish kuni keldi: bronni endi bekor qilib bo‘lmaydi. Uy egasi bilan bog‘laning');
+    return cancelStored(b.id, 'guest', quote.refund);
+  }
+}
+
+/** Marks a stored booking cancelled and drops its pending points (demo; no money moves). */
+function cancelStored(bookingId: string, by: 'guest' | 'host', refund: number, reason?: string): CancelResult {
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i)?.slice(PREFIX.length);
+    if (!key?.startsWith('bookings.')) continue;
+    const list = read<Booking[]>(key, []);
+    const b = list.find((x) => x.id === bookingId);
+    if (!b) continue;
+    const booking: Booking = { ...b, status: 'cancelled', cancelledBy: by, refund, ...(reason ? { cancelReason: reason } : {}) };
+    write(key, list.map((x) => (x.id === bookingId ? booking : x)));
+    const a = loyaltyOf(b.userId);
+    const entry = a.history.find((e) => e.bookingId === bookingId && e.kind === 'pending');
+    if (entry) {
+      write('loyalty.' + b.userId, { ...a, pending: a.pending - entry.points, history: a.history.filter((e) => e !== entry) });
+    }
+    return { booking, refund };
+  }
+  throw new Error('Bron topilmadi');
 }
 
 @Injectable()
@@ -240,7 +270,13 @@ export class LocalHostRepository extends HostRepository {
     return hostListings().filter((d) => d.ownerId === ownerId);
   }
 
-  async create(dacha: Dacha) {
+  async create(dacha: Dacha, acceptOffer = false) {
+    const users = read<User[]>('users', []);
+    const owner = users.find((u) => u.id === dacha.ownerId);
+    if (owner && !owner.hostTermsAccepted) {
+      if (!acceptOffer) throw new Error('Uy egalari uchun ofertani qabul qiling');
+      write('users', users.map((u) => (u === owner ? { ...u, hostTermsAccepted: true } : u)));
+    }
     return this.put({ ...dacha, status: 'review' });
   }
 
@@ -292,7 +328,7 @@ export class LocalHostRepository extends HostRepository {
     const users = read<User[]>('users', []);
     const arrived = arrivedIds();
     return allBookings()
-      .filter((b) => dachaIds.includes(b.dachaId) && b.status !== 'cancelled')
+      .filter((b) => dachaIds.includes(b.dachaId) && (b.status === 'pending' || b.status === 'completed'))
       .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
       .map((booking) => {
         const guest = users.find((u) => u.id === booking.userId);
@@ -303,6 +339,13 @@ export class LocalHostRepository extends HostRepository {
           arrived: booking.status === 'completed' || arrived.includes(booking.id),
         };
       });
+  }
+
+  async cancelBooking(bookingId: string, reason: string) {
+    await latency(400);
+    const b = allBookings().find((x) => x.id === bookingId);
+    if (!b || b.status !== 'pending') throw new Error('Faqat oldindagi bronni bekor qilish mumkin');
+    return cancelStored(bookingId, 'host', hostCancelQuote(b).refund, reason);
   }
 
   /** Marks arrival; the guest's points are credited on their next load. */

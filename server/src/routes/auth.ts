@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from '../../../src/app/core/legal';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -28,7 +29,9 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   app.post('/auth/verify', async (req) => {
-    const body = z.object({ phone: z.string(), code: z.string().regex(/^\d{4}$/) }).parse(req.body);
+    const body = z
+      .object({ phone: z.string(), code: z.string().regex(/^\d{4}$/), acceptTerms: z.boolean().optional() })
+      .parse(req.body);
     const phone = normalizePhone(body.phone);
     const [otp] = await db.select().from(otpCodes).where(eq(otpCodes.phone, phone));
     if (!otp || otp.expiresAt < new Date()) throw badRequest('Kod eskirgan. Yangi kod oling', 'code_expired');
@@ -37,17 +40,24 @@ export async function authRoutes(app: FastifyInstance) {
       await db.update(otpCodes).set({ attempts: otp.attempts + 1 }).where(eq(otpCodes.phone, phone));
       throw badRequest('Kod noto‘g‘ri', 'wrong_code');
     }
+    // Consent to the terms and to processing personal data is required, and recorded with its version.
+    if (body.acceptTerms !== true) throw badRequest('Foydalanish shartlari va maxfiylik siyosatiga rozilik bering', 'terms_required');
     await db.delete(otpCodes).where(eq(otpCodes.phone, phone));
 
     // With demo codes anyone could sign in as an admin's phone, so admins need real SMS.
     const role = !config.demo && config.adminPhones.includes(phone) ? 'admin' : undefined;
     let [user] = await db.select().from(users).where(eq(users.phone, phone));
     const isNew = !user;
+    const consent = { termsAcceptedAt: new Date(), termsVersion: TERMS_VERSION };
     if (!user) {
-      [user] = await db.insert(users).values({ phone, role: role ?? 'guest' }).returning();
+      [user] = await db.insert(users).values({ phone, role: role ?? 'guest', ...consent }).returning();
       await addWelcomeBonus(db, user.id);
-    } else if (role && user.role !== role) {
-      [user] = await db.update(users).set({ role }).where(eq(users.id, user.id)).returning();
+    } else {
+      [user] = await db
+        .update(users)
+        .set({ ...consent, ...(role && user.role !== role ? { role } : {}) })
+        .where(eq(users.id, user.id))
+        .returning();
     }
     const token = await signToken({ sub: user.id, role: user.role }, config.jwtSecret);
     return { token, user: toUser(user), needsName: isNew || !user.name };

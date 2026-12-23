@@ -8,6 +8,12 @@ export const users = pgTable('users', {
   name: text('name').notNull().default(''),
   /** 'guest' | 'admin' — every user can host; admins moderate listings. */
   role: text('role').notNull().default('guest'),
+  /** Guest terms and privacy policy: when and which version was accepted at sign-in. */
+  termsAcceptedAt: timestamp('terms_accepted_at', { withTimezone: true }),
+  termsVersion: text('terms_version'),
+  /** Host agency offer, accepted with the first listing. */
+  hostTermsAcceptedAt: timestamp('host_terms_accepted_at', { withTimezone: true }),
+  hostTermsVersion: text('host_terms_version'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -94,6 +100,12 @@ export const bookings = pgTable(
     /** Dates are held for payment until then. */
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     arrivedAt: timestamp('arrived_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    /** 'guest' | 'host' | 'admin' */
+    cancelledBy: text('cancelled_by'),
+    cancelReason: text('cancel_reason'),
+    /** Amount returned to the guest on cancellation. */
+    refund: integer('refund'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('bookings_dacha_idx').on(t.dachaId, t.checkIn), index('bookings_user_idx').on(t.userId)],
@@ -133,8 +145,12 @@ export const payments = pgTable(
     provider: text('provider').notNull(),
     method: text('method').notNull(),
     amount: integer('amount').notNull(),
-    /** 'created' | 'paid' | 'failed' | 'expired' | 'refunding' | 'refunded' */
+    /** 'created' | 'paid' | 'failed' | 'expired' | 'refunding' | 'refunded' | 'partially_refunded' */
     status: text('status').notNull().default('created'),
+    /** Amount to return (set when status becomes 'refunding'). */
+    refundAmount: integer('refund_amount').notNull().default(0),
+    /** Last refund failure; retried while status is 'refunding'. */
+    refundError: text('refund_error'),
     /** The provider's transaction id. */
     providerRef: text('provider_ref').unique(),
     checkoutUrl: text('checkout_url'),

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { bookings, dachas, favorites } from '../db/schema';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { toBooking } from '../lib/mappers';
-import { checkoutLinks, completeBooking, completeFinishedStays, createBooking } from '../services/bookings';
+import { cancelBooking, checkoutLinks, completeBooking, completeFinishedStays, createBooking } from '../services/bookings';
 import { loyaltyAccount } from '../services/loyalty';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -45,6 +45,13 @@ export async function guestRoutes(app: FastifyInstance) {
       returnUrl: `${config.appUrl}/bookings`,
     });
     return reply.status(201).send(booking);
+  });
+
+  /** The guest cancels: money back by the cancellation policy. */
+  app.post<{ Params: { id: string } }>('/bookings/:id/cancel', async (req) => {
+    const [b] = await db.select().from(bookings).where(eq(bookings.id, req.params.id));
+    if (!b || b.userId !== req.session!.userId) throw notFound('Bron topilmadi');
+    return cancelBooking(db, payments, b.id, 'guest');
   });
 
   /** Demo only: the guest marks their own arrival. */

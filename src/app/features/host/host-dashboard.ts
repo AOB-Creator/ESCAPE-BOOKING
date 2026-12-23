@@ -142,10 +142,30 @@ const STATUS: Record<ListingStatus, string> = {
           }
           @if (!b.arrived) {
             <button type="button" class="chip chip--sm" (click)="arrive(b)"><app-icon name="check" [size]="16" /> Mehmon keldi</button>
+            <button type="button" class="chip chip--sm" (click)="askCancel(b)">Bekor qilish</button>
           }
         </div>
       </li>
     </ng-template>
+
+    <app-bottom-sheet [open]="!!toCancel()" (openChange)="!$event && toCancel.set(null)" title="Bronni bekor qilish">
+      @if (toCancel(); as b) {
+        <div class="stack">
+          <p>{{ b.guestName }} · {{ b.booking.checkIn | range: b.booking.checkOut }}</p>
+          <p class="hd-warn">Mehmonga {{ b.booking.paid | sum }} to‘liq qaytariladi, sizga hech narsa o‘tkazilmaydi.
+            Asossiz bekor qilishlar e’loningizni to‘xtatishga sabab bo‘lishi mumkin.</p>
+          <label class="field">
+            <span class="field__label">Sabab (mehmon ko‘radi)</span>
+            <textarea class="input hd-area" rows="3" maxlength="300" placeholder="Masalan, uyda ta’mir ishlari boshlandi"
+              [value]="cancelReason()" (input)="cancelReason.set($any($event.target).value)"></textarea>
+          </label>
+        </div>
+      }
+      <div sheet-footer class="sheet__footer">
+        <button type="button" class="btn btn--outline" (click)="toCancel.set(null)">Ortga</button>
+        <button type="button" class="btn btn--primary" [disabled]="cancelReason().trim().length < 5" (click)="confirmCancel()">Bronni bekor qilish</button>
+      </div>
+    </app-bottom-sheet>
 
     <app-bottom-sheet [open]="!!toRemove()" (openChange)="!$event && toRemove.set(null)" title="E’lonni o‘chirish">
       <p>“{{ toRemove()?.name }}” e’loni va uning kalendari o‘chiriladi. Mavjud bronlar saqlanib qoladi.</p>
@@ -186,6 +206,8 @@ const STATUS: Record<ListingStatus, string> = {
     .hb__main { flex: 1; min-width: 0; }
     .hb__money strong { font-weight: 500; }
     .hb__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .hd-warn { margin: 0; color: var(--muted); }
+    .hd-area { height: auto; min-height: 96px; padding: 12px 18px; border-radius: 22px; resize: vertical; line-height: 1.45; }
     .host-empty { background: var(--surface); border-radius: var(--r-card); padding: 18px; margin: 0; }
     @media (min-width: 960px) {
       .host-stats { grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 24px; }
@@ -202,6 +224,8 @@ export class HostDashboard {
   protected readonly demo = DEMO;
   protected readonly pct = COMMISSION * 100;
   protected toRemove = signal<Dacha | null>(null);
+  protected toCancel = signal<HostBooking | null>(null);
+  protected cancelReason = signal('');
   private names = computed(() => new Map(this.host.listings().map((d) => [d.id, d.name])));
 
   regionName(d: Dacha) {
@@ -229,6 +253,19 @@ export class HostDashboard {
 
   arrive(b: HostBooking) {
     return this.run(() => this.host.confirmArrival(b.booking.id), 'Tasdiqlandi. Mehmonga bonus ballari berildi');
+  }
+
+  askCancel(b: HostBooking) {
+    this.cancelReason.set('');
+    this.toCancel.set(b);
+  }
+
+  confirmCancel() {
+    const b = this.toCancel();
+    const reason = this.cancelReason().trim();
+    this.toCancel.set(null);
+    if (!b) return Promise.resolve();
+    return this.run(() => this.host.cancelBooking(b.booking.id, reason), 'Bron bekor qilindi. Mehmonga pul to‘liq qaytariladi');
   }
 
   remove() {

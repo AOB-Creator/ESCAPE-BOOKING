@@ -1,3 +1,4 @@
+import { HOST_OFFER_VERSION } from '../../../src/app/core/legal';
 import type { Booking, Dacha, ListingStatus, User } from '../../../src/app/core/models';
 import { bookings, dachas, users } from '../db/schema';
 
@@ -74,9 +75,23 @@ export function toBooking(r: BookingRow): Booking {
     status: r.status as Booking['status'],
     createdAt: r.createdAt.toISOString(),
     ...(r.status === 'awaiting_payment' && r.expiresAt ? { expiresAt: r.expiresAt.toISOString() } : {}),
+    ...(r.status === 'cancelled'
+      ? {
+          cancelledBy: (r.cancelledBy ?? 'guest') as Booking['cancelledBy'],
+          ...(r.cancelReason ? { cancelReason: r.cancelReason } : {}),
+          refund: r.refund ?? 0,
+        }
+      : {}),
   };
 }
 
 export function toUser(r: UserRow): User {
-  return { id: r.id, phone: r.phone, name: r.name, role: r.role === 'admin' ? 'admin' : 'guest', createdAt: r.createdAt.toISOString() };
+  return {
+    id: r.id,
+    phone: r.phone,
+    name: r.name,
+    role: r.role === 'admin' ? 'admin' : 'guest',
+    createdAt: r.createdAt.toISOString(),
+    hostTermsAccepted: r.hostTermsVersion === HOST_OFFER_VERSION,
+  };
 }

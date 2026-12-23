@@ -15,6 +15,13 @@
       "when": 1798011421095,
       "tag": "0001_third_blue_marvel",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798015948839,
+      "tag": "0002_loose_risque",
+      "breakpoints": true
     }
   ]
 }

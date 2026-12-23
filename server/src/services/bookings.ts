@@ -1,6 +1,7 @@
 import { and, eq, gt, gte, inArray, lt, lte, ne, or, type SQL } from 'drizzle-orm';
 import type { Booking, DateRange, PaymentMethod } from '../../../src/app/core/models';
 import { priceBreakdown } from '../../../src/app/core/loyalty';
+import { guestCancelQuote, hostCancelQuote } from '../../../src/app/core/cancellation';
 import { hostPayout, stayQuote } from '../../../src/app/core/pricing';
 import { addDays, todayIso } from '../../../src/app/core/util/format';
 import type { Db } from '../db/client';
@@ -197,9 +198,12 @@ export async function handlePaymentEvent(db: Db, provider: PaymentProvider, even
     const late = (b.status === 'awaiting_payment' || b.status === 'expired') && !inWindow;
     const ok = inWindow || (late && (await datesFree(tx as unknown as Db, b.dachaId, b.checkIn, b.checkOut, b.id)));
     if (!ok) {
-      await tx.update(payments).set({ ...seen, status: 'refunding', paidAt: new Date() }).where(eq(payments.id, p.id));
+      await tx
+        .update(payments)
+        .set({ ...seen, status: 'refunding', refundAmount: p.amount, paidAt: new Date() })
+        .where(eq(payments.id, p.id));
       await tx.update(bookings).set({ status: 'expired' }).where(eq(bookings.id, b.id));
-      return { outcome: 'refund' as const, payment: { ...p, providerRef: seen.providerRef } };
+      return { outcome: 'refund' as const };
     }
 
     await tx.update(payments).set({ ...seen, status: 'paid', paidAt: new Date() }).where(eq(payments.id, p.id));
@@ -219,12 +223,111 @@ export async function handlePaymentEvent(db: Db, provider: PaymentProvider, even
   });
 
   if (result.outcome === 'refund') {
-    const p = result.payment;
-    await provider.refund({ id: p.id, providerRef: p.providerRef, amount: p.amount }, p.amount);
-    await db.update(payments).set({ status: 'refunded' }).where(eq(payments.id, p.id));
+    await processRefunds(db, provider, event.paymentId);
     return 'refunded';
   }
   return result.outcome;
+}
+
+/**
+ * Sends refunds that are due ('refunding'). A failure is kept on the
+ * payment and retried later, so a refund is never lost or sent twice.
+ */
+export async function processRefunds(db: Db, provider: PaymentProvider, paymentId?: string) {
+  const due = await db
+    .select()
+    .from(payments)
+    .where(and(eq(payments.status, 'refunding'), paymentId ? eq(payments.id, paymentId) : undefined));
+  for (const p of due) {
+    try {
+      await provider.refund({ id: p.id, providerRef: p.providerRef, amount: p.amount }, p.refundAmount);
+      await db
+        .update(payments)
+        .set({ status: p.refundAmount >= p.amount ? 'refunded' : 'partially_refunded', refundError: null })
+        .where(and(eq(payments.id, p.id), eq(payments.status, 'refunding')));
+    } catch (err) {
+      await db
+        .update(payments)
+        .set({ refundError: String((err as Error).message ?? err).slice(0, 300) })
+        .where(eq(payments.id, p.id));
+    }
+  }
+}
+
+export interface CancelResult {
+  booking: Booking;
+  refund: number;
+}
+
+/**
+ * Cancels a booking. Unpaid: just releases the dates. Paid: returns money
+ * by the policy (guest) or in full (host, admin), drops the pending points,
+ * and pays the host their share of whatever is kept.
+ */
+export async function cancelBooking(
+  db: Db,
+  provider: PaymentProvider,
+  bookingId: string,
+  by: 'guest' | 'host' | 'admin',
+  reason?: string,
+): Promise<CancelResult> {
+  const out = await db.transaction(async (tx) => {
+    const [b] = await tx.select().from(bookings).where(eq(bookings.id, bookingId)).for('update');
+    if (!b) throw notFound('Bron topilmadi');
+    const now = new Date();
+    if (b.status === 'awaiting_payment') {
+      const [saved] = await tx
+        .update(bookings)
+        .set({ status: 'cancelled', cancelledAt: now, cancelledBy: by, cancelReason: reason ?? null, refund: 0, expiresAt: null })
+        .where(eq(bookings.id, b.id))
+        .returning();
+      await tx
+        .update(payments)
+        .set({ status: 'expired' })
+        .where(and(eq(payments.bookingId, b.id), eq(payments.status, 'created')));
+      return { saved, refund: 0, paymentId: null as string | null };
+    }
+    if (b.status !== 'pending') throw badRequest('Bu bronni bekor qilib bo‘lmaydi');
+    const quote = by === 'guest' ? guestCancelQuote(b) : hostCancelQuote(b);
+    if (!quote) throw badRequest('Kelish kuni keldi: bronni endi bekor qilib bo‘lmaydi. Uy egasi bilan bog‘laning');
+
+    const [saved] = await tx
+      .update(bookings)
+      .set({ status: 'cancelled', cancelledAt: now, cancelledBy: by, cancelReason: reason ?? null, refund: quote.refund })
+      .where(eq(bookings.id, b.id))
+      .returning();
+    await tx.delete(pointsEntries).where(and(eq(pointsEntries.bookingId, b.id), eq(pointsEntries.kind, 'pending')));
+
+    const [p] = await tx
+      .select()
+      .from(payments)
+      .where(and(eq(payments.bookingId, b.id), eq(payments.status, 'paid')))
+      .for('update');
+    if (!p) return { saved, refund: 0, paymentId: null };
+    const refund = Math.min(quote.refund, p.amount);
+    if (refund > 0) {
+      await tx.update(payments).set({ status: 'refunding', refundAmount: refund }).where(eq(payments.id, p.id));
+    }
+    const held = await tx
+      .select()
+      .from(paymentSplits)
+      .where(and(eq(paymentSplits.paymentId, p.id), eq(paymentSplits.status, 'held')));
+    for (const s of held) {
+      const amount = s.recipient === 'host' ? quote.hostShare : quote.platformShare;
+      await tx
+        .update(paymentSplits)
+        .set(amount > 0 ? { amount } : { amount: 0, status: 'cancelled' })
+        .where(eq(paymentSplits.id, s.id));
+    }
+    return { saved, refund, paymentId: p.id };
+  });
+
+  if (out.paymentId) {
+    // Money back to the guest first, then the host's share of what was kept.
+    await processRefunds(db, provider, out.paymentId);
+    await releaseSplits(db, provider, bookingId);
+  }
+  return { booking: toBooking(out.saved), refund: out.refund };
 }
 
 /** Deferred split: pays out the held parts of a completed booking. Failures stay held and are retried. */
@@ -232,7 +335,7 @@ export async function releaseSplits(db: Db, provider: PaymentProvider, bookingId
   const [p] = await db
     .select()
     .from(payments)
-    .where(and(eq(payments.bookingId, bookingId), eq(payments.status, 'paid')));
+    .where(and(eq(payments.bookingId, bookingId), inArray(payments.status, ['paid', 'refunding', 'partially_refunded'])));
   if (!p) return;
   const held = await db
     .select()
@@ -285,8 +388,9 @@ export async function completeFinishedStays(db: Db, provider: PaymentProvider) {
     .from(paymentSplits)
     .innerJoin(payments, eq(payments.id, paymentSplits.paymentId))
     .innerJoin(bookings, eq(bookings.id, payments.bookingId))
-    .where(and(eq(paymentSplits.status, 'held'), eq(bookings.status, 'completed')));
+    .where(and(eq(paymentSplits.status, 'held'), inArray(bookings.status, ['completed', 'cancelled'])));
   for (const r of retry) await releaseSplits(db, provider, r.id);
+  await processRefunds(db, provider);
 }
 
 /** Checkout links of the given unpaid bookings. */

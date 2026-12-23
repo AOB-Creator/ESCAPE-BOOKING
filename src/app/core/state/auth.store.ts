@@ -37,6 +37,12 @@ export class AuthStore {
     this.user.set(await this.repo.updateUser({ ...user, name: name.trim() }));
   }
 
+  /** Re-reads the account (e.g. after accepting the host offer). */
+  async refresh() {
+    const u = await this.repo.refresh();
+    if (u) this.user.set(u);
+  }
+
   signOut() {
     this.repo.signOut();
     this.user.set(null);

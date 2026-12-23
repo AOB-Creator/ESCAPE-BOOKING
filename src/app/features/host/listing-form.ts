@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AMENITY_LABELS, DACHA_TYPES, REGIONS } from '../../core/data/mock-data';
 import { AmenityId, Dacha, DachaType, RegionId } from '../../core/models';
+import { COMMISSION } from '../../core/pricing';
 import { AuthStore } from '../../core/state/auth.store';
 import { HostStore } from '../../core/state/host.store';
 import { ToastStore } from '../../core/state/toast.store';
@@ -219,11 +220,21 @@ function emptyDraft(): Draft {
             @for (p of problems(); track p) { <li>{{ p }}</li> }
           </ul>
         }
+        @if (needsOffer()) {
+          <label class="consent lf__offer">
+            <input type="checkbox" name="offer" [ngModel]="offer()" (ngModelChange)="offer.set($event)" />
+            <span>
+              <a routerLink="/legal/host-offer" target="_blank">Uy egalari uchun oferta</a>ni qabul qilaman:
+              Escape mehmonlardan to‘lovni mening nomimdan qabul qiladi, {{ pct }}% xizmat haqini ushlab,
+              qolganini mehmon kelgach menga o‘tkazadi.
+            </span>
+          </label>
+        }
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
 
         <div class="lf__actions">
           <a class="btn btn--outline" routerLink="/host">Bekor qilish</a>
-          <button type="submit" class="btn btn--primary" [disabled]="busy()">
+          <button type="submit" class="btn btn--primary" [disabled]="busy() || (needsOffer() && !offer())">
             {{ busy() ? 'Saqlanmoqda…' : !editing() ? 'Tekshiruvga yuborish' : existing()?.status === 'rejected' ? 'Qayta yuborish' : 'Saqlash' }}
           </button>
         </div>
@@ -233,6 +244,7 @@ function emptyDraft(): Draft {
   `,
   styles: `
     .page-head .muted { margin: 6px 0 0; }
+    .lf__offer { margin-top: 4px; }
     .lf { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
     .lf__card { background: var(--surface); border-radius: var(--r-card); padding: 18px; display: flex; flex-direction: column; gap: 14px; }
     .lf__card .section__title, .lf__card .meta { margin: 0; }
@@ -265,6 +277,10 @@ export class ListingForm {
   readonly id = input<string>();
   private host = inject(HostStore);
   private auth = inject(AuthStore);
+  /** The agency offer is accepted once, with the first listing. */
+  protected needsOffer = computed(() => !this.editing() && !this.auth.user()?.hostTermsAccepted);
+  protected offer = signal(false);
+  protected readonly pct = COMMISSION * 100;
   private toast = inject(ToastStore);
   private router = inject(Router);
 
@@ -429,7 +445,7 @@ export class ListingForm {
     };
     this.busy.set(true);
     try {
-      await this.host.save(dacha, !prev);
+      await this.host.save(dacha, !prev, this.needsOffer() && this.offer());
       this.toast.show(
         !prev ? 'E’lon tekshiruvga yuborildi' : prev.status === 'rejected' ? 'E’lon qayta tekshiruvga yuborildi' : 'O‘zgarishlar saqlandi',
       );

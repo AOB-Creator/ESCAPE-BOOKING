@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { LEGAL_DOCS } from '../core/legal-docs';
 import { AuthStore } from '../core/state/auth.store';
 import { BookingStore } from '../core/state/booking.store';
 import { LoyaltyStore } from '../core/state/loyalty.store';
@@ -83,6 +84,21 @@ import { NumPipe } from '../shared/pipes';
           </div>
         </section>
 
+        <section class="section" aria-labelledby="legal-h">
+          <h2 class="section__title" id="legal-h">Hujjatlar</h2>
+          <ul class="list-card">
+            @for (l of legal; track l.id) {
+              <li>
+                <a class="list-row" [routerLink]="['/legal', l.id]">
+                  <span class="list-row__icon"><app-icon name="info" [size]="18" /></span>
+                  <span class="list-row__main">{{ l.title }}</span>
+                  <app-icon name="chevron-right" [size]="18" class="muted" />
+                </a>
+              </li>
+            }
+          </ul>
+        </section>
+
         <ul class="list-card">
           <li>
             <button type="button" class="list-row" (click)="signOut()">
@@ -116,6 +132,10 @@ import { NumPipe } from '../shared/pipes';
   `,
 })
 export class Profile {
+  protected readonly legal = (['terms', 'privacy', 'cancellation', 'host-offer'] as const).map((id) => ({
+    id,
+    title: id === 'host-offer' ? 'Uy egalari uchun oferta' : LEGAL_DOCS[id].title,
+  }));
   protected auth = inject(AuthStore);
   protected bookings = inject(BookingStore);
   protected loyalty = inject(LoyaltyStore);

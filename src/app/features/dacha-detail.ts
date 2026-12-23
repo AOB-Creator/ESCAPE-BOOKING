@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AMENITY_LABELS, REGIONS, REGION_NAMES } from '../core/data/mock-data';
 import { pointsForPayment } from '../core/loyalty';
 import { FavoritesStore } from '../core/state/favorites.store';
@@ -9,14 +9,15 @@ import { DachaStore, guestsOf, stayQuote } from '../core/state/dacha.store';
 import { ToastStore } from '../core/state/toast.store';
 import { addDays, todayIso } from '../core/util/format';
 import { AMENITY_ICONS, Icon } from '../shared/icon';
-import { NumPipe, SumPipe } from '../shared/pipes';
+import { LongDatePipe, NumPipe, SumPipe } from '../shared/pipes';
+import { policyTimeline } from '../core/cancellation';
 import { SiteHeader } from '../shared/site-header';
 import { Stepper } from '../shared/stepper';
 import { BookingSheet } from './booking-sheet';
 
 @Component({
   selector: 'app-dacha-detail',
-  imports: [FormsModule, Icon, SumPipe, NumPipe, BookingSheet, SiteHeader, Stepper],
+  imports: [FormsModule, RouterLink, Icon, SumPipe, NumPipe, LongDatePipe, BookingSheet, SiteHeader, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-site-header />
@@ -143,6 +144,20 @@ import { BookingSheet } from './booking-sheet';
             </ul>
           </section>
 
+          <section class="section" aria-labelledby="cancel-h">
+            <h2 class="section__title" id="cancel-h">Bekor qilish</h2>
+            <dl class="rows rows--card">
+              @for (step of policy(); track $index) {
+                <div class="rows__row">
+                  <dt>{{ step.until ? (step.until | longDate) + ' gacha' : 'Undan keyin' }}</dt>
+                  <dd>{{ step.refundShare ? step.refundShare * 100 + '% qaytariladi' : 'Qaytarilmaydi' }}</dd>
+                </div>
+              }
+            </dl>
+            <p class="meta note">Tanlangan sanalar uchun. Uy egasi bekor qilsa, pul to‘liq qaytariladi.
+              <a routerLink="/legal/cancellation">Batafsil</a></p>
+          </section>
+
           <section class="section" aria-labelledby="host-h">
             <h2 class="section__title" id="host-h">Uy egasi</h2>
             <div class="host">
@@ -256,6 +271,11 @@ export class DachaDetail {
   protected readonly amenityIcons = AMENITY_ICONS;
   protected dacha = computed(() => this.store.dachas().find((h) => h.id === this.id()));
   protected guests = computed(() => guestsOf(this.store.criteria()));
+  /** Refund steps for the chosen check-in day; steps already past are left out. */
+  protected policy = computed(() => {
+    const today = todayIso();
+    return policyTimeline(this.store.criteria().checkIn).filter((s) => !s.until || s.until >= today);
+  });
   protected quote = computed(() => {
     const d = this.dacha();
     const c = this.store.criteria();
