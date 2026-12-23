@@ -1,9 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, resource, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AMENITY_GROUPS, AMENITY_LABELS, REGIONS, REGION_NAMES } from '../core/data/mock-data';
 import { pointsForPayment } from '../core/loyalty';
+import { AuthStore } from '../core/state/auth.store';
+import { SeoStore } from '../core/state/seo.store';
+import { dachaSeo } from '../core/seo';
 import { FavoritesStore } from '../core/state/favorites.store';
 import { DachaStore, guestsOf, stayQuote } from '../core/state/dacha.store';
 import { ToastStore } from '../core/state/toast.store';
@@ -312,7 +315,7 @@ import { BookingSheet } from './booking-sheet';
           @if (blocker()) {
             <p class="error" role="alert">{{ blocker() }}</p>
           }
-          <button type="button" class="btn btn--primary btn--block" [disabled]="!!blocker()" (click)="bookOpen.set(true)">Bron qilish</button>
+          <button type="button" class="btn btn--primary btn--block" [disabled]="!!blocker()" (click)="book()">Bron qilish</button>
           <p class="meta book-card__note">Hozir pul yechilmaydi — keyingi qadamda to‘lov sahifasi ochiladi</p>
           @if (freeUntil(); as f) {
             <p class="book-card__perk"><app-icon name="calendar" [size]="16" /> {{ f | longDate }} gacha bepul bekor qilish</p>
@@ -327,7 +330,7 @@ import { BookingSheet } from './booking-sheet';
             <p class="bookbar__total">{{ quote().subtotal | sum }}</p>
             <p class="meta" [class.error]="blocker()">{{ blocker() || (store.criteria().checkIn | shortDate) + ' – ' + (store.criteria().checkOut | shortDate) + ' · ' + guests() + ' mehmon' }}</p>
           </div>
-          <button type="button" class="btn btn--primary" [disabled]="!!blocker()" (click)="bookOpen.set(true)">Bron qilish</button>
+          <button type="button" class="btn btn--primary" [disabled]="!!blocker()" (click)="book()">Bron qilish</button>
         </div>
       </main>
 
@@ -349,6 +352,12 @@ export class DachaDetail {
   private toast = inject(ToastStore);
   private location = inject(Location);
   private router = inject(Router);
+  private auth = inject(AuthStore);
+  private seo = inject(SeoStore);
+  private seoEffect = effect(() => {
+    const d = this.dacha();
+    if (d) this.seo.set(dachaSeo(d, this.seo.origin));
+  });
 
   protected readonly amenityLabels = AMENITY_LABELS;
   protected allAmenities = signal(false);
@@ -441,6 +450,11 @@ export class DachaDetail {
   protected minOut = computed(() => addDays(this.store.criteria().checkIn, 1));
   protected expanded = signal(false);
   protected bookOpen = signal(false);
+
+  book() {
+    if (this.auth.isSignedIn()) this.bookOpen.set(true);
+    else this.router.navigate(['/login'], { queryParams: { redirect: this.router.url } });
+  }
 
   setCheckIn(v: string) {
     if (!v) return;

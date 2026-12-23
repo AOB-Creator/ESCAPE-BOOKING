@@ -33,6 +33,10 @@ export interface Config {
   rateLimit: boolean;
   /** The guest site; the payment page sends guests back to its /bookings. */
   appUrl: string;
+  /** Where the API reads the site's index.html for server-tagged pages (Caddy's internal port). */
+  siteIndexUrl: string;
+  /** Tests: use this index.html instead of fetching one. */
+  indexHtml?: string;
   payments: {
     /** 'fake' until the WLCM / Paylov contract and API documentation arrive. */
     provider: 'fake';
@@ -69,6 +73,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     trustProxy: env.TRUST_PROXY === 'true',
     rateLimit: env.NODE_ENV !== 'test',
     appUrl: (env.APP_URL ?? corsOrigins[0] ?? 'http://localhost:4200').replace(/\/$/, ''),
+    siteIndexUrl: env.SITE_INDEX_URL ?? 'http://web:8080/index.html',
     payments: {
       provider: 'fake',
       webhookSecret,

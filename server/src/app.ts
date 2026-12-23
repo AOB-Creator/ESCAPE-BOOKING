@@ -15,6 +15,7 @@ import type { SmsSender } from './lib/sms';
 import { LocalStorage, type FileStorage } from './lib/storage';
 import { adminRoutes } from './routes/admin';
 import { paymentRoutes } from './routes/payments';
+import { seoRoutes } from './routes/seo';
 import { authRoutes } from './routes/auth';
 import { guestRoutes } from './routes/guest';
 import { hostRoutes } from './routes/host';
@@ -108,5 +109,6 @@ export async function buildApp(deps: Deps) {
   await app.register(hostRoutes, { prefix: '/api/host' });
   await app.register(adminRoutes, { prefix: '/api/admin' });
   await app.register(paymentRoutes, { prefix: '/api/payments' });
+  await app.register(seoRoutes, { prefix: '/api/seo' });
   return app;
 }

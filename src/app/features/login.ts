@@ -184,6 +184,6 @@ export class Login {
 
   private finish() {
     const redirect = this.route.snapshot.queryParamMap.get('redirect');
-    this.router.navigateByUrl(redirect && redirect.startsWith('/') ? redirect : '/home');
+    this.router.navigateByUrl(redirect && redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/home');
   }
 }

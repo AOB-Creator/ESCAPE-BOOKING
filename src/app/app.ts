@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { InstallStore } from './core/state/install.store';
+import { SeoStore } from './core/state/seo.store';
 import { ThemeStore } from './core/state/theme.store';
 import { ToastStore } from './core/state/toast.store';
 
@@ -27,6 +28,8 @@ export class App {
   private theme = inject(ThemeStore);
   // Eager too: the browser offers installing only once, at load.
   private install = inject(InstallStore);
+  // Eager: it follows every navigation.
+  private seo = inject(SeoStore);
 
   constructor() {
     // Swap failed images for a blank pixel so the soft placeholder shows, not the broken-image glyph.

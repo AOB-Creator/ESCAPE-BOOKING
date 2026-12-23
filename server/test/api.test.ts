@@ -568,3 +568,48 @@ describe('production mode', () => {
     assert.equal(r.statusCode, 403);
   });
 });
+
+describe('search engines and link previews', () => {
+  let app: FastifyInstance;
+  let database: Database;
+  const indexHtml =
+    '<!doctype html><html lang="uz"><head><title>Escape</title><meta name="description" content="Eski" /><meta property="og:title" content="Eski" /><meta property="og:image" content="eski.jpg" /></head><body><app-root></app-root><script src="main-ABCDEFGH.js"></script></body></html>';
+  before(async () => ({ app, database } = await start({ demo: true, appUrl: 'https://escape.test', indexHtml })));
+  after(async () => {
+    await app.close();
+    await database.close();
+  });
+
+  it('serves robots.txt and a sitemap of published pages', async () => {
+    const robots = await app.inject('/api/seo/robots.txt');
+    assert.match(robots.body, /Sitemap: https:\/\/escape\.test\/sitemap\.xml/);
+    assert.match(robots.body, /Disallow: \/admin/);
+    const map = await app.inject('/api/seo/sitemap.xml');
+    assert.equal(map.headers['content-type'], 'application/xml; charset=utf-8');
+    const list = (await app.inject('/api/dachas')).json();
+    assert.equal((map.body.match(/\/dacha\//g) ?? []).length, list.length);
+    assert.match(map.body, /<loc>https:\/\/escape\.test\/results\?region=chimyon<\/loc>/);
+  });
+
+  it('puts the dacha’s title, preview tags and structured data into the HTML', async () => {
+    const d = (await app.inject('/api/dachas')).json()[0];
+    const r = await app.inject(`/api/seo/dacha/${d.id}`);
+    assert.equal(r.statusCode, 200);
+    assert.equal((r.body.match(/<title>/g) ?? []).length, 1);
+    assert.ok(r.body.includes(`<meta property="og:url" content="https://escape.test/dacha/${d.id}" />`));
+    assert.match(r.body, /<meta property="og:image" content="https:\/\//);
+    assert.ok(!r.body.includes('content="Eski"'));
+    assert.equal((r.body.match(/property="og:image"/g) ?? []).length, 1);
+    assert.ok(r.body.includes('main-ABCDEFGH.js'), 'the app still loads');
+    const ld = JSON.parse(r.body.match(/<script type="application\/ld\+json" id="seo-ld">([\s\S]*?)<\/script>/)![1]);
+    assert.equal(ld[0]['@type'], 'LodgingBusiness');
+    assert.equal(ld[0].makesOffer.priceCurrency, 'UZS');
+    assert.equal(ld[0].geo.latitude, d.location.lat, 'the public, rounded point only');
+    assert.ok(r.body.includes(`<h1>${d.name.replace(/&/g, '&amp;')}</h1>`) || r.body.includes('<h1>'));
+
+    const missing = await app.inject('/api/seo/dacha/00000000-0000-0000-0000-000000000000');
+    assert.equal(missing.statusCode, 404);
+    assert.match(missing.body, /noindex/);
+    assert.equal((await app.inject('/api/seo/dacha/' + encodeURIComponent('<x>'))).statusCode, 404);
+  });
+});

@@ -19,6 +19,21 @@
 		reverse_proxy api:3000
 	}
 
+	# Search engines and link previews (Telegram, WhatsApp, Facebook): robots.txt, the sitemap,
+	# and dacha pages with their title, photo and price already in the HTML.
+	handle /robots.txt {
+		rewrite * /api/seo/robots.txt
+		reverse_proxy api:3000
+	}
+	handle /sitemap.xml {
+		rewrite * /api/seo/sitemap.xml
+		reverse_proxy api:3000
+	}
+	handle /dacha/* {
+		rewrite * /api/seo{path}
+		reverse_proxy api:3000
+	}
+
 	# The site. Hashed files are cached for a year; index.html never is.
 	handle {
 		root * /srv
@@ -29,9 +44,26 @@
 		try_files {path} /index.html
 		file_server
 	}
+
+	# If the API cannot be reached, a dacha link still opens the app.
+	handle_errors {
+		@dacha path /dacha/* /api/seo/dacha/*
+		handle @dacha {
+			root * /srv
+			rewrite * /index.html
+			file_server
+		}
+	}
 }
 
 # www → without www
 www.{$DOMAIN} {
 	redir https://{$DOMAIN}{uri} permanent
+}
+
+# Inside the Docker network only (no published port): the API reads index.html from here to
+# build the dacha pages above.
+:8080 {
+	root * /srv
+	file_server
 }

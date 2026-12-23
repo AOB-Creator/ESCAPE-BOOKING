@@ -1635,6 +1635,10 @@ $desktop: 960px;
     align-items: center;
     gap: 10px;
   }
+  .site-header__login {
+    height: 44px;
+    padding: 0 22px;
+  }
 
   /* Sort + type toolbar */
   .toolbar {

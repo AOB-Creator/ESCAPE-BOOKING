@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Location } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { Dacha, SearchCriteria } from '../core/models';
+import { Dacha, RegionId, SearchCriteria } from '../core/models';
+import { SeoStore } from '../core/state/seo.store';
 import { DachaStore, defaultCriteria, guestsOf, stayQuote } from '../core/state/dacha.store';
 import { AMENITY_LABELS, REGION_NAMES } from '../core/data/mock-data';
 import { DachaCard } from '../shared/dacha-card';
@@ -145,6 +146,9 @@ export class Results {
   private router = inject(Router);
   /** ?view=map, bound from the URL so the map view can be linked and survives reload. */
   readonly view = input<string>();
+  /** ?region=chimyon: a region page that search engines can index. */
+  readonly region = input<string>();
+  private seo = inject(SeoStore);
   protected isMap = computed(() => this.view() === 'map');
   protected selected = signal<string | null>(null);
   protected mapDachas = computed(() => [...this.store.results(), ...this.store.taken()]);
@@ -180,6 +184,21 @@ export class Results {
 
   constructor() {
     effect(() => this.draft.set(this.c()));
+    effect(() => {
+      this.view(); // a view switch is a navigation too, which resets the tags
+      const id = this.region() as RegionId | undefined;
+      const name = id && REGION_NAMES[id];
+      if (!name) return;
+      const count = this.store.dachas().filter((d) => d.region === id).length;
+      untracked(() => {
+        if (this.c().query !== name) this.store.patch({ query: name });
+        this.seo.set({
+          title: `${name} dachalari — narxlar va onlayn bron · Escape`,
+          description: `${name}dagi ${count ? count + ' ta ' : ''}dacha: basseyn, sauna, mangal, katta hovli. Narxlar so‘mda, xaritada joylashuvi, onlayn bron va to‘lov.`,
+          url: `${this.seo.origin}/results?region=${id}`,
+        });
+      });
+    });
     // A pin was clicked: bring its card into view in the side list (desktop).
     effect(() => {
       const id = this.selected();

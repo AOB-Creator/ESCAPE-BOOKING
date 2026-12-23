@@ -27,7 +27,7 @@ type Sort = 'location' | 'price' | 'rating' | 'reviews';
         <div class="home-hero__inner">
           <header class="greeting home__greet">
             <div>
-              <p class="home-hero__hello">Salom, {{ auth.firstName() }}</p>
+              <p class="home-hero__hello">Salom{{ auth.firstName() ? ', ' + auth.firstName() : '' }}</p>
               <h1 class="h1 home-hero__title" id="hero-h">Shahar shovqinidan uzoqda dam oling</h1>
               <p class="home-hero__sub">Toshkentdan 50–250 km · {{ dachas.dachas().length }} ta dacha · Xavfsiz onlayn to‘lov</p>
             </div>
@@ -59,6 +59,16 @@ type Sort = 'location' | 'price' | 'rating' | 'reviews';
       </section>
 
       <div class="home-cards">
+        @if (!auth.isSignedIn()) {
+          <a class="loyalty-card" routerLink="/login" [queryParams]="{ redirect: '/home' }">
+            <div class="loyalty-card__top">
+              <span class="loyalty-card__label"><app-icon name="gift" [size]="18" /> Escape bonus</span>
+              <span class="pill pill--light">Kirish</span>
+            </div>
+            <p class="loyalty-card__points"><strong>+100</strong> ball</p>
+            <p class="loyalty-card__meta">Telefon raqamingiz bilan kiring — 100 ball sovg‘a. Har 20 000 so‘m uchun yana 1 ball.</p>
+          </a>
+        } @else {
         <a class="loyalty-card" routerLink="/bonuses" [attr.aria-label]="'Bonuslar: ' + loyalty.balance() + ' ball'">
           <div class="loyalty-card__top">
             <span class="loyalty-card__label"><app-icon name="gift" [size]="18" /> Escape bonus</span>
@@ -79,6 +89,7 @@ type Sort = 'location' | 'price' | 'rating' | 'reviews';
             }
           </p>
         </a>
+        }
 
         <div class="map-promo">
           <app-dacha-map class="map-promo__map" mode="pins" [dachas]="dachas.dachas()" [still]="true" label="Dachalar xaritasi" />

@@ -29,6 +29,10 @@ import { NumPipe } from './pipes';
       </nav>
 
       <div class="site-header__end">
+        @if (!auth.isSignedIn()) {
+          <a routerLink="/host" class="chip chip--sm">Dachangizni joylang</a>
+          <a routerLink="/login" class="btn btn--primary btn--sm site-header__login">Kirish</a>
+        } @else {
         <a routerLink="/bonuses" class="chip chip--sm">
           <app-icon name="gift" [size]="18" /> {{ loyalty.balance() | num }} ball
         </a>
@@ -42,6 +46,7 @@ import { NumPipe } from './pipes';
         <a routerLink="/profile" class="avatar-sm" [attr.aria-label]="'Profil: ' + auth.firstName()">
           {{ auth.firstName().charAt(0).toUpperCase() }}
         </a>
+        }
       </div>
     </div>
     <app-notifications-sheet [(open)]="notifOpen" />

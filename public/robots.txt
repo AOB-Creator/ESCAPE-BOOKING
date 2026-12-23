@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /login
+Disallow: /profile
+Disallow: /bookings
+Disallow: /favorites
+Disallow: /bonuses
+Disallow: /host
+Disallow: /admin

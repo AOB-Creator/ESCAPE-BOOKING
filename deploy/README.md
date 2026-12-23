@@ -122,6 +122,20 @@ docker compose exec api tar -xzf /tmp/u.tar.gz -C /app/uploads
 kira oladi. Haqiqiy foydalanuvchilar uchun: `DEMO_MODE=false`, `SMS_PROVIDER=eskiz`, WLCM adapteri ulangan
 bo‘lishi kerak.
 
+## 10. Google va Yandex (SEO)
+
+Sayt o‘zi tayyorlaydi:
+
+- `https://DOMAIN/robots.txt` va `https://DOMAIN/sitemap.xml` — barcha faol dachalar, hudud sahifalari (`/results?region=chimyon`) va hujjatlar;
+- dacha sahifalari (`/dacha/...`) serverdan sarlavha, tavsif, rasm, narx va schema.org ma’lumoti bilan keladi — Google, Yandex va Telegram/WhatsApp’dagi havola ko‘rinishi uchun;
+- shaxsiy sahifalar (profil, bronlar, kabinet, admin) `noindex`.
+
+Saytni ishga tushirgandan keyin bir marta:
+
+1. **Google Search Console** (search.google.com/search-console): domenni qo‘shing (DNS TXT yozuvi bilan tasdiqlanadi), «Sitemaps» bo‘limiga `sitemap.xml` ni yuboring.
+2. **Yandex Webmaster** (webmaster.yandex.ru): saytni qo‘shing, tasdiqlang, «Indexing → Sitemap files» ga `https://DOMAIN/sitemap.xml` ni qo‘shing. «Regional» bo‘limida mintaqa: O‘zbekiston.
+3. Telegram’da biror dacha havolasini yuborib, rasm va narx chiqishini tekshiring. Eski ko‘rinish qolsa, @WebpageBot’ga havolani yuboring — Telegram keshni yangilaydi.
+
 ## Xavfsizlik
 
 - Faqat 22, 80, 443 portlar ochiq; PostgreSQL tashqaridan ko‘rinmaydi.

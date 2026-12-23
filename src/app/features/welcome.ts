@@ -65,6 +65,6 @@ export class Welcome {
   protected readonly center = PHOTOS.welcome;
 
   start() {
-    this.router.navigateByUrl(this.auth.isSignedIn() ? '/home' : '/login');
+    this.router.navigateByUrl('/home');
   }
 }
