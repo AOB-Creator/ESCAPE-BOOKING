@@ -140,7 +140,7 @@ export function regionPage(id: RegionId, dachas: Dacha[]): RegionPage {
     ...guide.faq,
     {
       q: 'Bron va to‘lov qanday?',
-      a: 'Sanalarni tanlang va Payme, Click, Uzum yoki bank kartasi bilan to‘lang. Pul uy egasiga mehmon kelgach o‘tkaziladi; bekor qilish shartlari har bir dacha sahifasida yozilgan. Har 20 000 so‘m uchun 1 ball yig‘iladi.',
+      a: 'Sanalarni tanlang va Payme, Click, Uzum yoki bank kartasi bilan to‘lang. Pul uy egasiga mehmon kelgach o‘tkaziladi; bekor qilish shartlari har bir dacha sahifasida yozilgan. Har bronda 1% dan 5% gacha keshbek hamyoningizga qaytadi.',
     },
   ];
   return { id, name, km: REGIONS.find((r) => r.id === id)?.fromTashkentKm ?? 0, guide, count: here.length, minPrice, perks, faq };
@@ -183,6 +183,6 @@ export function regionMeta(p: RegionPage): { title: string; description: string 
     description:
       `${p.name}: ${p.count ? `${p.count} ta dacha, kechasi ${formatSum(p.minPrice)} dan. ` : ''}` +
       (p.perks.length ? `${cap(p.perks.slice(0, 3).map((x) => x.label.toLowerCase()).join(', '))}. ` : '') +
-      `Toshkentdan ${p.km} km. Onlayn bron va to‘lov, ball yig‘ing.`,
+      `Toshkentdan ${p.km} km. Onlayn bron va to‘lov, 5% gacha keshbek.`,
   };
 }

@@ -1,34 +1,43 @@
 import { Tier } from './models';
 
-/** 1 ball har 20 000 so‘m to‘lov uchun. */
-export const SPEND_PER_POINT = 20_000;
-/** 1 ball = 1 000 so‘m chegirma. */
-export const POINT_VALUE = 1_000;
-/** Ball bilan bron summasining ko‘pi bilan 30% i to‘lanadi (yoqilganda). */
-export const MAX_REDEEM_SHARE = 0.3;
 /**
- * Paying with points is off for now: with split payments the host's 90% must
- * come out of what the guest actually paid. Points are earned only.
+ * Keshbek: money on the guest's wallet, in so'm. The rate grows with each
+ * completed stay (1% on the first, up to 5% from the fifth) and is paid out
+ * of our 10% fee. It lands on the wallet once the stay is over and can pay
+ * part of the next booking.
  */
-export const REDEMPTION_ENABLED = false;
+export const WELCOME_BONUS = 50_000;
+/**
+ * The wallet pays at most this share of a booking: the host always gets 90%
+ * of the full price, so what the wallet covers comes out of our 10%.
+ */
+export const MAX_REDEEM_SHARE = 0.05;
+export const REDEMPTION_ENABLED = true;
 
+/** Levels by completed stays. `min` is the number of stays needed. */
 export const TIERS: Tier[] = [
-  { id: 'silver', name: 'Kumush', min: 0 },
-  { id: 'gold', name: 'Oltin', min: 1000 },
-  { id: 'platinum', name: 'Platina', min: 3000 },
+  { id: 'start', name: 'Start', min: 0, rate: 0.01 },
+  { id: 'bronze', name: 'Bronza', min: 1, rate: 0.02 },
+  { id: 'silver', name: 'Kumush', min: 2, rate: 0.03 },
+  { id: 'gold', name: 'Oltin', min: 3, rate: 0.04 },
+  { id: 'platinum', name: 'Platina', min: 4, rate: 0.05 },
 ];
 
-export function pointsForPayment(paid: number): number {
-  return Math.max(0, Math.floor(paid / SPEND_PER_POINT));
+export const pct = (rate: number) => `${Math.round(rate * 100)}%`;
+
+/** Cashback for a payment, rounded to 100 so'm. */
+export function cashbackFor(paid: number, stays: number): number {
+  return Math.max(0, Math.round((paid * tierFor(stays).rate) / 100) * 100);
 }
 
-export function maxRedeemablePoints(total: number, balance: number): number {
-  const cap = Math.floor((total * MAX_REDEEM_SHARE) / POINT_VALUE);
+/** Wallet money usable on a booking of `total`. */
+export function maxRedeemable(total: number, balance: number): number {
+  const cap = Math.floor((total * MAX_REDEEM_SHARE) / 100) * 100;
   return Math.max(0, Math.min(balance, cap));
 }
 
-export function tierFor(lifetime: number): Tier {
-  return [...TIERS].reverse().find((t) => lifetime >= t.min) ?? TIERS[0];
+export function tierFor(stays: number): Tier {
+  return [...TIERS].reverse().find((t) => stays >= t.min) ?? TIERS[0];
 }
 
 export interface TierProgress {
@@ -36,28 +45,30 @@ export interface TierProgress {
   next: Tier | null;
   /** 0..1 */
   ratio: number;
+  /** Stays left to the next level. */
   remaining: number;
 }
 
-export function tierProgress(lifetime: number): TierProgress {
-  const tier = tierFor(lifetime);
+export function tierProgress(stays: number): TierProgress {
+  const tier = tierFor(stays);
   const next = TIERS[TIERS.indexOf(tier) + 1] ?? null;
   if (!next) return { tier, next, ratio: 1, remaining: 0 };
-  const ratio = (lifetime - tier.min) / (next.min - tier.min);
-  return { tier, next, ratio: Math.min(1, Math.max(0, ratio)), remaining: next.min - lifetime };
+  const ratio = (stays - tier.min) / (next.min - tier.min);
+  return { tier, next, ratio: Math.min(1, Math.max(0, ratio)), remaining: next.min - stays };
 }
 
 export interface PriceBreakdown {
   subtotal: number;
+  /** Wallet money used (so'm). */
   pointsUsed: number;
   discount: number;
   paid: number;
+  /** Cashback to earn (so'm). */
   pointsEarned: number;
 }
 
-export function priceBreakdown(subtotal: number, balance: number, usePoints: boolean): PriceBreakdown {
-  const pointsUsed = usePoints && REDEMPTION_ENABLED ? maxRedeemablePoints(subtotal, balance) : 0;
-  const discount = pointsUsed * POINT_VALUE;
-  const paid = subtotal - discount;
-  return { subtotal, pointsUsed, discount, paid, pointsEarned: pointsForPayment(paid) };
+export function priceBreakdown(subtotal: number, balance: number, useWallet: boolean, stays: number): PriceBreakdown {
+  const pointsUsed = useWallet && REDEMPTION_ENABLED ? maxRedeemable(subtotal, balance) : 0;
+  const paid = subtotal - pointsUsed;
+  return { subtotal, pointsUsed, discount: pointsUsed, paid, pointsEarned: cashbackFor(paid, stays) };
 }

@@ -19,6 +19,9 @@
   --r-sheet: 30px;
   --r-thumb: 14px;
   --gutter: 20px;
+  /* One content width for every desktop page: header, pages, dacha page, cabinet, admin. */
+  --wrap: 1440px;
+  --wrap-pad: clamp(24px, 3vw, 48px);
   --maxw: 460px;
   --dock-h: 64px;
 
@@ -1565,9 +1568,9 @@ $desktop: 960px;
     max-width: none;
   }
   .page {
-    max-width: 1200px;
+    max-width: var(--wrap);
     margin: 0 auto;
-    padding: 32px 40px 72px;
+    padding: 32px var(--wrap-pad) 72px;
   }
   .page--tabs {
     padding-bottom: 72px;
@@ -1603,9 +1606,9 @@ $desktop: 960px;
     border-bottom: 1px solid var(--border);
   }
   .site-header__inner {
-    max-width: 1200px;
+    max-width: var(--wrap);
     margin: 0 auto;
-    padding: 0 40px;
+    padding: 0 var(--wrap-pad);
     height: 76px;
     display: flex;
     align-items: center;
@@ -1748,9 +1751,9 @@ $desktop: 960px;
     padding-bottom: 72px;
   }
   .detail__wrap {
-    max-width: 1200px;
+    max-width: var(--wrap);
     margin: 0 auto;
-    padding: 20px 40px 0;
+    padding: 20px var(--wrap-pad) 0;
   }
   .detail-top__row {
     display: flex;
@@ -2240,9 +2243,7 @@ li.is-hl > .dacha-card {
 
 @media (min-width: 960px) {
   .page--map {
-    max-width: none;
-    padding-left: 32px;
-    padding-right: 32px;
+    padding-bottom: 32px;
   }
   .results-layout.is-map {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);

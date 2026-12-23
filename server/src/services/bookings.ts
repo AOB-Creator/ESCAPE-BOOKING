@@ -5,11 +5,11 @@ import { guestCancelQuote, hostCancelQuote } from '../../../src/app/core/cancell
 import { hostPayout, stayQuote } from '../../../src/app/core/pricing';
 import { addDays, todayIso } from '../../../src/app/core/util/format';
 import type { Db } from '../db/client';
-import { blocks, bookings, dachas, paymentSplits, payments, pointsEntries } from '../db/schema';
+import { blocks, bookings, dachas, paymentSplits, payments, pointsEntries, users } from '../db/schema';
 import { ApiError, badRequest, conflict, notFound } from '../lib/errors';
 import { toBooking } from '../lib/mappers';
 import type { PaymentEvent, PaymentProvider } from '../lib/payments';
-import { creditBooking } from './loyalty';
+import { creditBooking, loyaltyAccount, returnSpent, returnSpentShare } from './loyalty';
 
 export interface BookingRequest {
   dachaId: string;
@@ -17,6 +17,8 @@ export interface BookingRequest {
   checkOut: string;
   guests: number;
   paymentMethod: PaymentMethod;
+  /** Pay part of the price from the cashback wallet. */
+  usePoints?: boolean;
 }
 
 /** Bookings that hold their dates: paid ones, and unpaid ones still within their payment window. */
@@ -34,6 +36,7 @@ export async function expireStale(db: Db) {
     .set({ status: 'expired' })
     .where(and(eq(bookings.status, 'awaiting_payment'), lte(bookings.expiresAt, new Date())))
     .returning({ id: bookings.id });
+  for (const g of gone) await returnSpent(db, g.id);
   if (gone.length) {
     await db
       .update(payments)
@@ -117,8 +120,10 @@ export async function createBooking(
     if (!(await datesFree(tx as unknown as Db, dacha.id, req.checkIn, req.checkOut))) {
       throw conflict('Bu sanalarda dacha band. Boshqa sanani tanlang', 'dates_taken');
     }
-    // Points are earned only (see REDEMPTION_ENABLED): the guest pays the full price.
-    const price = priceBreakdown(quote.subtotal, 0, false);
+    // The guest's row lock keeps two checkouts from spending the same wallet money.
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
+    const wallet = await loyaltyAccount(tx as unknown as Db, userId);
+    const price = priceBreakdown(quote.subtotal, wallet.balance, !!req.usePoints, wallet.stays);
     const [booking] = await tx
       .insert(bookings)
       .values({
@@ -129,7 +134,7 @@ export async function createBooking(
         nights: quote.nights,
         guests: req.guests,
         subtotal: price.subtotal,
-        pointsUsed: 0,
+        pointsUsed: price.pointsUsed,
         paid: price.paid,
         pointsEarned: price.pointsEarned,
         paymentMethod: req.paymentMethod,
@@ -137,6 +142,11 @@ export async function createBooking(
         expiresAt: new Date(Date.now() + opts.holdMinutes * 60_000),
       })
       .returning();
+    if (price.pointsUsed > 0) {
+      await tx
+        .insert(pointsEntries)
+        .values({ userId, kind: 'spent', points: price.pointsUsed, title: dacha.content.name, bookingId: booking.id });
+    }
     const [payment] = await tx
       .insert(payments)
       .values({ bookingId: booking.id, provider: provider.name, method: req.paymentMethod, amount: price.paid })
@@ -161,6 +171,7 @@ export async function createBooking(
   } catch (err) {
     await db.update(bookings).set({ status: 'expired' }).where(eq(bookings.id, booking.id));
     await db.update(payments).set({ status: 'failed' }).where(eq(payments.id, payment.id));
+    await returnSpent(db, booking.id);
     throw new ApiError(502, 'To‘lov tizimi javob bermadi. Birozdan keyin urinib ko‘ring', 'provider_error');
   }
 }
@@ -185,6 +196,7 @@ export async function handlePaymentEvent(db: Db, provider: PaymentProvider, even
         .update(bookings)
         .set({ status: 'expired' })
         .where(and(eq(bookings.id, p.bookingId), eq(bookings.status, 'awaiting_payment')));
+      await returnSpent(tx as unknown as Db, p.bookingId);
       return { outcome: 'failed' as const };
     }
     if (event.amount !== p.amount) {
@@ -203,6 +215,7 @@ export async function handlePaymentEvent(db: Db, provider: PaymentProvider, even
         .set({ ...seen, status: 'refunding', refundAmount: p.amount, paidAt: new Date() })
         .where(eq(payments.id, p.id));
       await tx.update(bookings).set({ status: 'expired' }).where(eq(bookings.id, b.id));
+      await returnSpent(tx as unknown as Db, b.id);
       return { outcome: 'refund' as const };
     }
 
@@ -213,7 +226,8 @@ export async function handlePaymentEvent(db: Db, provider: PaymentProvider, even
         .insert(pointsEntries)
         .values({ userId: b.userId, kind: 'pending', points: b.pointsEarned, title: d.content.name, bookingId: b.id });
     }
-    // Host gets 90% of the stay price; the rest is our fee (acquiring costs come out of it).
+    // Host gets 90% of the full stay price; the rest is our fee (acquiring costs and
+    // the wallet money the guest used come out of it).
     const host = Math.min(p.amount, hostPayout(b.subtotal));
     await tx.insert(paymentSplits).values([
       { paymentId: p.id, recipient: 'host', hostId: d.ownerId, amount: host },
@@ -285,6 +299,7 @@ export async function cancelBooking(
         .update(payments)
         .set({ status: 'expired' })
         .where(and(eq(payments.bookingId, b.id), eq(payments.status, 'created')));
+      await returnSpent(tx as unknown as Db, b.id);
       return { saved, refund: 0, paymentId: null as string | null };
     }
     if (b.status !== 'pending') throw badRequest('Bu bronni bekor qilib bo‘lmaydi');
@@ -297,6 +312,7 @@ export async function cancelBooking(
       .where(eq(bookings.id, b.id))
       .returning();
     await tx.delete(pointsEntries).where(and(eq(pointsEntries.bookingId, b.id), eq(pointsEntries.kind, 'pending')));
+    await returnSpentShare(tx as unknown as Db, b.id, b.pointsUsed, quote.refundShare);
 
     const [p] = await tx
       .select()

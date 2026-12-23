@@ -1,10 +1,10 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { LoyaltyRepository } from '../data/repositories';
-import { POINT_VALUE, tierProgress } from '../loyalty';
+import { tierProgress } from '../loyalty';
 import { LoyaltyAccount } from '../models';
 import { AuthStore } from './auth.store';
 
-const EMPTY: LoyaltyAccount = { balance: 0, pending: 0, lifetime: 0, history: [] };
+const EMPTY: LoyaltyAccount = { balance: 0, pending: 0, lifetime: 0, stays: 0, history: [] };
 
 @Injectable({ providedIn: 'root' })
 export class LoyaltyStore {
@@ -12,8 +12,9 @@ export class LoyaltyStore {
   private auth = inject(AuthStore);
   readonly account = signal<LoyaltyAccount>(EMPTY);
   readonly balance = computed(() => this.account().balance);
-  readonly balanceValue = computed(() => this.account().balance * POINT_VALUE);
-  readonly progress = computed(() => tierProgress(this.account().lifetime));
+  readonly progress = computed(() => tierProgress(this.account().stays));
+  /** Cashback rate of the next booking. */
+  readonly rate = computed(() => this.progress().tier.rate);
   private loadedFor: string | null = null;
   private loading: Promise<void> = Promise.resolve();
 

@@ -117,7 +117,6 @@ interface Day {
     </main>
   `,
   styles: `
-    .hcal { max-width: 1440px; }
     .hcal__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
     .hcal__head .muted { margin: 4px 0 0; }
     .hcal__nav { display: flex; align-items: center; gap: 8px; }

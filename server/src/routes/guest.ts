@@ -16,7 +16,7 @@ const bookingBody = z.object({
   checkIn: isoDate,
   checkOut: isoDate,
   guests: z.number().int().min(1).max(60),
-  /** Ignored: paying with points is off (REDEMPTION_ENABLED). */
+  /** Pay part of the price from the cashback wallet (up to 5%). */
   usePoints: z.boolean().optional(),
   paymentMethod: z.enum(['payme', 'click', 'uzum', 'card']),
 });

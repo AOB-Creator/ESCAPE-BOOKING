@@ -5,12 +5,12 @@ import { BookingStore } from '../core/state/booking.store';
 import { LoyaltyStore } from '../core/state/loyalty.store';
 import { NotificationsSheet } from '../features/notifications-sheet';
 import { Icon } from './icon';
-import { NumPipe } from './pipes';
+import { SumPipe } from './pipes';
 
 /** Desktop top navigation. Hidden below the desktop breakpoint (the dock takes over). */
 @Component({
   selector: 'app-site-header',
-  imports: [RouterLink, RouterLinkActive, Icon, NumPipe, NotificationsSheet],
+  imports: [RouterLink, RouterLinkActive, Icon, SumPipe, NotificationsSheet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'site-header' },
   template: `
@@ -34,7 +34,7 @@ import { NumPipe } from './pipes';
           <a routerLink="/login" class="btn btn--primary btn--sm site-header__login">Kirish</a>
         } @else {
         <a routerLink="/bonuses" class="chip chip--sm">
-          <app-icon name="gift" [size]="18" /> {{ loyalty.balance() | num }} ball
+          <app-icon name="wallet" [size]="18" /> {{ loyalty.balance() | sum }}
         </a>
         <button type="button" class="icon-btn" (click)="notifOpen.set(true)"
           [attr.aria-label]="'Bildirishnomalar' + (badge() ? ': ' + badge() + ' ta yangi' : '')">
@@ -61,7 +61,7 @@ export class SiteHeader {
   protected readonly items = computed(() => [
     { path: '/home', label: 'Asosiy' },
     { path: '/favorites', label: 'Sevimlilar' },
-    { path: '/bonuses', label: 'Bonuslar' },
+    { path: '/bonuses', label: 'Keshbek' },
     { path: '/bookings', label: 'Bronlarim' },
     { path: '/host', label: 'Uy egasi' },
     ...(this.auth.isAdmin() ? [{ path: '/admin', label: 'Admin' }] : []),

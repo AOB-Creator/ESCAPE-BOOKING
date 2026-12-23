@@ -1,29 +1,32 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { LEGAL_DOCS } from '../core/legal-docs';
 import { AuthStore } from '../core/state/auth.store';
 import { BookingStore } from '../core/state/booking.store';
 import { LoyaltyStore } from '../core/state/loyalty.store';
+import { pct } from '../core/loyalty';
 import { InstallStore } from '../core/state/install.store';
 import { ThemeMode, ThemeStore } from '../core/state/theme.store';
 import { ToastStore } from '../core/state/toast.store';
 import { formatPhone } from '../core/util/format';
 import { BottomSheet } from '../shared/bottom-sheet';
 import { Icon } from '../shared/icon';
-import { NumPipe } from '../shared/pipes';
+import { SumPipe } from '../shared/pipes';
 
 @Component({
   selector: 'app-profile',
-  imports: [FormsModule, RouterLink, BottomSheet, Icon, NumPipe],
+  imports: [FormsModule, RouterLink, BottomSheet, Icon, SumPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="page page--tabs page--narrow">
+    <main class="page page--tabs prof">
       <header class="page-head">
         <h1 class="h1">Profil</h1>
       </header>
 
       @if (auth.user(); as u) {
+        <div class="prof__grid">
+        <aside class="prof__side">
         <section class="profile-head">
           <span class="avatar" aria-hidden="true">{{ u.name.charAt(0).toUpperCase() }}</span>
           <div>
@@ -31,6 +34,13 @@ import { NumPipe } from '../shared/pipes';
             <p class="meta">{{ phone(u.phone) }}</p>
           </div>
         </section>
+        <a class="prof-wallet" routerLink="/bonuses">
+          <span class="prof-wallet__top"><span><app-icon name="wallet" [size]="16" /> Keshbek hamyoni</span><span class="pill pill--light">{{ loyalty.progress().tier.name }}</span></span>
+          <strong class="prof-wallet__sum">{{ loyalty.balance() | sum }}</strong>
+          <span class="prof-wallet__meta">Keyingi bronda {{ ratePct() }} keshbek</span>
+        </a>
+        </aside>
+        <div class="prof__main">
 
         <ul class="list-card">
           <li>
@@ -78,9 +88,9 @@ import { NumPipe } from '../shared/pipes';
           }
           <li>
             <a class="list-row" routerLink="/bonuses">
-              <span class="list-row__icon"><app-icon name="gift" [size]="18" /></span>
-              <span class="list-row__main">Bonuslar</span>
-              <span class="meta">{{ loyalty.balance() | num }} ball · {{ loyalty.progress().tier.name }}</span>
+              <span class="list-row__icon"><app-icon name="wallet" [size]="18" /></span>
+              <span class="list-row__main">Keshbek</span>
+              <span class="meta">{{ loyalty.balance() | sum }} · {{ loyalty.progress().tier.name }}</span>
               <app-icon name="chevron-right" [size]="18" class="muted" />
             </a>
           </li>
@@ -119,6 +129,8 @@ import { NumPipe } from '../shared/pipes';
             </button>
           </li>
         </ul>
+        </div>
+        </div>
       }
     </main>
 
@@ -136,6 +148,17 @@ import { NumPipe } from '../shared/pipes';
   `,
   styles: `
     .profile-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+    .prof-wallet { display: grid; gap: 6px; padding: 18px; border-radius: 24px; background: var(--ink); color: var(--on-ink); margin-bottom: 18px; text-decoration: none; }
+    .prof-wallet__top { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+    .prof-wallet__top > span:first-child { display: inline-flex; gap: 6px; align-items: center; opacity: 0.8; }
+    .prof-wallet__sum { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
+    .prof-wallet__meta { font-size: 13px; opacity: 0.75; }
+    @media (min-width: 1100px) {
+      .prof__grid { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 40px; align-items: start; }
+      .prof__side { position: sticky; top: 100px; background: var(--surface); border-radius: 28px; padding: 22px; }
+      .prof__side .prof-wallet { margin-bottom: 0; }
+      .prof__main > .list-card:first-child { margin-top: 0; }
+    }
     .profile-head p { margin: 0; }
     .profile-head__name { font-size: 18px; font-weight: 500; }
     .avatar { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
@@ -151,6 +174,7 @@ export class Profile {
   protected auth = inject(AuthStore);
   protected bookings = inject(BookingStore);
   protected loyalty = inject(LoyaltyStore);
+  protected ratePct = computed(() => pct(this.loyalty.rate()));
   protected theme = inject(ThemeStore);
   protected install = inject(InstallStore);
   private toast = inject(ToastStore);

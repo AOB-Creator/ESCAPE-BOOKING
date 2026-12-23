@@ -35,10 +35,14 @@ export interface CancelQuote {
   platformShare: number;
 }
 
-export function splitRetained(paid: number, refundShare: number): CancelQuote {
+/**
+ * `subtotal` (full stay price): the host's share is 90% of the kept part of the
+ * full price even when the wallet paid some of it — the wallet is our cost.
+ */
+export function splitRetained(paid: number, refundShare: number, subtotal = paid): CancelQuote {
   const refund = Math.round(paid * refundShare);
   const retained = paid - refund;
-  const hostShare = hostPayout(retained);
+  const hostShare = Math.min(retained, Math.round(hostPayout(subtotal) * (1 - refundShare)));
   return { refundShare, refund, retained, hostShare, platformShare: retained - hostShare };
 }
 
@@ -48,11 +52,11 @@ export function daysBefore(checkIn: string, today = todayIso()): number {
 }
 
 /** What a guest gets back by cancelling today; null when it is too late to cancel (check-in day has come). */
-export function guestCancelQuote(b: { paid: number; checkIn: string }, today = todayIso()): CancelQuote | null {
+export function guestCancelQuote(b: { paid: number; subtotal?: number; checkIn: string }, today = todayIso()): CancelQuote | null {
   const days = daysBefore(b.checkIn, today);
   if (days < 1) return null;
   const tier = CANCEL_TIERS.find((t) => days >= t.daysBefore) ?? CANCEL_TIERS[CANCEL_TIERS.length - 1];
-  return splitRetained(b.paid, tier.refundShare);
+  return splitRetained(b.paid, tier.refundShare, b.subtotal ?? b.paid);
 }
 
 export function hostCancelQuote(b: { paid: number }): CancelQuote {

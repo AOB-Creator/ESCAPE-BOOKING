@@ -237,7 +237,6 @@ const STATUS: Record<ListingStatus, string> = {
     </app-bottom-sheet>
   `,
   styles: `
-    .hostd { max-width: 1440px; }
     .hostd__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
     .hostd__head .muted { margin: 6px 0 0; }
     .hostd__eyebrow { margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AMENITY_LABELS, DACHA_TYPES, PHOTOS, REGIONS } from '../core/data/mock-data';
+import { WELCOME_BONUS, pct } from '../core/loyalty';
 import { AmenityId, Dacha, DachaType, RegionId } from '../core/models';
 import { DachaMap } from '../shared/dacha-map';
 import { AuthStore } from '../core/state/auth.store';
@@ -9,7 +10,7 @@ import { DachaStore } from '../core/state/dacha.store';
 import { LoyaltyStore } from '../core/state/loyalty.store';
 import { AMENITY_ICONS, Icon } from '../shared/icon';
 import { DachaCard } from '../shared/dacha-card';
-import { NumPipe, RangePipe } from '../shared/pipes';
+import { RangePipe, SumPipe } from '../shared/pipes';
 import { NotificationsSheet } from './notifications-sheet';
 import { SearchSheet } from './search-sheet';
 import { WebSearch } from './web-search';
@@ -18,7 +19,7 @@ type Sort = 'location' | 'price' | 'rating' | 'reviews';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, Icon, DachaCard, DachaMap, NumPipe, RangePipe, SearchSheet, NotificationsSheet, WebSearch],
+  imports: [RouterLink, Icon, DachaCard, DachaMap, RangePipe, SumPipe, SearchSheet, NotificationsSheet, WebSearch],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs home">
@@ -62,30 +63,30 @@ type Sort = 'location' | 'price' | 'rating' | 'reviews';
         @if (!auth.isSignedIn()) {
           <a class="loyalty-card" routerLink="/login" [queryParams]="{ redirect: '/home' }">
             <div class="loyalty-card__top">
-              <span class="loyalty-card__label"><app-icon name="gift" [size]="18" /> Escape bonus</span>
+              <span class="loyalty-card__label"><app-icon name="wallet" [size]="18" /> Escape keshbek</span>
               <span class="pill pill--light">Kirish</span>
             </div>
-            <p class="loyalty-card__points"><strong>+100</strong> ball</p>
-            <p class="loyalty-card__meta">Telefon raqamingiz bilan kiring — 100 ball sovg‘a. Har 20 000 so‘m uchun yana 1 ball.</p>
+            <p class="loyalty-card__points"><strong>{{ welcome | sum }}</strong> sovg‘a</p>
+            <p class="loyalty-card__meta">Telefon raqamingiz bilan kiring. Har bronda 1% dan 5% gacha pul hamyoningizga qaytadi.</p>
           </a>
         } @else {
-        <a class="loyalty-card" routerLink="/bonuses" [attr.aria-label]="'Bonuslar: ' + loyalty.balance() + ' ball'">
+        <a class="loyalty-card" routerLink="/bonuses" [attr.aria-label]="'Keshbek hamyoni: ' + loyalty.balance() + ' so‘m'">
           <div class="loyalty-card__top">
-            <span class="loyalty-card__label"><app-icon name="gift" [size]="18" /> Escape bonus</span>
-            <span class="pill pill--light">{{ loyalty.progress().tier.name }}</span>
+            <span class="loyalty-card__label"><app-icon name="wallet" [size]="18" /> Keshbek hamyoni</span>
+            <span class="pill pill--light">{{ loyalty.progress().tier.name }} · {{ pctOf(loyalty.rate()) }}</span>
           </div>
-          <p class="loyalty-card__points"><strong>{{ loyalty.balance() | num }}</strong> ball</p>
+          <p class="loyalty-card__points"><strong>{{ loyalty.balance() | sum }}</strong></p>
           <div class="progress progress--dark" aria-hidden="true">
             <span class="progress__bar" [style.width.%]="loyalty.progress().ratio * 100"></span>
           </div>
           <p class="loyalty-card__meta">
             @if (loyalty.progress().next; as next) {
-              {{ next.name }} darajasigacha {{ loyalty.progress().remaining | num }} ball
+              Yana {{ loyalty.progress().remaining }} ta dam olish — {{ pctOf(next.rate) }} keshbek
             } @else {
               Eng yuqori daraja
             }
             @if (loyalty.account().pending) {
-              · {{ loyalty.account().pending | num }} kutilmoqda
+              · {{ loyalty.account().pending | sum }} kutilmoqda
             }
           </p>
         </a>
@@ -201,6 +202,8 @@ export class Home {
     { id: 'reviews', label: 'Sharhlar' },
   ];
   protected readonly cities = REGIONS;
+  protected readonly welcome = WELCOME_BONUS;
+  protected readonly pctOf = pct;
   protected readonly heroPhoto = PHOTOS.hero;
   protected readonly types = DACHA_TYPES;
   /** Quick type filter for the popular list (desktop toolbar). */

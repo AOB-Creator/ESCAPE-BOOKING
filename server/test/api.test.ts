@@ -113,7 +113,7 @@ describe('demo mode', () => {
     assert.equal(me.json().name, 'Alisher');
     assert.equal(me.json().phone, '+998901111111');
     const acc = (await app.inject({ url: '/api/loyalty', headers: auth })).json();
-    assert.equal(acc.balance, 100);
+    assert.equal(acc.balance, 50_000);
   });
 
   it('lists seeded dachas without auth, and requires auth for bookings', async () => {
@@ -135,12 +135,12 @@ describe('demo mode', () => {
     assert.equal(b.status, 'awaiting_payment');
     assert.ok(b.checkoutUrl.startsWith('http://test/api/payments/fake/'));
     assert.equal(b.subtotal, 6_000_000); // 2 weekend nights × 3 000 000
-    // Points are earned only: the guest pays the full price even when asking to use them.
-    assert.equal(b.pointsUsed, 0);
-    assert.equal(b.paid, 6_000_000);
-    assert.equal(b.pointsEarned, 300);
+    // The wallet pays up to 5% (here the whole 50 000 welcome bonus); 1% cashback on the first stay.
+    assert.equal(b.pointsUsed, 50_000);
+    assert.equal(b.paid, 5_950_000);
+    assert.equal(b.pointsEarned, 59_500);
     let acc = (await app.inject({ url: '/api/loyalty', headers: auth })).json();
-    assert.equal(acc.balance, 100);
+    assert.equal(acc.balance, 0, 'held for this checkout');
     assert.equal(acc.pending, 0);
     const mine = (await app.inject({ url: '/api/bookings', headers: auth })).json();
     assert.equal(mine[0].checkoutUrl, b.checkoutUrl);
@@ -167,12 +167,12 @@ describe('demo mode', () => {
     assert.equal(paid.checkoutUrl, undefined);
     assert.deepEqual(paid.location, exact, 'paid booking carries the exact point');
     acc = (await app.inject({ url: '/api/loyalty', headers: auth })).json();
-    assert.equal(acc.balance, 100);
-    assert.equal(acc.pending, 300);
+    assert.equal(acc.balance, 0);
+    assert.equal(acc.pending, 59_500);
     // The page is closed now, and a repeated notification changes nothing.
     const closed = await app.inject({ method: 'POST', url: new URL(b.checkoutUrl).pathname, payload: 'result=paid', headers: { 'content-type': 'application/x-www-form-urlencoded' } });
     assert.equal(closed.statusCode, 303);
-    assert.equal((await app.inject({ url: '/api/loyalty', headers: auth })).json().pending, 300);
+    assert.equal((await app.inject({ url: '/api/loyalty', headers: auth })).json().pending, 59_500);
 
     const busy = (await app.inject('/api/dachas/busy')).json();
     assert.ok(busy['chimyon-tog-dachasi'].some((x: { from: string }) => x.from === fri));
@@ -310,9 +310,10 @@ describe('demo mode', () => {
     assert.equal(again.statusCode, 200);
     assert.equal(payments.released.filter((x) => x.paymentId === paymentId).length, 1);
     const acc = (await app.inject({ url: '/api/loyalty', headers: guest })).json();
-    assert.equal(acc.balance, 100 + 250);
+    assert.equal(acc.balance, 50_000 + 50_000, 'bonus + 1% of 5 000 000');
     assert.equal(acc.pending, 0);
-    assert.equal(acc.lifetime, 350);
+    assert.equal(acc.lifetime, 100_000);
+    assert.equal(acc.stays, 1, 'next stay earns 2%');
 
     // Reviews: only the guest of a completed stay, once.
     const bookingId = hb[0].booking.id;
@@ -371,12 +372,12 @@ describe('demo mode', () => {
     await app.inject({ method: 'PATCH', url: `/api/host/listings/${d.id}/status`, headers: host, payload: { status: 'published' } });
     const guest = await login(app, '906060607', 'Zarina');
     const today = todayIso();
-    const book = async (from: number) => {
+    const book = async (from: number, usePoints = false) => {
       const r = await app.inject({
         method: 'POST',
         url: '/api/bookings',
         headers: guest,
-        payload: { dachaId: d.id, checkIn: addDays(today, from), checkOut: addDays(today, from + 2), guests: 2, paymentMethod: 'card' },
+        payload: { dachaId: d.id, checkIn: addDays(today, from), checkOut: addDays(today, from + 2), guests: 2, paymentMethod: 'card', usePoints },
       });
       assert.equal(r.statusCode, 201, r.body);
       await pay(app, r.json());
@@ -389,7 +390,7 @@ describe('demo mode', () => {
     const far = await book(10);
     assert.equal(far.paid, 3_600_000);
     let acc = (await app.inject({ url: '/api/loyalty', headers: guest })).json();
-    assert.equal(acc.pending, 180);
+    assert.equal(acc.pending, 36_000);
     const c1 = await cancel(far);
     assert.equal(c1.statusCode, 200, c1.body);
     assert.equal(c1.json().refund, 3_600_000);
@@ -404,12 +405,16 @@ describe('demo mode', () => {
     await book(10); // the same nights can be booked again
     assert.equal((await cancel(far)).statusCode, 400); // already cancelled
 
-    // 4 days ahead: half back; the kept half is split 90/10 and the host is paid now.
-    const near = await book(4);
+    // 4 days ahead, 50 000 paid from the wallet: half of the card payment and half of
+    // the wallet money come back; the host still gets 90% of half the full price.
+    const near = await book(4, true);
+    assert.equal(near.pointsUsed, 50_000);
+    assert.equal(near.paid, 3_550_000);
     const c2 = (await cancel(near)).json();
-    assert.equal(c2.refund, 1_800_000);
+    assert.equal(c2.refund, 1_775_000);
     const rel = payments.released.find((x) => x.paymentId === pid(near))!;
-    assert.deepEqual(rel.parts.map((p) => [p.recipient, p.amount]), [['host', 1_620_000], ['platform', 180_000]]);
+    assert.deepEqual(rel.parts.map((p) => [p.recipient, p.amount]), [['host', 1_620_000], ['platform', 155_000]]);
+    assert.equal((await app.inject({ url: '/api/loyalty', headers: guest })).json().balance, 25_000);
     const [p2] = await database.db.select().from(paymentsTable).where(eq(paymentsTable.id, pid(near)!));
     assert.equal(p2.status, 'partially_refunded');
 

@@ -4,7 +4,8 @@ import { DachaCard } from '../shared/dacha-card';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AMENITY_GROUPS, AMENITY_LABELS, REGIONS, REGION_NAMES } from '../core/data/mock-data';
-import { pointsForPayment } from '../core/loyalty';
+import { pct, priceBreakdown } from '../core/loyalty';
+import { LoyaltyStore } from '../core/state/loyalty.store';
 import { AuthStore } from '../core/state/auth.store';
 import { SeoStore } from '../core/state/seo.store';
 import { dachaSeo } from '../core/seo';
@@ -13,7 +14,7 @@ import { DachaStore, guestsOf, stayQuote } from '../core/state/dacha.store';
 import { ToastStore } from '../core/state/toast.store';
 import { addDays, formatLongDate, todayIso } from '../core/util/format';
 import { AMENITY_ICONS, Icon } from '../shared/icon';
-import { LongDatePipe, NumPipe, ShortDatePipe, SumPipe } from '../shared/pipes';
+import { LongDatePipe, ShortDatePipe, SumPipe } from '../shared/pipes';
 import { IconName } from '../shared/icon';
 import { policyTimeline } from '../core/cancellation';
 import { SiteHeader } from '../shared/site-header';
@@ -24,7 +25,7 @@ import { BookingSheet } from './booking-sheet';
 
 @Component({
   selector: 'app-dacha-detail',
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, DachaCard, Icon, SumPipe, NumPipe, LongDatePipe, ShortDatePipe, BookingSheet, SiteHeader, Stepper, DachaMap],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, DachaCard, Icon, SumPipe, LongDatePipe, ShortDatePipe, BookingSheet, SiteHeader, Stepper, DachaMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-site-header />
@@ -131,7 +132,7 @@ import { BookingSheet } from './booking-sheet';
 
           <p class="points-strip only-mobile">
             <app-icon name="gift" [size]="18" />
-            <span>Bu bron uchun <strong>+{{ points() | num }} ball</strong> — kelganingizdan keyin hisobingizga tushadi</span>
+            <span>Bu bron uchun <strong>+{{ points() | sum }} keshbek</strong> ({{ ratePct() }}) — dam olib bo‘lgach hamyoningizga tushadi</span>
           </p>
 
           <section class="section" aria-labelledby="details-h">
@@ -325,7 +326,7 @@ import { BookingSheet } from './booking-sheet';
           @if (freeUntil(); as f) {
             <p class="book-card__perk"><app-icon name="calendar" [size]="16" /> {{ f | longDate }} gacha bepul bekor qilish</p>
           }
-          <p class="book-card__perk"><app-icon name="gift" [size]="16" /> Kelganingizdan keyin +{{ points() | num }} ball</p>
+          <p class="book-card__perk"><app-icon name="wallet" [size]="16" /> Dam olib bo‘lgach +{{ points() | sum }} keshbek ({{ ratePct() }})</p>
         </aside>
         </div>
 
@@ -439,7 +440,12 @@ export class DachaDetail {
     if (!this.store.isFreeOnCriteria(d.id)) return 'Bu sanalarda band — boshqa sanani tanlang';
     return '';
   });
-  protected points = computed(() => pointsForPayment(this.quote().subtotal));
+  private loyalty = inject(LoyaltyStore);
+  /** Same figure as the booking sheet: cashback on what is paid after the wallet takes its part. */
+  protected points = computed(
+    () => priceBreakdown(this.quote().subtotal, this.loyalty.balance(), true, this.loyalty.account().stays).pointsEarned,
+  );
+  protected ratePct = computed(() => pct(this.loyalty.rate()));
   protected isFav = computed(() => this.favorites.ids().includes(this.id()));
   protected place = computed(() => {
     const d = this.dacha();

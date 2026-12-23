@@ -13,11 +13,11 @@ import { BottomSheet } from '../shared/bottom-sheet';
 import { BookingStore } from '../core/state/booking.store';
 import { DachaStore } from '../core/state/dacha.store';
 import { Icon } from '../shared/icon';
-import { LongDatePipe, NumPipe, RangePipe, SumPipe } from '../shared/pipes';
+import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
 
 @Component({
   selector: 'app-bookings',
-  imports: [RouterLink, Icon, BottomSheet, NumPipe, RangePipe, SumPipe, LongDatePipe],
+  imports: [RouterLink, Icon, BottomSheet, RangePipe, SumPipe, LongDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs">
@@ -59,7 +59,7 @@ import { LongDatePipe, NumPipe, RangePipe, SumPipe } from '../shared/pipes';
                     <a class="btn btn--primary btn--sm" [href]="b.checkoutUrl">To‘lash</a>
                   }
                 } @else if (b.status === 'pending') {
-                  <span class="pill pill--soft">Kutilmoqda · +{{ b.pointsEarned | num }} ball</span>
+                  <span class="pill pill--soft">Kutilmoqda · +{{ b.pointsEarned | sum }} keshbek</span>
                   <span class="booking__actions">
                     @if (b.checkIn > today) {
                       <button type="button" class="link-btn meta" (click)="askCancel(b)">Bekor qilish</button>
@@ -68,7 +68,7 @@ import { LongDatePipe, NumPipe, RangePipe, SumPipe } from '../shared/pipes';
                       title="Prototip: uy egasi kelganingizni tasdiqlashini taqlid qiladi">Demo: yetib keldim</button>
                   </span>
                 } @else if (b.status === 'completed') {
-                  <span class="pill pill--dark">Yakunlandi · +{{ b.pointsEarned | num }} ball</span>
+                  <span class="pill pill--dark">Yakunlandi · +{{ b.pointsEarned | sum }} keshbek</span>
                   @if (b.reviewed) {
                     <span class="meta"><app-icon name="check" [size]="14" /> Sharh yozildi</span>
                   } @else if (canReview(b)) {
@@ -103,7 +103,7 @@ import { LongDatePipe, NumPipe, RangePipe, SumPipe } from '../shared/pipes';
         <div class="empty">
           <app-icon name="luggage" [size]="28" />
           <h2 class="h3">Hali bron yo‘q</h2>
-          <p class="muted">Dacha tanlang va birinchi broningiz uchun ball oling</p>
+          <p class="muted">Dacha tanlang: har bronda 1% dan 5% gacha keshbek qaytadi</p>
           <a class="btn btn--primary" routerLink="/home">Dacha tanlash</a>
         </div>
       }

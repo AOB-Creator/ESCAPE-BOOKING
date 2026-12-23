@@ -5,7 +5,7 @@
  */
 import { CANCEL_TIERS } from './cancellation';
 import { HOST_OFFER_VERSION, TERMS_VERSION } from './legal';
-import { SPEND_PER_POINT } from './loyalty';
+import { MAX_REDEEM_SHARE, TIERS, WELCOME_BONUS } from './loyalty';
 import { COMMISSION } from './pricing';
 
 /** Shows the "draft" notice on every legal page. Set to false once a lawyer has approved the texts. */
@@ -41,6 +41,7 @@ export interface LegalDoc {
 }
 
 const pct = (share: number) => `${Math.round(share * 100)}%`;
+const sum = (n: number) => `${n.toLocaleString('ru-RU').replace(/\u00a0|,/g, ' ')} so‘m`;
 const commission = pct(COMMISSION);
 const hostShare = pct(1 - COMMISSION);
 
@@ -164,11 +165,14 @@ export const LEGAL_DOCS: Record<LegalId, LegalDoc> = {
         ],
       },
       {
-        title: '10. Bonus ballar',
+        title: '10. Keshbek',
         body: [
-          `10.1. Ro‘yxatdan o‘tgan mehmonga 100 xush kelibsiz ball beriladi. Har bir to‘langan bron uchun har ${SPEND_PER_POINT.toLocaleString('ru-RU').replace(/,/g, ' ')} so‘mga 1 ball hisoblanadi; ball mehmon dachaga yetib kelgach hisobga tushadi. Bekor qilingan bron uchun ball berilmaydi.`,
-          '10.2. Ballar pul mablag‘i emas, naqd pulga almashtirilmaydi, meros qilib olinmaydi va boshqa shaxsga o‘tkazilmaydi. Ballarni ishlatish tartibi alohida e’lon qilinadi.',
-          '10.3. Firibgarlik yo‘li bilan olingan ballar bekor qilinadi. Escape dastur shartlarini kamida 10 kun oldin xabar berib o‘zgartirishi mumkin; to‘plangan ballar saqlanadi.',
+          `10.1. Ro‘yxatdan o‘tgan mehmonning hamyoniga ${sum(WELCOME_BONUS)} sovg‘a keshbek yoziladi.`,
+          `10.2. Har bir to‘langan bron uchun mehmon karta orqali to‘lagan summaning foizi miqdorida keshbek hisoblanadi. Foiz mehmonning yakunlangan dam olishlari soniga bog‘liq: ${TIERS.map((t, i) => `${i === TIERS.length - 1 ? `${i + 1}-va keyingi bronlar` : `${i + 1}-bron`} — ${pct(t.rate)}`).join(', ')}.`,
+          '10.3. Keshbek dam olish yakunlangach (uy egasi mehmon kelganini tasdiqlaganda yoki ketish kunida) hamyonga tushadi. Bekor qilingan bron uchun keshbek berilmaydi.',
+          `10.4. Hamyondagi mablag‘ bilan keyingi bronning ${pct(MAX_REDEEM_SHARE)} igacha qismini to‘lash mumkin. Bron bekor qilinsa, hamyondan ishlatilgan summa karta orqali to‘langan summa bilan bir xil ulushda hamyonga qaytariladi.`,
+          '10.5. Keshbek pul mablag‘i yoki elektron pul emas, Escape’dagi bronlar uchun chegirma hisoblanadi: naqd pulga almashtirilmaydi, meros qilib olinmaydi va boshqa shaxsga o‘tkazilmaydi.',
+          '10.6. Firibgarlik yo‘li bilan olingan keshbek bekor qilinadi. Escape dastur shartlarini kamida 10 kun oldin xabar berib o‘zgartirishi mumkin; hamyondagi mablag‘ saqlanadi.',
         ],
       },
       {
@@ -344,6 +348,7 @@ export const LEGAL_DOCS: Record<LegalId, LegalDoc> = {
         body: [
           `6.1. Agent haqi har bir bron summasining ${commission} ni tashkil etadi. Bron bekor qilinganda agent haqi mehmonga qaytarilmagan summadan hisoblanadi. To‘lov tashkilotining komissiyasi agent haqi hisobidan qoplanadi.`,
           '6.2. Agent haqi Escape tomonidan qabul qilingan mablag‘dan ushlab qolinadi. Uy egasi alohida to‘lov qilmaydi.',
+          '6.2-1. Mehmon bron summasining bir qismini Escape keshbeki bilan to‘lasa, bu qism Escape hisobidan qoplanadi: uy egasining ulushi bronning to‘liq narxidan hisoblanadi va kamaymaydi.',
           `6.3. Mehmon to‘lagan summa to‘lov tashkilotida saqlanadi. Mehmon kelganini uy egasi tasdiqlaganda yoki ketish kuni avtomatik ravishda uy egasining ulushi (${hostShare}) u ko‘rsatgan bank kartasi yoki hisob raqamiga o‘tkaziladi. Pul to‘lov tashkiloti va bank reglamentiga ko‘ra, odatda 1–3 bank ish kunida tushadi.`,
           '6.4. Uy egasi to‘lov rekvizitlarining to‘g‘riligi uchun javob beradi. Noto‘g‘ri rekvizit sababli kechikkan yoki boshqa shaxsga o‘tgan to‘lov uchun Escape javob bermaydi.',
           '6.5. Escape kabinetda har bir bron va o‘tkazma bo‘yicha ma’lumotni, har oy yakunida esa agent hisobotini (qabul qilingan, qaytarilgan, o‘tkazilgan summalar va agent haqi) joylaydi. Uy egasi 5 ish kuni ichida yozma e’tiroz bildirmasa, hisobot qabul qilingan va xizmatlar to‘liq ko‘rsatilgan hisoblanadi.',

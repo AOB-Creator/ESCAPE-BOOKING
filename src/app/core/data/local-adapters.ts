@@ -2,7 +2,7 @@ import { REVIEW_WINDOW_DAYS, addToAggregate, average } from '../reviews';
 import { fuzzPoint } from '../geo';
 import { buildAnalytics } from '../analytics';
 import { Injectable, Provider } from '@angular/core';
-import { priceBreakdown } from '../loyalty';
+import { WELCOME_BONUS, priceBreakdown } from '../loyalty';
 import {
   AdminAnalytics,
   AdminBooking,
@@ -178,17 +178,19 @@ export class LocalDachaRepository extends DachaRepository {
   }
 }
 
-/** Points ledger kept per user (demo). */
+/** Cashback wallet kept per user (demo), in so'm. */
 function loyaltyOf(userId: string): LoyaltyAccount {
-  const saved = read<LoyaltyAccount | null>('loyalty.' + userId, null);
-  if (saved) return saved;
+  const stays = read<Booking[]>('bookings.' + userId, []).filter((b) => b.status === 'completed').length;
+  const saved = read<LoyaltyAccount | null>('wallet.' + userId, null);
+  if (saved) return { ...saved, stays };
   const account: LoyaltyAccount = {
-    balance: 100,
+    balance: WELCOME_BONUS,
     pending: 0,
-    lifetime: 100,
-    history: [{ id: uid('p_'), kind: 'bonus', points: 100, title: 'Xush kelibsiz bonusi', date: new Date().toISOString() }],
+    lifetime: WELCOME_BONUS,
+    stays,
+    history: [{ id: uid('p_'), kind: 'bonus', points: WELCOME_BONUS, title: 'Xush kelibsiz bonusi', date: new Date().toISOString() }],
   };
-  write('loyalty.' + userId, account);
+  write('wallet.' + userId, account);
   return account;
 }
 
@@ -196,7 +198,7 @@ function addEntry(userId: string, kind: PointsEntry['kind'], points: number, tit
   if (points <= 0) return;
   const a = loyaltyOf(userId);
   const entry: PointsEntry = { id: uid('p_'), kind, points, title, bookingId, date: new Date().toISOString() };
-  write('loyalty.' + userId, {
+  write('wallet.' + userId, {
     ...a,
     balance: a.balance - (kind === 'spent' ? points : 0),
     pending: a.pending + (kind === 'pending' ? points : 0),
@@ -209,7 +211,8 @@ function creditPoints(userId: string, bookingId: string) {
   const a = loyaltyOf(userId);
   const entry = a.history.find((e) => e.bookingId === bookingId && e.kind === 'pending');
   if (!entry) return;
-  write('loyalty.' + userId, {
+  write('wallet.' + userId, {
+    ...a,
     balance: a.balance + entry.points,
     pending: a.pending - entry.points,
     lifetime: a.lifetime + entry.points,
@@ -280,7 +283,8 @@ export class LocalBookingRepository extends BookingRepository {
     if (!isFree((await this.dachas.busy())[dacha.id], req.checkIn, req.checkOut)) {
       throw new Error('Bu sanalarda dacha band. Boshqa sanani tanlang');
     }
-    const price = priceBreakdown(quote.subtotal, loyaltyOf(userId).balance, req.usePoints);
+    const wallet = loyaltyOf(userId);
+    const price = priceBreakdown(quote.subtotal, wallet.balance, req.usePoints, wallet.stays);
     const booking: Booking = {
       id: uid('b_'),
       userId,
@@ -328,9 +332,13 @@ function cancelStored(bookingId: string, by: 'guest' | 'host', refund: number, r
     write(key, list.map((x) => (x.id === bookingId ? booking : x)));
     const a = loyaltyOf(b.userId);
     const entry = a.history.find((e) => e.bookingId === bookingId && e.kind === 'pending');
-    if (entry) {
-      write('loyalty.' + b.userId, { ...a, pending: a.pending - entry.points, history: a.history.filter((e) => e !== entry) });
-    }
+    const spent = a.history.find((e) => e.bookingId === bookingId && e.kind === 'spent');
+    // The wallet gets back the same share of what it paid as the card.
+    const back = spent && b.paid ? Math.round(spent.points * (refund / b.paid)) : 0;
+    const history = a.history
+      .filter((e) => e !== entry && !(e === spent && back >= spent.points))
+      .map((e) => (e === spent ? { ...e, points: e.points - back } : e));
+    write('wallet.' + b.userId, { ...a, balance: a.balance + back, pending: a.pending - (entry?.points ?? 0), history });
     return { booking, refund };
   }
   throw new Error('Bron topilmadi');

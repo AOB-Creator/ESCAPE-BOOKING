@@ -346,7 +346,6 @@ function emptyDraft(): Draft {
     </main>
   `,
   styles: `
-    .lf-page { max-width: 1440px; }
     .lf-page__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; }
     .lf-page__head .muted { margin: 6px 0 0; }
     .lf-progress { display: flex; flex-direction: column; gap: 8px; min-width: 220px; flex: 0 1 300px; }

@@ -44,13 +44,13 @@ export class NotificationsSheet {
     ...this.bookings.upcoming().map((b) => ({
       id: b.id,
       title: `Bron tasdiqlandi: ${this.dachas.dachas().find((h) => h.id === b.dachaId)?.name ?? ''}`,
-      meta: `${this.range.transform(b.checkIn, b.checkOut)} · kelganingizdan keyin +${this.num.transform(b.pointsEarned)} ball`,
+      meta: `${this.range.transform(b.checkIn, b.checkOut)} · dam olib bo‘lgach +${this.num.transform(b.pointsEarned)} so‘m keshbek`,
       link: '/bookings',
     })),
     ...this.loyalty
       .account()
       .history.filter((e) => e.kind === 'earned' || e.kind === 'bonus')
       .slice(0, 3)
-      .map((e) => ({ id: e.id, title: `+${this.num.transform(e.points)} ball hisobingizga tushdi`, meta: e.title, link: '/bonuses' })),
+      .map((e) => ({ id: e.id, title: `+${this.num.transform(e.points)} so‘m keshbek hamyoningizga tushdi`, meta: e.title, link: '/bonuses' })),
   ]);
 }

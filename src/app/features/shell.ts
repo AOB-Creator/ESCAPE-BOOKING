@@ -40,7 +40,7 @@ export class Shell {
   protected readonly items: NavItem[] = [
     { path: '/home', label: 'Asosiy', icon: 'home' },
     { path: '/favorites', label: 'Sevimlilar', icon: 'heart' },
-    { path: '/bonuses', label: 'Bonuslar', icon: 'gift' },
+    { path: '/bonuses', label: 'Keshbek', icon: 'wallet' },
     { path: '/profile', label: 'Profil', icon: 'user' },
   ];
 }

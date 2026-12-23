@@ -298,7 +298,6 @@ const BOOKING_STATUS: Record<string, string> = {
     </app-bottom-sheet>
   `,
   styles: `
-    .adm { max-width: 1440px; }
     .adm__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
     .adm__head .muted { margin: 6px 0 0; }
     .adm__eyebrow { margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }

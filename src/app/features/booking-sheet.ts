@@ -2,18 +2,19 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, mo
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { policyTimeline } from '../core/cancellation';
-import { priceBreakdown } from '../core/loyalty';
+import { MAX_REDEEM_SHARE, pct, priceBreakdown } from '../core/loyalty';
 import { Booking, Dacha, PaymentMethod } from '../core/models';
 import { BookingStore } from '../core/state/booking.store';
+import { LoyaltyStore } from '../core/state/loyalty.store';
 import { DachaStore, guestsOf, stayQuote } from '../core/state/dacha.store';
 import { addDays, todayIso } from '../core/util/format';
 import { BottomSheet } from '../shared/bottom-sheet';
 import { Icon } from '../shared/icon';
-import { LongDatePipe, NumPipe, SumPipe } from '../shared/pipes';
+import { LongDatePipe, SumPipe } from '../shared/pipes';
 
 @Component({
   selector: 'app-booking-sheet',
-  imports: [FormsModule, RouterLink, BottomSheet, Icon, SumPipe, NumPipe, LongDatePipe],
+  imports: [FormsModule, RouterLink, BottomSheet, Icon, SumPipe, LongDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-bottom-sheet [(open)]="open" [title]="done() ? '' : 'Bronni tasdiqlash'" label="Bron tasdiqlandi">
@@ -46,13 +47,27 @@ import { LongDatePipe, NumPipe, SumPipe } from '../shared/pipes';
             <div class="rows__row"><dt>Depozit (joyida, qaytariladi)</dt><dd>{{ dacha().deposit | sum }}</dd></div>
           </dl>
 
+          @if (walletUsable()) {
+            <div class="wallet-row">
+              <span class="wallet-row__icon"><app-icon name="wallet" [size]="20" /></span>
+              <span class="wallet-row__main">
+                <span>Keshbekdan to‘lash</span>
+                <span class="meta">Hamyonda {{ loyalty.balance() | sum }} · bronning {{ capPct }} igacha</span>
+              </span>
+              <button type="button" role="switch" class="switch" aria-label="Keshbekdan to‘lash"
+                [attr.aria-checked]="useWallet()" (click)="useWallet.set(!useWallet())"><span class="switch__thumb"></span></button>
+            </div>
+          }
+          @if (price().pointsUsed) {
+            <div class="rows__row wallet-minus"><span>Keshbek</span><span>−{{ price().pointsUsed | sum }}</span></div>
+          }
           <div class="total-row">
-            <span>Jami</span>
+            <span>To‘lanadi</span>
             <span class="price-lg">{{ price().paid | sum }}</span>
           </div>
           <div class="points-box">
             <app-icon name="gift" [size]="20" />
-            <p>Bu bron uchun <strong>+{{ price().pointsEarned | num }} ball</strong>. Ball dachaga yetib kelganingizda hisobingizga tushadi.</p>
+            <p>Bu bron uchun <strong>+{{ price().pointsEarned | sum }} keshbek</strong> ({{ ratePct() }}). Dam olib bo‘lgach hamyoningizga tushadi va keyingi bronda ishlatasiz.</p>
           </div>
 
           <fieldset class="field">
@@ -83,7 +98,7 @@ import { LongDatePipe, NumPipe, SumPipe } from '../shared/pipes';
           <h2 class="h2">Bron tasdiqlandi</h2>
           <p class="muted">
             {{ dacha().name }}, {{ b.nights }} kecha. Uy egasi {{ dacha().host.name }} siz bilan bog‘lanadi.
-            Kelganingizdan keyin {{ b.pointsEarned | num }} ball hisobingizga tushadi.
+            Dam olib bo‘lgach {{ b.pointsEarned | sum }} keshbek hamyoningizga tushadi.
           </p>
         </div>
       }
@@ -108,6 +123,10 @@ import { LongDatePipe, NumPipe, SumPipe } from '../shared/pipes';
     .points-box { display: flex; gap: 12px; align-items: flex-start; background: var(--soft); border-radius: 22px; padding: 14px 16px; }
     .points-box p { margin: 0; }
     .points-box strong { font-weight: 600; }
+    .wallet-row { display: flex; gap: 12px; align-items: center; border: 1px solid var(--border); border-radius: 18px; padding: 12px 14px; }
+    .wallet-row__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--soft); flex-shrink: 0; }
+    .wallet-row__main { flex: 1; display: grid; gap: 2px; min-width: 0; }
+    .wallet-minus { display: flex; justify-content: space-between; color: var(--success, #1a7f37); font-weight: 500; }
     .total-row { display: flex; justify-content: space-between; align-items: baseline; font-weight: 500; }
     .pay-note { margin: -6px 0 0; }
     .success { text-align: center; padding: 18px 8px 8px; }
@@ -148,8 +167,15 @@ export class BookingSheet {
   protected busy = signal(false);
   protected done = signal<Booking | null>(null);
   protected error = signal('');
-  /** Points are earned only for now (REDEMPTION_ENABLED), so the guest pays the full price. */
-  protected price = computed(() => priceBreakdown(this.quote().subtotal, 0, false));
+  protected loyalty = inject(LoyaltyStore);
+  protected readonly capPct = pct(MAX_REDEEM_SHARE);
+  /** Pay part of the price from the cashback wallet; on by default when there is money on it. */
+  protected useWallet = signal(true);
+  protected walletUsable = computed(() => this.loyalty.balance() > 0 && this.quote().subtotal > 0);
+  protected price = computed(() =>
+    priceBreakdown(this.quote().subtotal, this.loyalty.balance(), this.useWallet(), this.loyalty.account().stays),
+  );
+  protected ratePct = computed(() => pct(this.loyalty.rate()));
 
   constructor() {
     effect(() => {
@@ -179,7 +205,7 @@ export class BookingSheet {
       checkIn: this.checkIn(),
       checkOut: this.checkOut(),
       guests: this.guests(),
-      usePoints: false,
+      usePoints: this.useWallet() && this.price().pointsUsed > 0,
       paymentMethod: this.method(),
     });
     if (res.ok && res.booking.status === 'awaiting_payment' && res.booking.checkoutUrl) {

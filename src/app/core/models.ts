@@ -176,8 +176,9 @@ export interface Booking {
   guests: number;
   /** Sum of nightly prices (weekend nights cost more). */
   subtotal: number;
+  /** Wallet money used, so'm. */
   pointsUsed: number;
-  /** subtotal − pointsUsed × POINT_VALUE */
+  /** subtotal − pointsUsed */
   paid: number;
   pointsEarned: number;
   paymentMethod: PaymentMethod;
@@ -203,28 +204,32 @@ export type PointsEntryKind = 'earned' | 'spent' | 'pending' | 'bonus';
 export interface PointsEntry {
   id: string;
   kind: PointsEntryKind;
-  points: number; // always positive; sign comes from kind
+  points: number; // so'm, always positive; sign comes from kind
   title: string;
   bookingId?: string;
   date: string;
 }
 
 export interface LoyaltyAccount {
-  /** Spendable points. */
+  /** Wallet balance, so'm. */
   balance: number;
-  /** Points awarded but not yet credited (guest not arrived). */
+  /** Cashback awarded but not yet credited (stay not over). */
   pending: number;
-  /** All points ever credited — drives the tier. */
+  /** All cashback and bonuses ever credited. */
   lifetime: number;
+  /** Completed stays — drive the cashback level. */
+  stays: number;
   history: PointsEntry[];
 }
 
-export type TierId = 'silver' | 'gold' | 'platinum';
+export type TierId = 'start' | 'bronze' | 'silver' | 'gold' | 'platinum';
 
 export interface Tier {
   id: TierId;
   name: string;
   min: number;
+  /** Cashback rate, 0.01 = 1%. */
+  rate: number;
 }
 
 /** A listing as moderation sees it. */
