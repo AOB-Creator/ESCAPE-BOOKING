@@ -68,6 +68,13 @@ Demo rejimda (`DEMO_MODE=true`) kod har doim `1234`, uy egasi e’lonini o‘zi 
 deya oladi. Productionda bular o‘chadi: e’lonni admin tasdiqlaydi, kelishni uy egasi tasdiqlaydi.
 Uy egasi tasdiqlamasa, ketish kuni kelganda bron avtomatik yakunlanadi va ballar beriladi.
 
+**Vercel’ga joylash.** `server/` alohida Vercel loyihasi sifatida joylanadi (Root Directory: `server`).
+`server/vercel.json` → `scripts/build-vercel.mjs` serverni bitta Vercel Function’ga yig‘adi (migratsiyalar ichida).
+Kerakli sozlamalar: `DATABASE_URL` (masalan Neon Postgres, Vercel → Storage), `JWT_SECRET`, `DEMO_MODE`,
+`CORS_ORIGINS` (sayt manzili), `BLOB_READ_WRITE_TOKEN` (Vercel Blob — rasmlar uchun).
+Demo rejimda (`DEMO_MODE=true`) hech kimga admin roli berilmaydi: kod `1234` bo‘lgani uchun admin raqami bilan
+istalgan odam kira olardi. Admin panel serverda haqiqiy SMS ulangach ishlaydi.
+
 **Hali ulanmagan (shartnoma va kalitlar kerak):**
 
 - To‘lov — `server/src/lib/payments.ts` dagi `FakePayments` har to‘lovni qabul qiladi. Payme / Click / Uzum

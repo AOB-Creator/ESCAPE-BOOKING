@@ -39,7 +39,8 @@ export async function authRoutes(app: FastifyInstance) {
     }
     await db.delete(otpCodes).where(eq(otpCodes.phone, phone));
 
-    const role = config.adminPhones.includes(phone) ? 'admin' : undefined;
+    // With demo codes anyone could sign in as an admin's phone, so admins need real SMS.
+    const role = !config.demo && config.adminPhones.includes(phone) ? 'admin' : undefined;
     let [user] = await db.select().from(users).where(eq(users.phone, phone));
     const isNew = !user;
     if (!user) {

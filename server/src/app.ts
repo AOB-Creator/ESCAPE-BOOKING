@@ -2,6 +2,7 @@ import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import Fastify, { FastifyReply, FastifyRequest } from 'fastify';
+import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { ZodError } from 'zod';
 import type { Config } from './config';
@@ -10,7 +11,7 @@ import { ApiError } from './lib/errors';
 import { verifyToken } from './lib/auth';
 import type { PaymentProvider } from './lib/payments';
 import type { SmsSender } from './lib/sms';
-import type { FileStorage } from './lib/storage';
+import { LocalStorage, type FileStorage } from './lib/storage';
 import { adminRoutes } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { guestRoutes } from './routes/guest';
@@ -50,7 +51,10 @@ export async function buildApp(deps: Deps) {
 
   await app.register(cors, { origin: deps.config.corsOrigins, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] });
   await app.register(multipart, { limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
-  await app.register(fastifyStatic, { root: resolve(deps.config.uploadDir), prefix: '/uploads/', decorateReply: false });
+  if (deps.storage instanceof LocalStorage) {
+    await mkdir(deps.config.uploadDir, { recursive: true });
+    await app.register(fastifyStatic, { root: resolve(deps.config.uploadDir), prefix: '/uploads/', decorateReply: false });
+  }
 
   app.addHook('onRequest', async (req) => {
     const header = req.headers.authorization;

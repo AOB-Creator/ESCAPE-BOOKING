@@ -21,3 +21,17 @@ export class LocalStorage implements FileStorage {
     return `${this.publicUrl}/uploads/${name}`;
   }
 }
+
+/** Vercel Blob (BLOB_READ_WRITE_TOKEN), for hosts without a writable disk. */
+export class BlobStorage implements FileStorage {
+  async save(data: Buffer, ext: string) {
+    const { put } = await import('@vercel/blob');
+    const type = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
+    const blob = await put(`dachas/${randomUUID()}.${ext}`, data, { access: 'public', contentType: type });
+    return blob.url;
+  }
+}
+
+export function createStorage(cfg: { uploadDir: string; publicUrl: string }): FileStorage {
+  return process.env.BLOB_READ_WRITE_TOKEN ? new BlobStorage() : new LocalStorage(cfg.uploadDir, cfg.publicUrl);
+}
