@@ -53,6 +53,11 @@ export interface Host {
 export type ListingStatus = 'review' | 'published' | 'paused' | 'rejected';
 
 /** Whole-property rental: one dacha = one bookable unit. */
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
 export interface Dacha {
   id: string;
   name: string;
@@ -85,6 +90,8 @@ export interface Dacha {
   amenities: AmenityId[];
   rules: string[];
   host: Host;
+  /** Map point set by the host. Shown approximately to guests (see core/geo.ts). */
+  location?: LatLng;
   /** Set for listings created in the host cabinet. */
   ownerId?: string;
   status?: ListingStatus;

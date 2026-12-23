@@ -243,9 +243,14 @@ describe('demo mode', () => {
     const dataUrl = await app.inject({ method: 'POST', url: '/api/host/listings', headers: host, payload: listing(['data:image/png;base64,AA', url, url]) });
     assert.equal(dataUrl.statusCode, 400);
 
-    const created = await app.inject({ method: 'POST', url: '/api/host/listings', headers: host, payload: listing([url, url, url]) });
+    const abroad = await app.inject({ method: 'POST', url: '/api/host/listings', headers: host, payload: { ...listing([url, url, url]), location: { lat: 48.85, lng: 2.35 } } });
+    assert.equal(abroad.statusCode, 400, 'map point must be in Uzbekistan');
+
+    const created = await app.inject({ method: 'POST', url: '/api/host/listings', headers: host, payload: { ...listing([url, url, url]), location: { lat: 41.5512, lng: 70.0211 } } });
     assert.equal(created.statusCode, 201, created.body);
     const d = created.json();
+    assert.deepEqual(d.location, { lat: 41.5512, lng: 70.0211 });
+    assert.deepEqual((await app.inject('/api/dachas/chimyon-tog-dachasi')).json().location, { lat: 41.548, lng: 70.012 }, 'seeded dachas have points');
     assert.equal(d.status, 'review');
     assert.equal(d.host.name, 'Sardor');
     assert.equal((await app.inject('/api/dachas')).json().length, 9, 'not public while in review');

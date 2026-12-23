@@ -222,6 +222,7 @@ function listingBody(d: Dacha) {
     rules: d.rules,
     description: d.description,
     photos: d.photos,
+    ...(d.location ? { location: d.location } : {}),
   };
 }
 

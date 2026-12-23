@@ -12,12 +12,14 @@ import { AMENITY_ICONS, Icon } from '../shared/icon';
 import { LongDatePipe, NumPipe, SumPipe } from '../shared/pipes';
 import { policyTimeline } from '../core/cancellation';
 import { SiteHeader } from '../shared/site-header';
+import { DachaMap } from '../shared/dacha-map';
+import { dachaPoint } from '../core/geo';
 import { Stepper } from '../shared/stepper';
 import { BookingSheet } from './booking-sheet';
 
 @Component({
   selector: 'app-dacha-detail',
-  imports: [FormsModule, RouterLink, Icon, SumPipe, NumPipe, LongDatePipe, BookingSheet, SiteHeader, Stepper],
+  imports: [FormsModule, RouterLink, Icon, SumPipe, NumPipe, LongDatePipe, BookingSheet, SiteHeader, Stepper, DachaMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-site-header />
@@ -156,6 +158,13 @@ import { BookingSheet } from './booking-sheet';
             </dl>
             <p class="meta note">Tanlangan sanalar uchun. Uy egasi bekor qilsa, pul to‘liq qaytariladi.
               <a routerLink="/legal/cancellation">Batafsil</a></p>
+          </section>
+
+          <section class="section" aria-labelledby="loc-h">
+            <h2 class="section__title" id="loc-h">Joylashuv</h2>
+            <app-dacha-map class="detail-map" mode="area" [point]="point()" [label]="'Taxminiy joylashuv: ' + place()" />
+            <p class="meta note"><app-icon name="map-pin" [size]="16" /> {{ place() }} · Toshkentdan {{ fromTashkent() }} km.
+              Aniq manzil va yo‘l xaritasi bron tasdiqlangach yuboriladi.</p>
           </section>
 
           <section class="section" aria-labelledby="host-h">
@@ -298,6 +307,10 @@ export class DachaDetail {
     if (!d) return '';
     const region = REGION_NAMES[d.region];
     return d.village === region ? region : `${d.village}, ${region}`;
+  });
+  protected point = computed(() => {
+    const d = this.dacha();
+    return d ? dachaPoint(d) : null;
   });
   protected fromTashkent = computed(() => REGIONS.find((r) => r.id === this.dacha()?.region)?.fromTashkentKm ?? 0);
   protected ratingRows = computed(() => {

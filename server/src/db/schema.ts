@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AmenityId, Host, RatingBreakdown } from '../../../src/app/core/models';
+import type { AmenityId, Host, RatingBreakdown, LatLng } from '../../../src/app/core/models';
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -47,6 +47,7 @@ export interface DachaContent {
   reviewsCount: number;
   ratings: RatingBreakdown;
   rejectReason?: string;
+  location?: LatLng;
 }
 
 export const dachas = pgTable(

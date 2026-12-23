@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AMENITY_LABELS, DACHA_TYPES, REGIONS } from '../../core/data/mock-data';
-import { AmenityId, Dacha, DachaType, RegionId } from '../../core/models';
+import { AmenityId, Dacha, DachaType, LatLng, RegionId } from '../../core/models';
 import { COMMISSION } from '../../core/pricing';
 import { AuthStore } from '../../core/state/auth.store';
 import { HostStore } from '../../core/state/host.store';
@@ -11,6 +11,8 @@ import { formatSum, uid } from '../../core/util/format';
 import { AMENITY_ICONS, Icon } from '../../shared/icon';
 import { compressImage } from '../../shared/image';
 import { Stepper } from '../../shared/stepper';
+import { DachaMap } from '../../shared/dacha-map';
+import { REGION_CENTERS } from '../../core/geo';
 
 const MIN_PHOTOS = 3;
 const MAX_PHOTOS = 8;
@@ -65,7 +67,7 @@ function emptyDraft(): Draft {
 /** Create / edit a dacha listing. New listings go to review. */
 @Component({
   selector: 'app-listing-form',
-  imports: [FormsModule, RouterLink, Icon, Stepper],
+  imports: [FormsModule, RouterLink, Icon, Stepper, DachaMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs page--narrow">
@@ -103,7 +105,7 @@ function emptyDraft(): Draft {
             <div class="chip-wrap" role="radiogroup" aria-label="Hudud">
               @for (r of regions; track r.id) {
                 <button type="button" role="radio" class="chip chip--sm" [class.is-active]="d.region === r.id"
-                  [attr.aria-checked]="d.region === r.id" (click)="d.region = r.id">{{ r.name }}</button>
+                  [attr.aria-checked]="d.region === r.id" (click)="pickRegion(r.id)">{{ r.name }}</button>
               }
             </div>
           </fieldset>
@@ -111,7 +113,17 @@ function emptyDraft(): Draft {
             <span class="field__label field__label--sm">Qishloq / mahalla</span>
             <input class="input" name="village" [(ngModel)]="d.village" placeholder="Masalan: Yusufxona" maxlength="40" />
           </label>
-          <p class="meta">Aniq manzil faqat bron tasdiqlangan mehmonga ko‘rsatiladi.</p>
+          <div class="field">
+            <span class="field__label field__label--sm">Xaritadagi joyi</span>
+            <app-dacha-map #picker class="lf__map" mode="pick" [(point)]="loc" label="Dacha joyini belgilash xaritasi" />
+            <div class="lf__map-row">
+              <p class="meta">{{ loc() ? 'Belgilandi. Aniqlash uchun belgini suring.' : 'Xaritada dacha turgan joyni bosing.' }}</p>
+              <button type="button" class="btn btn--outline btn--sm" (click)="locateMe()" [disabled]="locating()">
+                <app-icon name="locate" [size]="16" /> {{ locating() ? 'Aniqlanmoqda…' : 'Hozirgi joyim' }}
+              </button>
+            </div>
+          </div>
+          <p class="meta">Mehmonlar faqat taxminiy hududni ko‘radi. Aniq manzil bron tasdiqlangan mehmonga ko‘rsatiladi.</p>
         </section>
 
         <section class="lf__card" aria-labelledby="lf-size">
@@ -251,6 +263,9 @@ function emptyDraft(): Draft {
     .lf__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .lf__half { max-width: calc(50% - 6px); }
     .lf__area { height: auto; min-height: 96px; padding: 12px 18px; border-radius: 22px; resize: vertical; line-height: 1.45; }
+    .lf__map { height: 280px; margin-top: 4px; }
+    .lf__map-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+    .lf__map-row .btn { flex-shrink: 0; }
     .lf__photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     .lf__photo { position: relative; aspect-ratio: 1; border-radius: var(--r-thumb); overflow: hidden; background: var(--soft); }
     .lf__photo img { width: 100%; height: 100%; object-fit: cover; }
@@ -296,6 +311,9 @@ export class ListingForm {
   protected existing = computed(() => (this.id() ? this.host.byId(this.id()!) : undefined));
   protected missing = computed(() => this.editing() && this.host.loaded() && !this.existing());
   protected d: Draft = emptyDraft();
+  protected loc = signal<LatLng | null>(null);
+  protected locating = signal(false);
+  private picker = viewChild<DachaMap>('picker');
   /** Bumped on every edit so computed values re-read the plain draft object. */
   private rev = signal(0);
   protected busy = signal(false);
@@ -311,6 +329,7 @@ export class ListingForm {
     const out: string[] = [];
     if (d.name.trim().length < 3) out.push('Dacha nomini yozing');
     if (d.village.trim().length < 2) out.push('Qishloq yoki mahallani yozing');
+    if (!this.loc()) out.push('Xaritada dacha joyini belgilang');
     if (d.pricePerNight < 100_000) out.push('Ish kuni narxini kiriting (kamida 100 000 so‘m)');
     if (d.weekendPrice < d.pricePerNight) out.push('Dam olish kuni narxi ish kuni narxidan kam bo‘lmasin');
     if (d.photos.length < MIN_PHOTOS) out.push(`Kamida ${MIN_PHOTOS} ta rasm yuklang`);
@@ -336,6 +355,7 @@ export class ListingForm {
     if (!e || this.filledFrom === e.id) return;
     this.filledFrom = e.id;
     this.rev.update((n) => n + 1);
+    this.loc.set(e.location ?? null);
     this.d = {
       name: e.name,
       region: e.region,
@@ -357,6 +377,30 @@ export class ListingForm {
       description: e.description,
       photos: [...e.photos],
     };
+  }
+
+  pickRegion(id: RegionId) {
+    this.d.region = id;
+    if (!this.loc()) this.picker()?.centerOn(REGION_CENTERS[id], 12);
+  }
+
+  locateMe() {
+    if (!navigator.geolocation) {
+      this.toast.show('Brauzer joylashuvni aniqlay olmaydi');
+      return;
+    }
+    this.locating.set(true);
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        this.locating.set(false);
+        this.loc.set({ lat: Math.round(p.coords.latitude * 1e4) / 1e4, lng: Math.round(p.coords.longitude * 1e4) / 1e4 });
+      },
+      () => {
+        this.locating.set(false);
+        this.toast.show('Joylashuvni aniqlab bo‘lmadi. Xaritada qo‘lda belgilang');
+      },
+      { enableHighAccuracy: true, timeout: 10_000 },
+    );
   }
 
   fmt(v: number) {
@@ -425,6 +469,7 @@ export class ListingForm {
       description: d.description.trim(),
       photos: d.photos,
       photosTotal: d.photos.length,
+      ...(this.loc() ? { location: this.loc()! } : {}),
       maxGuests: d.maxGuests,
       bedrooms: d.bedrooms,
       beds: d.beds,

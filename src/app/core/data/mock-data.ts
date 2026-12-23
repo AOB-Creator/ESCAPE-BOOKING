@@ -4,6 +4,7 @@ import { AmenityId, Dacha, DachaType, Region, RegionId } from '../models';
 const img = (id: string, w = 900) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
 
 export const PHOTOS = {
+  hero: img('photo-1439066615861-d1af74d74000', 2000),
   chimyon: img('photo-1464822759023-fed622ff2c3b'),
   chorvoq: img('photo-1439066615861-d1af74d74000'),
   bostonliq: img('photo-1501785888041-af3ef285b470'),
@@ -92,6 +93,7 @@ const RULES = {
 export const DACHAS: Dacha[] = [
   {
     id: 'chimyon-tog-dachasi',
+    location: { lat: 41.548, lng: 70.012 },
     name: 'Chimyon Tog‘ Dachasi',
     region: 'chimyon',
     village: 'Chimyon',
@@ -121,6 +123,7 @@ export const DACHAS: Dacha[] = [
   },
   {
     id: 'beldersoy-shale',
+    location: { lat: 41.583, lng: 70.071 },
     name: 'Beldersoy Shale',
     region: 'chimyon',
     village: 'Beldersoy',
@@ -150,6 +153,7 @@ export const DACHAS: Dacha[] = [
   },
   {
     id: 'chorvoq-sohil-villa',
+    location: { lat: 41.628, lng: 69.955 },
     name: 'Chorvoq Sohil Villa',
     region: 'chorvoq',
     village: 'Chorvoq',
@@ -179,6 +183,7 @@ export const DACHAS: Dacha[] = [
   },
   {
     id: 'burchmulla-kottej',
+    location: { lat: 41.593, lng: 70.165 },
     name: 'Burchmulla Oilaviy Kottej',
     region: 'chorvoq',
     village: 'Burchmulla',
@@ -208,6 +213,7 @@ export const DACHAS: Dacha[] = [
   },
   {
     id: 'yusufxona-kottej',
+    location: { lat: 41.528, lng: 70.085 },
     name: 'Yusufxona Kottej',
     region: 'bostonliq',
     village: 'Yusufxona',
@@ -237,6 +243,7 @@ export const DACHAS: Dacha[] = [
   },
   {
     id: 'bogiston-dacha',
+    location: { lat: 41.602, lng: 69.905 },
     name: 'Bog‘iston Bog‘ Dachasi',
     region: 'bostonliq',
     village: 'Bog‘iston',
@@ -266,6 +273,7 @@ export const DACHAS: Dacha[] = [
   },
   {
     id: 'sijjak-daryo-boyi',
+    location: { lat: 41.655, lng: 70.105 },
     name: 'Sijjak Daryo Bo‘yi',
     region: 'bostonliq',
     village: 'Sijjak',
@@ -295,6 +303,7 @@ export const DACHAS: Dacha[] = [
   },
   {
     id: 'parkent-bog-dacha',
+    location: { lat: 41.295, lng: 69.677 },
     name: 'Parkent Bog‘ Dachasi',
     region: 'parkent',
     village: 'Parkent',
@@ -324,6 +333,7 @@ export const DACHAS: Dacha[] = [
   },
   {
     id: 'zomin-archazor',
+    location: { lat: 39.712, lng: 68.385 },
     name: 'Zomin Archazor Shale',
     region: 'zomin',
     village: 'Zomin',

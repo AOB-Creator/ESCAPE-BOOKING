@@ -1,20 +1,22 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Location } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SearchCriteria } from '../core/models';
 import { DachaStore, defaultCriteria, guestsOf } from '../core/state/dacha.store';
 import { DachaCard } from '../shared/dacha-card';
+import { DachaMap } from '../shared/dacha-map';
 import { Icon } from '../shared/icon';
-import { RangePipe } from '../shared/pipes';
+import { RangePipe, SumPipe } from '../shared/pipes';
 import { SearchFilters } from './search-filters';
 import { SearchSheet } from './search-sheet';
 
 @Component({
   selector: 'app-results',
-  imports: [FormsModule, DachaCard, Icon, RangePipe, SearchFilters, SearchSheet],
+  imports: [FormsModule, RouterLink, DachaCard, DachaMap, Icon, RangePipe, SumPipe, SearchFilters, SearchSheet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="page page--tabs">
+    <main class="page page--tabs" [class.page--map]="isMap()">
       <header class="topbar">
         <button type="button" class="icon-btn" aria-label="Orqaga" (click)="location.back()">
           <app-icon name="chevron-left" [size]="22" />
@@ -23,12 +25,47 @@ import { SearchSheet } from './search-sheet';
           <h1 class="h3">{{ c().query || 'Barcha dachalar' }}</h1>
           <p class="meta">{{ c().checkIn | range: c().checkOut }} · {{ guests() }} mehmon · {{ store.results().length }} ta bo‘sh dacha</p>
         </div>
-        <button type="button" class="icon-btn only-mobile" aria-label="Filtrlarni o‘zgartirish" (click)="sheet.set(true)">
+        <div class="view-switch only-desktop" role="radiogroup" aria-label="Ko‘rinish">
+          <button type="button" role="radio" class="view-switch__item" [class.is-active]="!isMap()" [attr.aria-checked]="!isMap()" (click)="setView('list')">
+            <app-icon name="list" [size]="18" /> Ro‘yxat
+          </button>
+          <button type="button" role="radio" class="view-switch__item" [class.is-active]="isMap()" [attr.aria-checked]="isMap()" (click)="setView('map')">
+            <app-icon name="map" [size]="18" /> Xarita
+          </button>
+        </div>
+        <button type="button" class="icon-btn" [class.only-mobile]="!isMap()" aria-label="Filtrlarni o‘zgartirish" (click)="sheet.set(true)">
           <app-icon name="sliders" />
         </button>
       </header>
 
-      <div class="results-layout">
+      <div class="results-layout" [class.is-map]="isMap()">
+        @if (isMap()) {
+          <div class="results-map">
+            <app-dacha-map
+              mode="pins"
+              [dachas]="mapDachas()"
+              [muted]="takenIds()"
+              [(selected)]="selected"
+              label="Dachalar xaritasi: narx belgisini bosing"
+            />
+            @if (selectedDacha(); as d) {
+              <a class="map-card only-mobile" [routerLink]="['/dacha', d.id]">
+                <img [src]="d.photos[0]" alt="" class="map-card__img" />
+                <span class="map-card__body">
+                  <span class="map-card__name">{{ d.name }}</span>
+                  <span class="meta">
+                    <app-icon name="star" [size]="14" class="filled star" />
+                    {{ d.reviewsCount ? d.rating.toFixed(2) : 'Yangi' }} · {{ d.maxGuests }} kishigacha
+                  </span>
+                  <span><strong>{{ d.pricePerNight | sum }}</strong><span class="muted"> / kecha</span></span>
+                  @if (takenIds().includes(d.id)) {
+                    <span class="pill pill--soft">Bu sanalarda band</span>
+                  }
+                </span>
+              </a>
+            }
+          </div>
+        }
         <aside class="filters-panel only-desktop" aria-label="Filtrlar">
           <form (ngSubmit)="apply()">
             <app-search-filters [(criteria)]="draft" [compact]="true" prefix="side-" />
@@ -43,7 +80,9 @@ import { SearchSheet } from './search-sheet';
           @if (store.results().length) {
             <ul class="v-list v-list--grid">
               @for (h of store.results(); track h.id) {
-                <li><app-dacha-card [dacha]="h" [wide]="true" /></li>
+                <li [id]="'r-' + h.id" [class.is-hl]="isMap() && selected() === h.id" (mouseenter)="hover(h.id)">
+                  <app-dacha-card [dacha]="h" [wide]="true" />
+                </li>
               }
             </ul>
           } @else {
@@ -59,7 +98,9 @@ import { SearchSheet } from './search-sheet';
               <h2 class="section__title" id="taken-h">Bu sanalarda band ({{ store.taken().length }})</h2>
               <ul class="v-list v-list--grid">
                 @for (h of store.taken(); track h.id) {
-                  <li><app-dacha-card [dacha]="h" [taken]="true" [wide]="true" /></li>
+                  <li [id]="'r-' + h.id" [class.is-hl]="isMap() && selected() === h.id" (mouseenter)="hover(h.id)">
+                    <app-dacha-card [dacha]="h" [taken]="true" [wide]="true" />
+                  </li>
                 }
               </ul>
             </section>
@@ -67,12 +108,24 @@ import { SearchSheet } from './search-sheet';
         </div>
       </div>
     </main>
+    <button type="button" class="map-toggle only-mobile" (click)="setView(isMap() ? 'list' : 'map')">
+      <app-icon [name]="isMap() ? 'list' : 'map'" [size]="18" />
+      {{ isMap() ? 'Ro‘yxat' : 'Xarita' }}
+    </button>
     <app-search-sheet [(open)]="sheet" />
   `,
 })
 export class Results {
   protected store = inject(DachaStore);
   protected location = inject(Location);
+  private router = inject(Router);
+  /** ?view=map, bound from the URL so the map view can be linked and survives reload. */
+  readonly view = input<string>();
+  protected isMap = computed(() => this.view() === 'map');
+  protected selected = signal<string | null>(null);
+  protected mapDachas = computed(() => [...this.store.results(), ...this.store.taken()]);
+  protected takenIds = computed(() => this.store.taken().map((d) => d.id));
+  protected selectedDacha = computed(() => this.mapDachas().find((d) => d.id === this.selected()) ?? null);
   protected sheet = signal(false);
   protected c = this.store.criteria;
   protected guests = computed(() => guestsOf(this.c()));
@@ -81,6 +134,25 @@ export class Results {
 
   constructor() {
     effect(() => this.draft.set(this.c()));
+    // A pin was clicked: bring its card into view in the side list (desktop).
+    effect(() => {
+      const id = this.selected();
+      if (!id || !this.isMap() || !matchMedia('(min-width: 960px)').matches || this.hovering) return;
+      document.getElementById('r-' + id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+  }
+
+  private hovering = false;
+  protected hover(id: string) {
+    if (!this.isMap()) return;
+    this.hovering = true;
+    this.selected.set(id);
+    queueMicrotask(() => (this.hovering = false));
+  }
+
+  setView(v: 'list' | 'map') {
+    this.selected.set(null);
+    this.router.navigate([], { queryParams: { view: v === 'map' ? 'map' : null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   apply() {
