@@ -7,9 +7,10 @@ import { pointsForPayment } from '../core/loyalty';
 import { FavoritesStore } from '../core/state/favorites.store';
 import { DachaStore, guestsOf, stayQuote } from '../core/state/dacha.store';
 import { ToastStore } from '../core/state/toast.store';
-import { addDays, todayIso } from '../core/util/format';
+import { addDays, formatLongDate, todayIso } from '../core/util/format';
 import { AMENITY_ICONS, Icon } from '../shared/icon';
-import { LongDatePipe, NumPipe, SumPipe } from '../shared/pipes';
+import { LongDatePipe, NumPipe, ShortDatePipe, SumPipe } from '../shared/pipes';
+import { IconName } from '../shared/icon';
 import { policyTimeline } from '../core/cancellation';
 import { SiteHeader } from '../shared/site-header';
 import { DachaMap } from '../shared/dacha-map';
@@ -19,14 +20,19 @@ import { BookingSheet } from './booking-sheet';
 
 @Component({
   selector: 'app-dacha-detail',
-  imports: [FormsModule, RouterLink, Icon, SumPipe, NumPipe, LongDatePipe, BookingSheet, SiteHeader, Stepper, DachaMap],
+  imports: [FormsModule, RouterLink, Icon, SumPipe, NumPipe, LongDatePipe, ShortDatePipe, BookingSheet, SiteHeader, Stepper, DachaMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-site-header />
     @if (dacha(); as h) {
       <main class="detail">
         <div class="hero only-mobile">
-          <img [src]="h.photos[0]" [alt]="h.name" class="hero__img" />
+          <ul class="hero__track" aria-label="Rasmlar" (scroll)="onHeroScroll($event)">
+            @for (p of h.photos; track $index; let i = $index) {
+              <li class="hero__slide"><img [src]="p" [alt]="i === 0 ? h.name : ''" class="hero__img" [attr.loading]="i ? 'lazy' : null" /></li>
+            }
+          </ul>
+          <span class="hero__count" aria-hidden="true">{{ slide() + 1 }} / {{ h.photos.length }}</span>
           <div class="hero__actions">
             <button type="button" class="icon-btn icon-btn--lg" aria-label="Orqaga" (click)="back()">
               <app-icon name="chevron-left" [size]="22" />
@@ -83,33 +89,51 @@ import { BookingSheet } from './booking-sheet';
         <div class="detail__grid">
         <article class="detail__sheet">
           <div class="detail__head only-mobile">
-            <h1 class="h2">{{ h.name }}</h1>
-            <p class="detail__price"><span class="price-lg">{{ h.pricePerNight | sum }}</span><span class="muted">/kecha</span></p>
+            <h1 class="detail__title">{{ h.name }}</h1>
+            <p class="detail__loc">
+              <app-icon name="star" [size]="15" class="filled star" />
+              <strong>{{ h.reviewsCount ? h.rating.toFixed(2) : 'Yangi' }}</strong>
+              @if (h.reviewsCount) { <span class="muted">({{ h.reviewsCount }} sharh)</span> }
+              <span class="muted">· {{ place() }} · {{ fromTashkent() }} km</span>
+            </p>
+            <p class="detail__price"><strong>{{ h.pricePerNight | sum }}</strong><span class="muted"> / kecha · dam olish kunlari {{ h.weekendPrice | sum }}</span></p>
           </div>
-          <p class="muted detail__loc only-mobile">{{ place() }} · Toshkentdan {{ fromTashkent() }} km@if (h.verified) { · Tekshirilgan }</p>
-          <p class="pill pill--soft points-pill only-mobile">
-            <app-icon name="gift" [size]="16" /> Bu bron uchun +{{ points() | num }} ball
-          </p>
 
-          <ul class="thumbs only-mobile" aria-label="Rasmlar">
-            @for (p of h.photos; track $index; let last = $last) {
-              <li class="thumb" [class.thumb--more]="last">
-                <img [src]="p" alt="" loading="lazy" />
-                @if (last) {
-                  <span>+{{ h.photosTotal - h.photos.length + 1 }}</span>
-                }
-              </li>
-            }
-          </ul>
+          <div class="host-row">
+            <span class="avatar-sm host-row__avatar" aria-hidden="true">{{ h.host.name[0] }}</span>
+            <div>
+              <p class="host-row__name">Uy egasi: {{ h.host.name }}</p>
+              <p class="meta">{{ h.host.since }}-yildan beri mezbon@if (h.host.verified) { · hujjatlari tekshirilgan }</p>
+            </div>
+          </div>
+
+          @if (highlights().length) {
+            <ul class="highlights" aria-label="Asosiy afzalliklar">
+              @for (x of highlights(); track x.title) {
+                <li class="highlight">
+                  <span class="highlight__icon"><app-icon [name]="x.icon" [size]="20" /></span>
+                  <span>
+                    <span class="highlight__title">{{ x.title }}</span>
+                    <span class="meta">{{ x.text }}</span>
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+
+          <p class="points-strip only-mobile">
+            <app-icon name="gift" [size]="18" />
+            <span>Bu bron uchun <strong>+{{ points() | num }} ball</strong> — kelganingizdan keyin hisobingizga tushadi</span>
+          </p>
 
           <section class="section" aria-labelledby="details-h">
             <h2 class="section__title" id="details-h">Dacha haqida</h2>
-            <ul class="facts">
-              <li class="fact"><app-icon name="users" [size]="16" /> {{ h.maxGuests }} mehmongacha</li>
-              <li class="fact"><app-icon name="door-open" [size]="16" /> {{ h.bedrooms }} yotoqxona</li>
-              <li class="fact"><app-icon name="bed" [size]="16" /> {{ h.beds }} karavot</li>
-              <li class="fact"><app-icon name="bath" [size]="16" /> {{ h.baths }} hammom</li>
-              <li class="fact"><app-icon name="area" [size]="16" /> {{ h.areaM2 }} m²</li>
+            <ul class="specs">
+              <li class="spec"><app-icon name="users" [size]="22" /><strong>{{ h.maxGuests }}</strong><span>mehmon</span></li>
+              <li class="spec"><app-icon name="door-open" [size]="22" /><strong>{{ h.bedrooms }}</strong><span>yotoqxona</span></li>
+              <li class="spec"><app-icon name="bed" [size]="22" /><strong>{{ h.beds }}</strong><span>karavot</span></li>
+              <li class="spec"><app-icon name="bath" [size]="22" /><strong>{{ h.baths }}</strong><span>hammom</span></li>
+              <li class="spec"><app-icon name="area" [size]="22" /><strong>{{ h.areaM2 }}</strong><span>m²</span></li>
             </ul>
             <p class="desc" [class.desc--clamped]="!expanded()" id="desc">{{ h.description }}</p>
             <button type="button" class="link-btn" aria-controls="desc" [attr.aria-expanded]="expanded()"
@@ -187,11 +211,16 @@ import { BookingSheet } from './booking-sheet';
             @if (!h.reviewsCount) {
               <p class="muted">Bu yangi e’lon — hali sharh yo‘q. Birinchi mehmon bo‘ling.</p>
             } @else {
-            <p class="big-rating">
-              <app-icon name="star" [size]="22" class="filled star" />
-              <span>{{ h.rating.toFixed(2) }}</span>
-              <span class="muted">· {{ h.reviewsCount }} sharh</span>
-            </p>
+            <div class="rating-box">
+            <div class="rating-box__score">
+              <strong>{{ h.rating.toFixed(2) }}</strong>
+              <span class="rating-box__stars" aria-hidden="true">
+                @for (s of [1, 2, 3, 4, 5]; track s) {
+                  <app-icon name="star" [size]="16" class="filled" [class.star]="s <= round(h.rating)" />
+                }
+              </span>
+              <span class="meta">{{ h.reviewsCount }} ta sharh</span>
+            </div>
             <dl class="bars">
               @for (row of ratingRows(); track row.label) {
                 <div class="bars__row">
@@ -203,12 +232,18 @@ import { BookingSheet } from './booking-sheet';
                 </div>
               }
             </dl>
+            </div>
             }
           </section>
         </article>
 
         <aside class="book-card only-desktop" aria-label="Bron qilish">
-          <p class="book-card__price"><span class="price-lg">{{ h.pricePerNight | sum }}</span><span class="muted"> / kecha</span></p>
+          <div class="book-card__head">
+            <p class="book-card__price"><span class="price-lg">{{ h.pricePerNight | sum }}</span><span class="muted"> / kecha</span></p>
+            @if (h.reviewsCount) {
+              <span class="book-card__rating"><app-icon name="star" [size]="14" class="filled star" /> {{ h.rating.toFixed(2) }}</span>
+            }
+          </div>
           <p class="meta">Dam olish kunlari {{ h.weekendPrice | sum }} · kamida {{ h.minNights }} kecha</p>
           <div class="split book-card__dates">
             <label class="split__half split__half--labeled">
@@ -243,7 +278,11 @@ import { BookingSheet } from './booking-sheet';
             <p class="error" role="alert">{{ blocker() }}</p>
           }
           <button type="button" class="btn btn--primary btn--block" [disabled]="!!blocker()" (click)="bookOpen.set(true)">Bron qilish</button>
-          <p class="meta book-card__note"><app-icon name="gift" [size]="16" /> Kelganingizdan keyin +{{ points() | num }} ball</p>
+          <p class="meta book-card__note">Hozir pul yechilmaydi — keyingi qadamda to‘lov sahifasi ochiladi</p>
+          @if (freeUntil(); as f) {
+            <p class="book-card__perk"><app-icon name="calendar" [size]="16" /> {{ f | longDate }} gacha bepul bekor qilish</p>
+          }
+          <p class="book-card__perk"><app-icon name="gift" [size]="16" /> Kelganingizdan keyin +{{ points() | num }} ball</p>
         </aside>
         </div>
         </div>
@@ -251,7 +290,7 @@ import { BookingSheet } from './booking-sheet';
         <div class="bookbar only-mobile">
           <div>
             <p class="bookbar__total">{{ quote().subtotal | sum }}</p>
-            <p class="meta" [class.error]="blocker()">{{ blocker() || guests() + ' mehmon · ' + quote().nights + ' kecha' }}</p>
+            <p class="meta" [class.error]="blocker()">{{ blocker() || (store.criteria().checkIn | shortDate) + ' – ' + (store.criteria().checkOut | shortDate) + ' · ' + guests() + ' mehmon' }}</p>
           </div>
           <button type="button" class="btn btn--primary" [disabled]="!!blocker()" (click)="bookOpen.set(true)">Bron qilish</button>
         </div>
@@ -323,6 +362,28 @@ export class DachaDetail {
       { label: 'Narx/sifat', value: r.value },
     ];
   });
+  /** Last day a guest gets everything back, if that day is still ahead. */
+  protected freeUntil = computed(() => this.policy().find((s) => s.refundShare === 1 && s.until)?.until ?? null);
+  /** Up to three short reasons to book, from what we actually know about the listing. */
+  protected highlights = computed(() => {
+    const d = this.dacha();
+    if (!d) return [];
+    const out: { icon: IconName; title: string; text: string }[] = [];
+    if (d.verified) out.push({ icon: 'shield-check', title: 'Jamoa tekshirgan', text: 'Rasmlar va qulayliklar joyida tasdiqlangan' });
+    if (d.reviewsCount >= 20 && d.rating >= 4.8)
+      out.push({ icon: 'star', title: 'Mehmonlar sevimlisi', text: `Reyting ${d.rating.toFixed(2)}, ${d.reviewsCount} ta sharh` });
+    const free = this.freeUntil();
+    if (free) out.push({ icon: 'calendar', title: 'Bepul bekor qilish', text: `${formatLongDate(free)} gacha pul to‘liq qaytadi` });
+    if (d.host.responseMins <= 15) out.push({ icon: 'clock', title: 'Tez javob beradi', text: `Uy egasi odatda ${d.host.responseMins} daqiqada javob beradi` });
+    if (d.amenities.includes('pool')) out.push({ icon: 'waves', title: 'Basseyn bor', text: 'Hovlida o‘z basseyni' });
+    return out.slice(0, 3);
+  });
+  protected slide = signal(0);
+  onHeroScroll(e: Event) {
+    const el = e.target as HTMLElement;
+    this.slide.set(Math.round(el.scrollLeft / el.clientWidth));
+  }
+  protected round = Math.round;
   protected readonly today = todayIso();
   protected minOut = computed(() => addDays(this.store.criteria().checkIn, 1));
   protected expanded = signal(false);
