@@ -79,7 +79,7 @@ export class DachaMap {
         keyboard: !still,
         attributionControl: true,
       });
-      L.tileLayer(MAP_TILES.url, { attribution: MAP_TILES.attribution, maxZoom: MAP_TILES.maxZoom }).addTo(map);
+      L.tileLayer(MAP_TILES.url, { attribution: MAP_TILES.attribution, maxZoom: MAP_TILES.maxZoom, subdomains: MAP_TILES.subdomains }).addTo(map);
       map.attributionControl.setPrefix(false);
       this.layer = L.layerGroup().addTo(map);
       map.on('click', (e: Leaflet.LeafletMouseEvent) => {
@@ -139,7 +139,7 @@ export class DachaMap {
     const groups: { at: Leaflet.Point; items: number[] }[] = [];
     list.forEach((d, i) => {
       const at = map.latLngToLayerPoint(points[i]);
-      const near = d.id === selected ? undefined : groups.find((g) => !g.items.some((j) => list[j].id === selected) && Math.abs(g.at.x - at.x) < 64 && Math.abs(g.at.y - at.y) < 30);
+      const near = d.id === selected ? undefined : groups.find((g) => !g.items.some((j) => list[j].id === selected) && Math.abs(g.at.x - at.x) < 104 && Math.abs(g.at.y - at.y) < 36);
       if (near) near.items.push(i);
       else groups.push({ at, items: [i] });
     });
@@ -168,7 +168,7 @@ export class DachaMap {
       const price = prices[d.id] ?? d.pricePerNight;
       const cls = ['map-pin', d.id === selected ? 'is-selected' : '', muted.includes(d.id) ? 'is-muted' : ''].join(' ');
       const marker = L.marker(points[g.items[0]], {
-        icon: L.divIcon({ className: 'map-pin-wrap', html: `<span class="${cls}">${shortSum(price)}</span>`, iconSize: [0, 0] }),
+        icon: L.divIcon({ className: 'map-pin-wrap', html: `<span class="${cls}">${shortSum(price)} <small>so‘m</small></span>`, iconSize: [0, 0] }),
         keyboard: true,
         title: d.name,
         riseOnHover: true,
@@ -195,7 +195,7 @@ export class DachaMap {
     if (!point) return;
     const at: Leaflet.LatLngTuple = [point.lat, point.lng];
     if (mode === 'area') {
-      L.circle(at, { radius: 700, color: '#111', weight: 1.5, fillColor: '#111', fillOpacity: 0.12 }).addTo(this.layer!);
+      L.circle(at, { radius: 700, color: '#e0a800', weight: 2, fillColor: '#ffd21f', fillOpacity: 0.25 }).addTo(this.layer!);
       L.marker(at, { icon: L.divIcon({ className: 'map-pin-wrap', html: '<span class="map-dot"></span>', iconSize: [0, 0] }), interactive: false }).addTo(this.layer!);
       untracked(() => this.map!.setView(at, 14));
       return;
