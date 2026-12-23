@@ -27,6 +27,10 @@ export interface Config {
   sms: { provider: 'console' | 'eskiz'; eskizEmail: string; eskizPassword: string; eskizFrom: string };
   /** Phones that get the admin role on login (+998XXXXXXXXX). */
   adminPhones: string[];
+  /** Behind a reverse proxy (Caddy on the VPS): take the client IP from X-Forwarded-For. */
+  trustProxy: boolean;
+  /** Per-IP request limits (off in tests). */
+  rateLimit: boolean;
   /** The guest site; the payment page sends guests back to its /bookings. */
   appUrl: string;
   payments: {
@@ -62,6 +66,8 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
       eskizFrom: env.ESKIZ_FROM ?? '4546',
     },
     adminPhones: list(env.ADMIN_PHONES),
+    trustProxy: env.TRUST_PROXY === 'true',
+    rateLimit: env.NODE_ENV !== 'test',
     appUrl: (env.APP_URL ?? corsOrigins[0] ?? 'http://localhost:4200').replace(/\/$/, ''),
     payments: {
       provider: 'fake',

@@ -15,7 +15,8 @@ const MAX_ATTEMPTS = 5;
 export async function authRoutes(app: FastifyInstance) {
   const { db, config, sms } = app.deps;
 
-  app.post('/auth/code', async (req) => {
+  // Per IP, on top of the per-phone resend limit: stops SMS pumping across many numbers.
+  app.post('/auth/code', { config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } }, async (req) => {
     const phone = normalizePhone(z.object({ phone: z.string() }).parse(req.body).phone);
     const [prev] = await db.select().from(otpCodes).where(eq(otpCodes.phone, phone));
     if (prev && !config.demo && Date.now() - prev.sentAt.getTime() < RESEND_MS) {
@@ -28,7 +29,7 @@ export async function authRoutes(app: FastifyInstance) {
     return { sent: true, ...(config.demo ? { demoCode: code } : {}) };
   });
 
-  app.post('/auth/verify', async (req) => {
+  app.post('/auth/verify', { config: { rateLimit: { max: 30, timeWindow: '15 minutes' } } }, async (req) => {
     const body = z
       .object({ phone: z.string(), code: z.string().regex(/^\d{4}$/), acceptTerms: z.boolean().optional() })
       .parse(req.body);

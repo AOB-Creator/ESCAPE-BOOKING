@@ -68,7 +68,12 @@ Demo rejimda (`DEMO_MODE=true`) kod har doim `1234`, uy egasi e’lonini o‘zi 
 deya oladi. Productionda bular o‘chadi: e’lonni admin tasdiqlaydi, kelishni uy egasi tasdiqlaydi.
 Uy egasi tasdiqlamasa, ketish kuni kelganda bron avtomatik yakunlanadi va ballar beriladi.
 
-**Vercel’ga joylash.** `server/` alohida Vercel loyihasi sifatida joylanadi (Root Directory: `server`).
+**VPS’ga joylash (asosiy yo‘l).** `deploy/` — bitta serverda Caddy (HTTPS) + server + PostgreSQL + kunlik
+zaxira, `docker compose up -d --build` bilan. Batafsil: [deploy/README.md](deploy/README.md). Shaxsga doir
+ma’lumotlar O‘zbekistonda saqlanishi kerakligi uchun VPS O‘zbekistondagi data markazda bo‘lishi kerak.
+Sayt `ng build -c production,vps` bilan API’ni shu domendagi `/api` dan oladi.
+
+**Vercel’ga joylash (muqobil, ma’lumotlar xorijda saqlanadi).** `server/` alohida Vercel loyihasi sifatida joylanadi (Root Directory: `server`).
 `server/vercel.json` → `scripts/build-vercel.mjs` serverni bitta Vercel Function’ga yig‘adi (migratsiyalar ichida).
 Kerakli sozlamalar: `DATABASE_URL` (masalan Neon Postgres, Vercel → Storage), `JWT_SECRET`, `DEMO_MODE`,
 `CORS_ORIGINS` (sayt manzili), `BLOB_READ_WRITE_TOKEN` (Vercel Blob — rasmlar uchun).

@@ -411,6 +411,23 @@ describe('demo mode', () => {
   });
 });
 
+describe('rate limits', () => {
+  it('limits code requests per IP', async () => {
+    const { app, database } = await start({ demo: true, rateLimit: true });
+    const codes = [];
+    for (let i = 0; i < 11; i++) {
+      codes.push((await app.inject({ method: 'POST', url: '/api/auth/code', payload: { phone: `9080000${String(i).padStart(2, '0')}` } })).statusCode);
+    }
+    assert.deepEqual(codes.slice(0, 10), Array(10).fill(200));
+    const last = await app.inject({ method: 'POST', url: '/api/auth/code', payload: { phone: '908000099' } });
+    assert.equal(last.statusCode, 429);
+    assert.equal(last.json().error, 'rate_limited');
+    assert.equal((await app.inject('/api/health')).statusCode, 200);
+    await app.close();
+    await database.close();
+  });
+});
+
 describe('production mode', () => {
   let app: FastifyInstance;
   let database: Database;

@@ -10,6 +10,6 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding(), withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
     // Our server when `apiUrl` is set, otherwise the in-browser demo.
-    ...(environment.apiUrl ? HTTP_DATA_PROVIDERS : LOCAL_DATA_PROVIDERS),
+    ...(environment.server ? HTTP_DATA_PROVIDERS : LOCAL_DATA_PROVIDERS),
   ],
 };

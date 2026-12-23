@@ -50,3 +50,7 @@ Thumbs.db
 /server/uploads
 /server/.env
 /server/.vercel
+
+# VPS deployment secrets and backups
+/deploy/.env
+/deploy/backups

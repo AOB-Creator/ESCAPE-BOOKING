@@ -6,3 +6,5 @@ server/.data
 server/uploads
 server/.env
 .git
+deploy/.env
+deploy/backups
