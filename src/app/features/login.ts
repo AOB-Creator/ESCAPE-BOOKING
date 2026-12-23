@@ -36,8 +36,8 @@ type Step = 'phone' | 'code' | 'name';
             <label class="consent">
               <input type="checkbox" name="agree" [ngModel]="agreed()" (ngModelChange)="agreed.set($event)" />
               <span>
-                <a routerLink="/legal/terms" target="_blank">Foydalanish shartlari</a> va
-                <a routerLink="/legal/privacy" target="_blank">maxfiylik siyosati</a>ga roziman, shaxsga doir
+                18 yoshga to‘lganman, <a routerLink="/legal/terms" target="_blank">foydalanuvchi ofertasi</a>ni qabul qilaman,
+                <a routerLink="/legal/privacy" target="_blank">maxfiylik siyosati</a>ga muvofiq shaxsga doir
                 ma’lumotlarimni qayta ishlashga rozilik beraman
               </span>
             </label>

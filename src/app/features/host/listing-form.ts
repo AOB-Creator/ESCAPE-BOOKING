@@ -301,7 +301,7 @@ function emptyDraft(): Draft {
             <span>
               <a routerLink="/legal/host-offer" target="_blank">Uy egalari uchun oferta</a>ni qabul qilaman:
               Escape mehmonlardan to‘lovni mening nomimdan qabul qiladi, {{ pct }}% xizmat haqini ushlab,
-              qolganini mehmon kelgach menga o‘tkazadi.
+              qolganini mehmon kelgach menga o‘tkazadi. Dacha menga tegishli yoki uni ijaraga berishga qonuniy huquqim bor.
             </span>
           </label>
         }

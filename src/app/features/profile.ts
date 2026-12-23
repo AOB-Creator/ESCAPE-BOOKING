@@ -146,7 +146,7 @@ import { NumPipe } from '../shared/pipes';
 export class Profile {
   protected readonly legal = (['terms', 'privacy', 'cancellation', 'host-offer'] as const).map((id) => ({
     id,
-    title: id === 'host-offer' ? 'Uy egalari uchun oferta' : LEGAL_DOCS[id].title,
+    title: id === 'host-offer' ? 'Uy egalari uchun oferta' : id === 'terms' ? 'Foydalanuvchi ofertasi' : LEGAL_DOCS[id].title,
   }));
   protected auth = inject(AuthStore);
   protected bookings = inject(BookingStore);
