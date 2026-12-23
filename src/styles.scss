@@ -2507,20 +2507,19 @@ li.is-hl > .dacha-card {
   margin-top: auto;
   padding-top: 6px;
 }
-@media (max-width: 959.98px) {
-  .map-promo .map-pin {
-    font-size: 0;
-    padding: 6px;
-    border-radius: 50%;
-    border: 2px solid #141414;
-    transform: translate(-50%, -50%);
-  }
-  .map-promo .map-pin b,
-  .map-promo .map-pin small,
-  .map-promo .map-pin::before,
-  .map-promo .map-pin::after {
-    display: none;
-  }
+/* Home preview: plain dots, the card text sits over the map. */
+.map-promo .map-pin {
+  font-size: 0;
+  padding: 6px;
+  border-radius: 50%;
+  border: 2px solid #141414;
+  transform: translate(-50%, -50%);
+}
+.map-promo .map-pin b,
+.map-promo .map-pin small,
+.map-promo .map-pin::before,
+.map-promo .map-pin::after {
+  display: none;
 }
 @media (min-width: 960px) {
   .home__search {

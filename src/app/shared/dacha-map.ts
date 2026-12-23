@@ -9,16 +9,14 @@ import {
   input,
   model,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
-import type * as Leaflet from 'leaflet';
-import { MAP_TILES } from '../core/config';
-import { TASHKENT, dachaPoint, shortSum } from '../core/geo';
+import { TASHKENT } from '../core/geo';
 import { Dacha, LatLng } from '../core/models';
+import { EngineOptions, MapEngine } from './map/engine';
 
 /**
- * Leaflet map, loaded only when shown.
+ * Map, loaded only when shown: Yandex Maps, or Leaflet + CARTO when Yandex cannot load.
  * - `pins`: price pins for `dachas`; clicking one sets `selected`.
  * - `area`: a soft circle around `point` (guests see the area, not the gate).
  * - `pick`: the host taps or drags to set `point`.
@@ -26,7 +24,7 @@ import { Dacha, LatLng } from '../core/models';
 @Component({
   selector: 'app-dacha-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'dmap' },
+  host: { class: 'dmap', '[attr.data-engine]': 'engineName()' },
   template: `<div #el class="dmap__canvas" role="application" [attr.aria-label]="label()"></div>
     @if (failed()) {
       <p class="dmap__error meta">Xaritani yuklab bo‘lmadi. Internetni tekshiring.</p>
@@ -47,176 +45,91 @@ export class DachaMap {
 
   private el = viewChild.required<ElementRef<HTMLElement>>('el');
   protected failed = signal(false);
-  private L?: typeof Leaflet;
-  private map?: Leaflet.Map;
-  private layer?: Leaflet.LayerGroup;
+  protected engineName = signal<'yandex' | 'leaflet' | null>(null);
+  private engine?: MapEngine;
+  private ready = signal(false);
   private fittedKey = '';
   private moved = false;
+  private destroyed = false;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      this.engine?.destroy();
+    });
+
     afterNextRender(async () => {
+      const el = this.el().nativeElement;
+      const opts: EngineOptions = {
+        mode: this.mode(),
+        still: this.still(),
+        center: TASHKENT,
+        zoom: 9,
+        onSelect: (id) => this.selected.set(id),
+        onPoint: (p) => this.point.set(p),
+        onUserMove: () => (this.moved = true),
+        onZoom: () => this.mode() === 'pins' && this.redrawPins(false),
+      };
+      let engine: MapEngine | undefined;
       try {
-        // Leaflet is CommonJS: production builds put its API on `default`, the dev server does not.
-        const mod = (await import('leaflet')) as typeof Leaflet & { default?: typeof Leaflet };
-        this.L = mod.default ?? mod;
+        const { createYandexEngine } = await import('./map/yandex-engine');
+        engine = await createYandexEngine(el, opts);
+        this.engineName.set('yandex');
       } catch {
-        this.failed.set(true);
+        try {
+          el.replaceChildren();
+          const { createLeafletEngine } = await import('./map/leaflet-engine');
+          engine = await createLeafletEngine(el, opts);
+          this.engineName.set('leaflet');
+        } catch {
+          this.failed.set(true);
+          return;
+        }
+      }
+      if (this.destroyed) {
+        engine.destroy();
         return;
       }
-      if (this.map) return;
-      const L = this.L;
-      const still = this.still();
-      const map = L.map(this.el().nativeElement, {
-        center: [TASHKENT.lat, TASHKENT.lng],
-        zoom: 9,
-        zoomControl: !still,
-        dragging: !still,
-        scrollWheelZoom: !still && this.mode() === 'pins',
-        doubleClickZoom: !still,
-        touchZoom: !still,
-        boxZoom: false,
-        keyboard: !still,
-        attributionControl: true,
-      });
-      L.tileLayer(MAP_TILES.url, { attribution: MAP_TILES.attribution, maxZoom: MAP_TILES.maxZoom, subdomains: MAP_TILES.subdomains }).addTo(map);
-      map.attributionControl.setPrefix(false);
-      this.layer = L.layerGroup().addTo(map);
-      map.on('click', (e: Leaflet.LeafletMouseEvent) => {
-        if (this.mode() === 'pick') this.point.set({ lat: round(e.latlng.lat), lng: round(e.latlng.lng) });
-        else if (this.mode() === 'pins') this.selected.set(null);
-      });
-      // Pins are grouped by screen distance, so regroup after zooming.
-      map.on('zoomend', () => {
-        if (this.mode() === 'pins') this.drawPins(this.dachas(), this.prices(), this.muted(), this.selected(), false);
-      });
-      this.map = map;
-      // The container can change size (split view, sheets): keep tiles filling it.
-      // Until the user moves the map, keep all pins in view as it resizes.
-      map.on('dragstart', () => (this.moved = true));
+      this.engine = engine;
+      // The container can change size (split view, sheets). Until the user moves the map,
+      // keep all pins in view as it resizes.
       const ro = new ResizeObserver(() => {
-        map.invalidateSize();
+        engine.resize();
         if (!this.moved && this.mode() === 'pins') {
           this.fittedKey = '';
-          this.drawPins(this.dachas(), this.prices(), this.muted(), this.selected());
+          this.redrawPins(true);
         }
       });
-      ro.observe(this.el().nativeElement);
-      destroyRef.onDestroy(() => {
-        ro.disconnect();
-        map.remove();
-      });
+      ro.observe(el);
+      destroyRef.onDestroy(() => ro.disconnect());
       this.ready.set(true);
     });
 
     effect(() => {
       if (!this.ready()) return;
       const mode = this.mode();
-      if (mode === 'pins') this.drawPins(this.dachas(), this.prices(), this.muted(), this.selected());
-      else this.drawPoint(mode, this.point());
+      if (mode === 'pins') {
+        this.dachas();
+        this.prices();
+        this.muted();
+        this.selected();
+        this.redrawPins(true);
+      } else this.engine!.drawPoint(mode, this.point());
     });
   }
 
-  private ready = signal(false);
-
-  private drawPins(list: Dacha[], prices: Record<string, number>, muted: string[], selected: string | null, fit = true) {
-    const L = this.L!;
-    const map = this.map!;
-    this.layer!.clearLayers();
-    const points: Leaflet.LatLngTuple[] = list.map((d) => {
-      const p = dachaPoint(d);
-      return [p.lat, p.lng];
-    });
-    // Re-fit only when the set of dachas changes, not on every selection.
-    const key = list.map((d) => d.id).join(',');
-    if (fit && key !== this.fittedKey) {
-      this.fittedKey = key;
-      if (points.length === 1) map.setView(points[0], 12, { animate: false });
-      else if (points.length) map.fitBounds(L.latLngBounds(points), { padding: [48, 48], maxZoom: 12, animate: false });
-    }
-
-    // Group pins that would overlap on screen (the selected one stays on its own).
-    const groups: { at: Leaflet.Point; items: number[] }[] = [];
-    list.forEach((d, i) => {
-      const at = map.latLngToLayerPoint(points[i]);
-      const near = d.id === selected ? undefined : groups.find((g) => !g.items.some((j) => list[j].id === selected) && Math.abs(g.at.x - at.x) < 104 && Math.abs(g.at.y - at.y) < 36);
-      if (near) near.items.push(i);
-      else groups.push({ at, items: [i] });
-    });
-    for (const g of groups) {
-      if (g.items.length < 2) continue;
-      const members = g.items.map((i) => points[i]);
-      const center = L.latLngBounds(members).getCenter();
-      const from = Math.min(...g.items.map((i) => prices[list[i].id] ?? list[i].pricePerNight));
-      const cluster = L.marker(center, {
-        icon: L.divIcon({ className: 'map-pin-wrap', html: `<span class="map-pin map-pin--group"><b>${g.items.length}</b> ${shortSum(from)}+</span>`, iconSize: [0, 0] }),
-        keyboard: true,
-        title: `${g.items.length} ta dacha. Yaqinlashtirish`,
-        riseOnHover: true,
-      });
-      cluster.on('click', (e) => {
-        L.DomEvent.stopPropagation(e);
-        this.moved = true;
-        map.fitBounds(L.latLngBounds(members), { padding: [80, 80], maxZoom: 15 });
-      });
-      cluster.addTo(this.layer!);
-    }
-
-    for (const g of groups) {
-      if (g.items.length > 1) continue;
-      const d = list[g.items[0]];
-      const price = prices[d.id] ?? d.pricePerNight;
-      const cls = ['map-pin', d.id === selected ? 'is-selected' : '', muted.includes(d.id) ? 'is-muted' : ''].join(' ');
-      const marker = L.marker(points[g.items[0]], {
-        icon: L.divIcon({ className: 'map-pin-wrap', html: `<span class="${cls}">${shortSum(price)} <small>so‘m</small></span>`, iconSize: [0, 0] }),
-        keyboard: true,
-        title: d.name,
-        riseOnHover: true,
-        zIndexOffset: d.id === selected ? 1000 : 0,
-      });
-      marker.on('click', (e) => {
-        L.DomEvent.stopPropagation(e);
-        this.selected.set(d.id);
-      });
-      marker.addTo(this.layer!);
-    }
-    if (fit && selected) {
-      const d = list.find((x) => x.id === selected);
-      if (d) {
-        const p = dachaPoint(d);
-        if (!this.map!.getBounds().pad(-0.1).contains([p.lat, p.lng])) this.map!.panTo([p.lat, p.lng]);
-      }
-    }
-  }
-
-  private drawPoint(mode: 'area' | 'pick', point: LatLng | null) {
-    const L = this.L!;
-    this.layer!.clearLayers();
-    if (!point) return;
-    const at: Leaflet.LatLngTuple = [point.lat, point.lng];
-    if (mode === 'area') {
-      L.circle(at, { radius: 700, color: '#e0a800', weight: 2, fillColor: '#ffd21f', fillOpacity: 0.25 }).addTo(this.layer!);
-      L.marker(at, { icon: L.divIcon({ className: 'map-pin-wrap', html: '<span class="map-dot"></span>', iconSize: [0, 0] }), interactive: false }).addTo(this.layer!);
-      untracked(() => this.map!.setView(at, 14));
-      return;
-    }
-    const marker = L.marker(at, {
-      draggable: true,
-      icon: L.divIcon({ className: 'map-pin-wrap', html: '<span class="map-dot map-dot--pick"></span>', iconSize: [0, 0] }),
-      title: 'Dacha joylashuvi',
-    }).addTo(this.layer!);
-    marker.on('dragend', () => {
-      const p = marker.getLatLng();
-      this.point.set({ lat: round(p.lat), lng: round(p.lng) });
-    });
-    if (!this.map!.getBounds().contains(at) || this.map!.getZoom() < 11) this.map!.setView(at, Math.max(this.map!.getZoom(), 13));
+  private redrawPins(maybeFit: boolean) {
+    if (!this.engine) return;
+    const dachas = this.dachas();
+    const key = dachas.map((d) => d.id).join(',');
+    const fit = maybeFit && key !== this.fittedKey;
+    if (fit) this.fittedKey = key;
+    this.engine.drawPins({ dachas, prices: this.prices(), muted: this.muted(), selected: this.selected(), fit, pan: maybeFit });
   }
 
   /** Centre the picker on a place (e.g. the chosen region) without setting a point. */
   centerOn(p: LatLng, zoom = 12) {
-    this.map?.setView([p.lat, p.lng], zoom);
+    this.engine?.centerOn(p, zoom);
   }
 }
-
-/** ~10 m precision is plenty and keeps the stored numbers short. */
-const round = (v: number) => Math.round(v * 10_000) / 10_000;

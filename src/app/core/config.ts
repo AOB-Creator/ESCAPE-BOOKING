@@ -4,9 +4,19 @@ import { environment } from '../../environments/environment';
 export const DEMO = !environment.server;
 
 /**
- * Map background. CARTO "Voyager": clean, light, no key needed; fine for launch and testing.
- * CARTO's free basemaps are meant for non-commercial and low-volume use, so before real traffic
- * switch to a keyed provider (Yandex Maps, MapTiler, Stadia…) by changing url/attribution here.
+ * Maps. Yandex is used when it loads; if its script cannot be reached the maps fall back to
+ * Leaflet with the tiles below, so a map is always shown.
+ *
+ * The Yandex key is a browser key: it is visible in the page by design. Protect it in the Yandex
+ * developer cabinet with an HTTP Referer restriction to the site's domains.
+ */
+export const YANDEX_MAPS = {
+  apiKey: '57f97630-3056-4b08-9142-d4bda551295b',
+  lang: 'uz_UZ',
+};
+
+/**
+ * Fallback background: CARTO "Voyager" (OpenStreetMap data). Meant for light use only.
  */
 export const MAP_TILES = {
   url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
