@@ -2096,19 +2096,32 @@ $desktop: 960px;
   left: 12px;
   right: 12px;
   bottom: 84px;
-  z-index: 600;
-  display: flex;
-  gap: 12px;
-  padding: 10px;
+  z-index: 3000;
   border-radius: 20px;
   background: var(--surface);
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.22);
   animation: map-card-in 0.2s ease-out;
 }
+.map-card__link {
+  display: flex;
+  gap: 12px;
+  padding: 10px;
+  color: inherit;
+}
+.map-card__media {
+  position: relative;
+  flex-shrink: 0;
+}
+.map-card__media .photo-tag {
+  top: 6px;
+  left: 6px;
+  font-size: 11px;
+  padding: 2px 8px;
+}
 .map-card__img {
+  display: block;
   width: 104px;
   height: 104px;
-  flex-shrink: 0;
   border-radius: 14px;
   object-fit: cover;
   background: var(--soft);
@@ -2119,6 +2132,7 @@ $desktop: 960px;
   justify-content: center;
   gap: 4px;
   min-width: 0;
+  padding-right: 28px;
 }
 .map-card__name {
   font-weight: 500;
@@ -2126,13 +2140,85 @@ $desktop: 960px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.map-card .meta {
-  display: inline-flex;
+.map-card__line {
+  display: flex;
   align-items: center;
   gap: 4px;
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
 }
-.map-card .pill {
-  align-self: flex-start;
+.map-card__line strong {
+  font-weight: 500;
+}
+.map-card .meta {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-card__tags {
+  display: flex;
+  gap: 6px;
+}
+.map-card__price {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 2px;
+}
+.map-card__price strong {
+  font-weight: 600;
+}
+.map-card__price > span:first-child {
+  white-space: nowrap;
+}
+.map-card__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  background: var(--soft);
+}
+@media (min-width: 960px) {
+  .map-card {
+    left: 50%;
+    right: auto;
+    bottom: 24px;
+    width: min(640px, calc(100% - 48px));
+    transform: translateX(-50%);
+    animation-name: map-card-in-desk;
+  }
+  .map-card__link {
+    gap: 18px;
+    padding: 12px;
+  }
+  .map-card__img {
+    width: 200px;
+    height: 150px;
+    border-radius: 16px;
+  }
+  .map-card__body {
+    gap: 6px;
+    padding-right: 36px;
+  }
+  .map-card__name {
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .map-card__price strong {
+    font-size: 17px;
+  }
+  .map-card__link:hover .map-card__name {
+    text-decoration: underline;
+  }
+}
+@keyframes map-card-in-desk {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
 }
 @keyframes map-card-in {
   from {
@@ -2168,7 +2254,8 @@ li.is-hl > .dacha-card {
     top: 100px;
   }
   .results-map .dmap {
-    height: calc(100vh - 124px);
+    height: calc(100vh - 200px);
+    min-height: 480px;
     margin: 0;
     border-radius: var(--r-card);
   }

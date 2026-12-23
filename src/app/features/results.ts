@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { Location } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { SearchCriteria } from '../core/models';
-import { DachaStore, defaultCriteria, guestsOf } from '../core/state/dacha.store';
+import { Dacha, SearchCriteria } from '../core/models';
+import { DachaStore, defaultCriteria, guestsOf, stayQuote } from '../core/state/dacha.store';
+import { AMENITY_LABELS, REGION_NAMES } from '../core/data/mock-data';
 import { DachaCard } from '../shared/dacha-card';
 import { DachaMap } from '../shared/dacha-map';
 import { Icon } from '../shared/icon';
@@ -46,23 +47,46 @@ import { SearchSheet } from './search-sheet';
               [dachas]="mapDachas()"
               [muted]="takenIds()"
               [(selected)]="selected"
+              (selectedChange)="card.set($event)"
               label="Dachalar xaritasi: narx belgisini bosing"
             />
-            @if (selectedDacha(); as d) {
-              <a class="map-card only-mobile" [routerLink]="['/dacha', d.id]">
-                <img [src]="d.photos[0]" alt="" class="map-card__img" />
-                <span class="map-card__body">
-                  <span class="map-card__name">{{ d.name }}</span>
-                  <span class="meta">
-                    <app-icon name="star" [size]="14" class="filled star" />
-                    {{ d.reviewsCount ? d.rating.toFixed(2) : 'Yangi' }} · {{ d.maxGuests }} kishigacha
+            @if (cardDacha(); as d) {
+              <div class="map-card" role="dialog" [attr.aria-label]="d.name">
+                <a class="map-card__link" [routerLink]="['/dacha', d.id]">
+                  <span class="map-card__media">
+                    <img [src]="d.photos[0]" alt="" class="map-card__img" />
+                    @if (takenIds().includes(d.id)) {
+                      <span class="photo-tag photo-tag--dark">Bu sanalarda band</span>
+                    } @else if (d.verified) {
+                      <span class="photo-tag"><app-icon name="shield-check" [size]="13" /> Tekshirilgan</span>
+                    }
                   </span>
-                  <span><strong>{{ d.pricePerNight | sum }}</strong><span class="muted"> / kecha</span></span>
-                  @if (takenIds().includes(d.id)) {
-                    <span class="pill pill--soft">Bu sanalarda band</span>
-                  }
-                </span>
-              </a>
+                  <span class="map-card__body">
+                    <span class="map-card__name">{{ d.name }}</span>
+                    <span class="map-card__line">
+                      <app-icon name="star" [size]="14" class="filled star" />
+                      <strong>{{ d.reviewsCount ? d.rating.toFixed(2) : 'Yangi' }}</strong>
+                      @if (d.reviewsCount) { <span class="muted">({{ d.reviewsCount }} sharh)</span> }
+                      <span class="muted">· {{ placeOf(d) }}</span>
+                    </span>
+                    <span class="meta">{{ d.maxGuests }} kishigacha · {{ d.bedrooms }} yotoqxona · {{ d.areaM2 }} m²</span>
+                    <span class="map-card__tags only-desktop">
+                      @for (a of d.amenities.slice(0, 3); track a) {
+                        <span class="tag">{{ amenityLabels[a] }}</span>
+                      }
+                    </span>
+                    <span class="map-card__price">
+                      <span><strong>{{ d.pricePerNight | sum }}</strong><span class="muted"> / kecha</span></span>
+                      @if (quoteOf(d); as q) {
+                        <span class="meta only-desktop">{{ q.nights }} kecha: {{ q.subtotal | sum }}</span>
+                      }
+                    </span>
+                  </span>
+                </a>
+                <button type="button" class="icon-btn map-card__close" aria-label="Yopish" (click)="closeCard()">
+                  <app-icon name="x" [size]="16" />
+                </button>
+              </div>
             }
           </div>
         }
@@ -125,7 +149,23 @@ export class Results {
   protected selected = signal<string | null>(null);
   protected mapDachas = computed(() => [...this.store.results(), ...this.store.taken()]);
   protected takenIds = computed(() => this.store.taken().map((d) => d.id));
-  protected selectedDacha = computed(() => this.mapDachas().find((d) => d.id === this.selected()) ?? null);
+  /** Dacha whose card is open over the map: set by clicking a pin, not by hovering the list. */
+  protected card = signal<string | null>(null);
+  protected cardDacha = computed(() => this.mapDachas().find((d) => d.id === this.card()) ?? null);
+  protected readonly amenityLabels = AMENITY_LABELS;
+  protected placeOf(d: Dacha) {
+    const region = REGION_NAMES[d.region];
+    return d.village === region ? region : `${d.village}, ${region}`;
+  }
+  protected quoteOf(d: Dacha) {
+    const c = this.c();
+    const q = stayQuote(d, c.checkIn, c.checkOut);
+    return q.nights > 0 ? q : null;
+  }
+  closeCard() {
+    this.card.set(null);
+    this.selected.set(null);
+  }
   protected sheet = signal(false);
   protected c = this.store.criteria;
   protected guests = computed(() => guestsOf(this.c()));
@@ -151,7 +191,7 @@ export class Results {
   }
 
   setView(v: 'list' | 'map') {
-    this.selected.set(null);
+    this.closeCard();
     this.router.navigate([], { queryParams: { view: v === 'map' ? 'map' : null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
