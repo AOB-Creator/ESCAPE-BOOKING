@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, resource, 
 import { Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AMENITY_LABELS, REGIONS, REGION_NAMES } from '../core/data/mock-data';
+import { AMENITY_GROUPS, AMENITY_LABELS, REGIONS, REGION_NAMES } from '../core/data/mock-data';
 import { pointsForPayment } from '../core/loyalty';
 import { FavoritesStore } from '../core/state/favorites.store';
 import { DachaStore, guestsOf, stayQuote } from '../core/state/dacha.store';
@@ -142,11 +142,25 @@ import { BookingSheet } from './booking-sheet';
 
           <section class="section" aria-labelledby="amen-h">
             <h2 class="section__title" id="amen-h">Qulayliklar</h2>
-            <ul class="amenities">
-              @for (a of h.amenities; track a) {
-                <li class="amenity"><app-icon [name]="amenityIcons[a]" [size]="20" /> {{ amenityLabels[a] }}</li>
+            @if (allAmenities()) {
+              @for (g of amenityGroups(); track g.title) {
+                <h3 class="amenity-group">{{ g.title }}</h3>
+                <ul class="amenities">
+                  @for (a of g.ids; track a) {
+                    <li class="amenity"><app-icon [name]="amenityIcons[a]" [size]="20" /> {{ amenityLabels[a] }}</li>
+                  }
+                </ul>
               }
-            </ul>
+            } @else {
+              <ul class="amenities">
+                @for (a of h.amenities.slice(0, 10); track a) {
+                  <li class="amenity"><app-icon [name]="amenityIcons[a]" [size]="20" /> {{ amenityLabels[a] }}</li>
+                }
+              </ul>
+            }
+            @if (h.amenities.length > 10 && !allAmenities()) {
+              <button type="button" class="btn btn--outline amenity-more" (click)="allAmenities.set(true)">Barcha {{ h.amenities.length }} ta qulaylik</button>
+            }
           </section>
 
           <section class="section" aria-labelledby="price-h">
@@ -337,6 +351,12 @@ export class DachaDetail {
   private router = inject(Router);
 
   protected readonly amenityLabels = AMENITY_LABELS;
+  protected allAmenities = signal(false);
+  /** The listing's amenities, grouped; empty groups left out. */
+  protected amenityGroups = computed(() => {
+    const has = new Set(this.dacha()?.amenities ?? []);
+    return AMENITY_GROUPS.map((g) => ({ title: g.title, ids: g.ids.filter((a) => has.has(a)) })).filter((g) => g.ids.length);
+  });
   protected readonly amenityIcons = AMENITY_ICONS;
   protected dacha = computed(() => this.store.dachas().find((h) => h.id === this.id()));
   protected guests = computed(() => guestsOf(this.store.criteria()));

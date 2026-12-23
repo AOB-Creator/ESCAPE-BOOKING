@@ -72,7 +72,7 @@ const listing = (photos: string[]) => ({
   deposit: 500_000,
   checkInTime: '14:00',
   checkOutTime: '12:00',
-  amenities: ['pool', 'sauna'],
+  amenities: ['pool', 'sauna', 'jacuzzi', 'kazan'],
   rules: ['Baland musiqa 23:00 gacha'],
   description: 'Chorvoq suv omboriga 3 daqiqalik yo‘lda, basseyn va sauna bor, katta hovli.',
   photos,

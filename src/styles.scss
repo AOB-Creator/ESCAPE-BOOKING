@@ -3010,3 +3010,18 @@ li.is-hl > .dacha-card {
 .quick-chip .meta {
   font-size: 12.5px;
 }
+
+/* Amenity groups: host form and dacha page */
+.lf__group,
+.amenity-group {
+  margin: 18px 0 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.amenity-group:first-of-type {
+  margin-top: 4px;
+}
+.amenity-more {
+  margin-top: 18px;
+}

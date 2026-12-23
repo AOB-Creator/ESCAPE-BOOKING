@@ -1,3 +1,4 @@
+import { AMENITY_IDS } from '../../../src/app/core/models';
 import { HOST_OFFER_VERSION } from '../../../src/app/core/legal';
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, gte, inArray, ne } from 'drizzle-orm';
@@ -10,7 +11,7 @@ import { badRequest, forbidden, notFound } from '../lib/errors';
 import { toBooking, toDacha, toRow } from '../lib/mappers';
 import { cancelBooking, completeBooking, completeFinishedStays } from '../services/bookings';
 
-const AMENITIES = ['pool', 'heatedPool', 'sauna', 'mangal', 'tapchan', 'wifi', 'kitchen', 'parking', 'billiards', 'karaoke', 'playground', 'fireplace', 'mountainView', 'river'] as const;
+const AMENITIES = AMENITY_IDS;
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const money = z.number().int().min(0).max(50_000_000);
 

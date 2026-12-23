@@ -16,21 +16,43 @@ export interface Region {
   photo: string;
 }
 
-export type AmenityId =
-  | 'pool'
-  | 'heatedPool'
-  | 'sauna'
-  | 'mangal'
-  | 'tapchan'
-  | 'wifi'
-  | 'kitchen'
-  | 'parking'
-  | 'billiards'
-  | 'karaoke'
-  | 'playground'
-  | 'fireplace'
-  | 'mountainView'
-  | 'river';
+export type AmenityId = (typeof AMENITY_IDS)[number];
+
+/** Every amenity a listing can have; the server accepts only these. */
+export const AMENITY_IDS = [
+  'pool',
+  'heatedPool',
+  'kidsPool',
+  'jacuzzi',
+  'sauna',
+  'hammam',
+  'mangal',
+  'kazan',
+  'tandir',
+  'tapchan',
+  'garden',
+  'kitchen',
+  'wifi',
+  'ac',
+  'heating',
+  'fireplace',
+  'tv',
+  'washer',
+  'parking',
+  'generator',
+  'billiards',
+  'tableTennis',
+  'football',
+  'volleyball',
+  'karaoke',
+  'gameConsole',
+  'boardGames',
+  'playground',
+  'trampoline',
+  'mountainView',
+  'river',
+  'lakeView',
+] as const;
 
 export interface RatingBreakdown {
   communication: number;

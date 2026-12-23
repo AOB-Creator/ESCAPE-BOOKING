@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AMENITY_LABELS, DACHA_TYPES, REGIONS } from '../../core/data/mock-data';
+import { AMENITY_GROUPS, AMENITY_LABELS, DACHA_TYPES, REGIONS } from '../../core/data/mock-data';
 import { AmenityId, Dacha, DachaType, LatLng, RegionId } from '../../core/models';
 import { COMMISSION } from '../../core/pricing';
 import { AuthStore } from '../../core/state/auth.store';
@@ -16,7 +16,6 @@ import { REGION_CENTERS } from '../../core/geo';
 
 const MIN_PHOTOS = 3;
 const MAX_PHOTOS = 8;
-const ALL_AMENITIES = Object.keys(AMENITY_LABELS) as AmenityId[];
 
 interface Draft {
   name: string;
@@ -161,14 +160,18 @@ function emptyDraft(): Draft {
 
         <section class="lf__card" aria-labelledby="lf-amen">
           <h2 class="section__title" id="lf-amen">Qulayliklar</h2>
-          <div class="chip-wrap">
-            @for (a of amenities; track a) {
-              @let on = d.amenities.includes(a);
-              <button type="button" class="chip chip--sm" [class.is-active]="on" [attr.aria-pressed]="on" (click)="toggle(a)">
-                <app-icon [name]="icons[a]" [size]="16" /> {{ labels[a] }}
-              </button>
-            }
-          </div>
+          <p class="meta">Bor narsalarning hammasini belgilang: mehmonlar shu bo‘yicha qidiradi. Tanlandi: {{ d.amenities.length }}</p>
+          @for (g of amenityGroups; track g.title) {
+            <h3 class="lf__group">{{ g.title }}</h3>
+            <div class="chip-wrap">
+              @for (a of g.ids; track a) {
+                @let on = d.amenities.includes(a);
+                <button type="button" class="chip chip--sm" [class.is-active]="on" [attr.aria-pressed]="on" (click)="toggle(a)">
+                  <app-icon [name]="icons[a]" [size]="16" /> {{ labels[a] }}
+                </button>
+              }
+            </div>
+          }
         </section>
 
         <section class="lf__card" aria-labelledby="lf-rules">
@@ -301,7 +304,7 @@ export class ListingForm {
 
   protected readonly types = DACHA_TYPES.filter((t) => t.id !== 'all') as { id: DachaType; label: string }[];
   protected readonly regions = REGIONS;
-  protected readonly amenities = ALL_AMENITIES;
+  protected readonly amenityGroups = AMENITY_GROUPS;
   protected readonly labels = AMENITY_LABELS;
   protected readonly icons = AMENITY_ICONS;
   protected readonly minPhotos = MIN_PHOTOS;
