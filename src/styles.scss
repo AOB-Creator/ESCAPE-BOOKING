@@ -2106,7 +2106,9 @@ li.is-hl > .dacha-card {
 
 @media (min-width: 960px) {
   .page--map {
-    max-width: 1480px;
+    max-width: none;
+    padding-left: 32px;
+    padding-right: 32px;
   }
   .results-layout.is-map {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);

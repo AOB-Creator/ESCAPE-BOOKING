@@ -57,7 +57,9 @@ export class DachaMap {
     const destroyRef = inject(DestroyRef);
     afterNextRender(async () => {
       try {
-        this.L = await import('leaflet');
+        // Leaflet is CommonJS: production builds put its API on `default`, the dev server does not.
+        const mod = (await import('leaflet')) as typeof Leaflet & { default?: typeof Leaflet };
+        this.L = mod.default ?? mod;
       } catch {
         this.failed.set(true);
         return;
