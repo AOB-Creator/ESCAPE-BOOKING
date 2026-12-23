@@ -605,7 +605,11 @@ describe('search engines and link previews', () => {
     assert.equal(ld[0]['@type'], 'LodgingBusiness');
     assert.equal(ld[0].makesOffer.priceCurrency, 'UZS');
     assert.equal(ld[0].geo.latitude, d.location.lat, 'the public, rounded point only');
-    assert.ok(r.body.includes(`<h1>${d.name.replace(/&/g, '&amp;')}</h1>`) || r.body.includes('<h1>'));
+    assert.ok(r.body.includes('<h1>'));
+    assert.match(r.body, /<nav><a href="\/home">Dachalar<\/a> › <a href="\/results\?region=/);
+    const same = (await app.inject('/api/dachas')).json().filter((x: { region: string; id: string }) => x.region === d.region && x.id !== d.id);
+    for (const o of same) assert.ok(r.body.includes(`href="/dacha/${o.id}"`), 'links to the other dachas in the region');
+    assert.ok(!r.body.includes(`<li><a href="/dacha/${d.id}"`), 'not to itself');
 
     const region = await app.inject('/api/seo/region/chimyon');
     assert.equal(region.statusCode, 200);

@@ -42,10 +42,13 @@ export function renderPage(html: string, p: PageSeo, body: string, noindex = fal
     .replace(/<app-root>\s*<\/app-root>/, `<app-root>${body}</app-root>`);
 }
 
-function dachaBody(d: Dacha, origin: string): string {
+function dachaBody(d: Dacha, origin: string, others: Dacha[]): string {
   const region = REGION_NAMES[d.region];
   const photo = d.photos[0] ? `<img src="${esc(absolute(origin, d.photos[0]))}" alt="${esc(d.name)}" width="640" />` : '';
-  return `<main><h1>${esc(d.name)}</h1><p>${esc(d.village)}, ${esc(region)} · ${d.maxGuests} kishigacha · ${d.bedrooms} yotoqxona</p>${photo}<p>Kechasi ${esc(formatSum(d.pricePerNight))} dan, juma–shanba ${esc(formatSum(d.weekendPrice))}.</p><p>${esc(d.description)}</p><p><a href="/results?region=${d.region}">${esc(region)}dagi boshqa dachalar</a></p></main>`;
+  const more = others.length
+    ? `<h2>${esc(region)}dagi boshqa dachalar</h2><ul>${others.map((o) => `<li><a href="/dacha/${esc(o.id)}">${esc(o.name)}</a> — kechasi ${esc(formatSum(o.pricePerNight))} dan</li>`).join('')}</ul>`
+    : '';
+  return `<main><nav><a href="/home">Dachalar</a> › <a href="/results?region=${d.region}">${esc(region)}</a> › ${esc(d.name)}</nav><h1>${esc(d.name)}</h1><p>${esc(d.village)}, ${esc(region)} · ${d.maxGuests} kishigacha · ${d.bedrooms} yotoqxona</p>${photo}<p>Kechasi ${esc(formatSum(d.pricePerNight))} dan, juma–shanba ${esc(formatSum(d.weekendPrice))}.</p><p>${esc(d.description)}</p>${more}<p><a href="/results?region=${d.region}">${esc(region)}dagi barcha dachalar</a></p></main>`;
 }
 
 /**
@@ -151,7 +154,14 @@ export async function seoRoutes(app: FastifyInstance) {
     }
     const d = toDacha(row);
     const pub = d.location ? { ...d, location: fuzzPoint(d.id, d.location) } : d;
-    return renderPage(html, dachaSeo(pub, origin), dachaBody(pub, origin));
+    const others = (
+      await db
+        .select()
+        .from(dachas)
+        .where(and(eq(dachas.region, row.region), eq(dachas.status, 'published'), sql`${dachas.id} <> ${row.id}`))
+        .limit(6)
+    ).map(toDacha);
+    return renderPage(html, dachaSeo(pub, origin), dachaBody(pub, origin, others));
   });
 }
 

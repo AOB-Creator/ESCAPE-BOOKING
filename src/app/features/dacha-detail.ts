@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, resource, signal } from '@angular/core';
-import { Location } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
+import { DachaCard } from '../shared/dacha-card';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AMENITY_GROUPS, AMENITY_LABELS, REGIONS, REGION_NAMES } from '../core/data/mock-data';
@@ -23,7 +24,7 @@ import { BookingSheet } from './booking-sheet';
 
 @Component({
   selector: 'app-dacha-detail',
-  imports: [FormsModule, RouterLink, Icon, SumPipe, NumPipe, LongDatePipe, ShortDatePipe, BookingSheet, SiteHeader, Stepper, DachaMap],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, DachaCard, Icon, SumPipe, NumPipe, LongDatePipe, ShortDatePipe, BookingSheet, SiteHeader, Stepper, DachaMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-site-header />
@@ -32,7 +33,7 @@ import { BookingSheet } from './booking-sheet';
         <div class="hero only-mobile">
           <ul class="hero__track" aria-label="Rasmlar" (scroll)="onHeroScroll($event)">
             @for (p of h.photos; track $index; let i = $index) {
-              <li class="hero__slide"><img [src]="p" [alt]="i === 0 ? h.name : ''" class="hero__img" [attr.loading]="i ? 'lazy' : null" /></li>
+              <li class="hero__slide"><img [src]="p" [alt]="photoAlt(i)" class="hero__img" [attr.loading]="i ? 'lazy' : null" /></li>
             }
           </ul>
           <span class="hero__count" aria-hidden="true">{{ slide() + 1 }} / {{ h.photos.length }}</span>
@@ -55,9 +56,12 @@ import { BookingSheet } from './booking-sheet';
 
         <div class="detail__wrap">
         <div class="detail-top only-desktop">
-          <button type="button" class="back-link" (click)="back()">
-            <app-icon name="chevron-left" [size]="18" /> Orqaga
-          </button>
+          <div class="detail-top__nav">
+            <button type="button" class="back-link" (click)="back()">
+              <app-icon name="chevron-left" [size]="18" /> Orqaga
+            </button>
+            <ng-container *ngTemplateOutlet="crumbs" />
+          </div>
           <div class="detail-top__row">
             <div>
               <h1 class="h1 detail-top__title">{{ h.name }}</h1>
@@ -81,7 +85,7 @@ import { BookingSheet } from './booking-sheet';
         <ul class="gallery only-desktop" aria-label="Rasmlar">
           @for (p of h.photos; track $index; let i = $index; let last = $last) {
             <li class="gallery__item" [class.thumb--more]="last">
-              <img [src]="p" [alt]="i === 0 ? h.name : ''" />
+              <img [src]="p" [alt]="photoAlt(i)" />
               @if (last) {
                 <span>+{{ h.photosTotal - h.photos.length + 1 }} rasm</span>
               }
@@ -92,6 +96,7 @@ import { BookingSheet } from './booking-sheet';
         <div class="detail__grid">
         <article class="detail__sheet">
           <div class="detail__head only-mobile">
+            <ng-container *ngTemplateOutlet="crumbs" />
             <h1 class="detail__title">{{ h.name }}</h1>
             <p class="detail__loc">
               <app-icon name="star" [size]="15" class="filled star" />
@@ -323,6 +328,21 @@ import { BookingSheet } from './booking-sheet';
           <p class="book-card__perk"><app-icon name="gift" [size]="16" /> Kelganingizdan keyin +{{ points() | num }} ball</p>
         </aside>
         </div>
+
+        @if (similar().list.length) {
+          <section class="similar" aria-labelledby="similar-h">
+            <div class="similar__head">
+              <h2 class="section__title" id="similar-h">{{ similar().title }}</h2>
+              <a class="link-btn" [routerLink]="['/results']" [queryParams]="similar().sameRegion ? { region: h.region } : {}">
+                {{ similar().sameRegion ? regionName() + 'dagi barcha dachalar' : 'Barcha dachalar' }} →</a>
+            </div>
+            <ul class="similar__list">
+              @for (d of similar().list; track d.id) {
+                <li><app-dacha-card [dacha]="d" /></li>
+              }
+            </ul>
+          </section>
+        }
         </div>
 
         <div class="bookbar only-mobile">
@@ -335,6 +355,15 @@ import { BookingSheet } from './booking-sheet';
       </main>
 
       <app-booking-sheet [(open)]="bookOpen" [dacha]="h" />
+      <ng-template #crumbs>
+        <nav class="crumbs" aria-label="Sahifa yo‘li">
+          <ol>
+            <li><a routerLink="/home">Dachalar</a></li>
+            <li><a [routerLink]="['/results']" [queryParams]="{ region: h.region }">{{ regionName() }}</a></li>
+            <li aria-current="page">{{ h.name }}</li>
+          </ol>
+        </nav>
+      </ng-template>
     } @else if (store.dachas().length) {
       <main class="page">
         <div class="empty">
@@ -354,6 +383,27 @@ export class DachaDetail {
   private router = inject(Router);
   private auth = inject(AuthStore);
   private seo = inject(SeoStore);
+  protected regionName = computed(() => (this.dacha() ? REGION_NAMES[this.dacha()!.region] : ''));
+  /** "Nature" description of each photo for image search and screen readers. */
+  photoAlt(i: number) {
+    const d = this.dacha();
+    if (!d) return '';
+    return i === 0 ? `${d.name}, ${this.place()}` : `${d.name} — ${i + 1}-rasm`;
+  }
+  /** Up to 4 other dachas: same region first, then the closest by price. */
+  protected similar = computed(() => {
+    const d = this.dacha();
+    if (!d) return { list: [], title: '', sameRegion: false };
+    const others = this.store.dachas().filter((x) => x.id !== d.id);
+    const near = others.filter((x) => x.region === d.region);
+    const byPrice = (a: { pricePerNight: number }, b: { pricePerNight: number }) =>
+      Math.abs(a.pricePerNight - d.pricePerNight) - Math.abs(b.pricePerNight - d.pricePerNight);
+    const rest = others.filter((x) => x.region !== d.region).sort(byPrice);
+    const list = [...near.sort(byPrice), ...rest].slice(0, 4);
+    const sameRegion = near.length > 0;
+    const onlyHere = list.every((x) => x.region === d.region);
+    return { list, sameRegion, title: onlyHere ? `${REGION_NAMES[d.region]}dagi boshqa dachalar` : 'O‘xshash dachalar' };
+  });
   private seoEffect = effect(() => {
     const d = this.dacha();
     if (d) this.seo.set(dachaSeo(d, this.seo.origin));
