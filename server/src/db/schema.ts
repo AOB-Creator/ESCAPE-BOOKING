@@ -112,6 +112,24 @@ export const bookings = pgTable(
   (t) => [index('bookings_dacha_idx').on(t.dachaId, t.checkIn), index('bookings_user_idx').on(t.userId)],
 );
 
+/** One review per completed booking. */
+export const reviews = pgTable(
+  'reviews',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookingId: uuid('booking_id').notNull().unique().references(() => bookings.id),
+    dachaId: text('dacha_id').notNull().references(() => dachas.id),
+    userId: uuid('user_id').notNull().references(() => users.id),
+    cleanliness: integer('cleanliness').notNull(),
+    communication: integer('communication').notNull(),
+    location: integer('location').notNull(),
+    value: integer('value').notNull(),
+    text: text('text').notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('reviews_dacha_idx').on(t.dachaId, t.createdAt)],
+);
+
 /** Loyalty ledger; the account is derived from it. */
 export const pointsEntries = pgTable(
   'points_entries',

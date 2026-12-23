@@ -72,6 +72,10 @@ export class DachaStore {
     this.dachas.set(list);
   }
 
+  reviews(id: string) {
+    return this.repo.reviews(id);
+  }
+
   async refreshBusy() {
     this.busy.set(await this.repo.busy());
   }

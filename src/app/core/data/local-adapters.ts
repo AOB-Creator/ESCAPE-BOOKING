@@ -1,7 +1,22 @@
+import { REVIEW_WINDOW_DAYS, addToAggregate, average } from '../reviews';
 import { fuzzPoint } from '../geo';
 import { Injectable, Provider } from '@angular/core';
 import { priceBreakdown } from '../loyalty';
-import { AdminBooking, AdminListing, AdminStats, Booking, Dacha, DateRange, HostBooking, ListingStatus, LoyaltyAccount, PointsEntry, User } from '../models';
+import {
+  AdminBooking,
+  AdminListing,
+  AdminStats,
+  Booking,
+  Dacha,
+  DateRange,
+  HostBooking,
+  ListingStatus,
+  LoyaltyAccount,
+  PointsEntry,
+  Review,
+  ReviewInput,
+  User,
+} from '../models';
 import { guestCancelQuote, hostCancelQuote } from '../cancellation';
 import { COMMISSION, hostPayout } from '../pricing';
 import { isFree, stayQuote } from '../pricing';
@@ -97,7 +112,18 @@ function seedDachas(): Dacha[] {
 }
 
 /** Every listing in this browser, whatever its status. */
-const everyListing = () => [...seedDachas(), ...hostListings()];
+const everyListing = () => [...seedDachas(), ...hostListings()].map(withLocalReviews);
+
+/** Reviews written in this browser (demo). */
+type StoredReview = Review & { bookingId: string; dachaId: string };
+const storedReviews = () => read<StoredReview[]>('reviews', []);
+
+/** Folds reviews written in this browser into a listing's scores. */
+function withLocalReviews(d: Dacha): Dacha {
+  return storedReviews()
+    .filter((r) => r.dachaId === d.id)
+    .reduce((acc, r) => ({ ...acc, ...addToAggregate(acc, r.scores) }), d);
+}
 
 /** Every booking stored in this browser, across users. */
 function allBookings(): Booking[] {
@@ -119,6 +145,14 @@ export class LocalDachaRepository extends DachaRepository {
   }
   async get(id: string) {
     return (await this.list()).find((h) => h.id === id);
+  }
+
+  async reviews(id: string): Promise<Review[]> {
+    await latency(150);
+    return storedReviews()
+      .filter((r) => r.dachaId === id)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map(({ bookingId: _b, dachaId: _d, ...r }) => r);
   }
 
   /** Demo host blocks plus every booking stored in this browser. */
@@ -199,10 +233,37 @@ export class LocalBookingRepository extends BookingRepository {
     });
     if (changed) write('bookings.' + userId, next);
     const places = new Map(everyListing().map((d) => [d.id, d.location]));
+    const reviewed = new Set(storedReviews().map((r) => r.bookingId));
     return next.map((b) => {
       const location = b.status === 'pending' || b.status === 'completed' ? places.get(b.dachaId) : undefined;
-      return location ? { ...b, location } : b;
+      return {
+        ...b,
+        ...(location ? { location } : {}),
+        ...(b.status === 'completed' ? { reviewed: reviewed.has(b.id) } : {}),
+      };
     });
+  }
+
+  async review(b: Booking, input: ReviewInput) {
+    await latency();
+    const stored = read<Booking[]>('bookings.' + b.userId, []).find((x) => x.id === b.id);
+    if (!stored || b.status !== 'completed') throw new Error('Sharhni dam olib bo‘lgach yozish mumkin');
+    if (addDays(stored.checkOut, REVIEW_WINDOW_DAYS) < todayIso()) throw new Error('Sharh yozish muddati o‘tgan');
+    const list = storedReviews();
+    if (list.some((r) => r.bookingId === b.id)) throw new Error('Bu bron uchun sharh yozilgan');
+    const name = read<User[]>('users', []).find((u) => u.id === b.userId)?.name ?? '';
+    list.push({
+      id: uid(),
+      bookingId: b.id,
+      dachaId: b.dachaId,
+      author: name.trim().split(/\s+/)[0] || 'Mehmon',
+      scores: input.scores,
+      rating: Math.round(average(input.scores) * 10) / 10,
+      text: input.text.trim(),
+      stayedAt: stored.checkIn,
+      createdAt: new Date().toISOString(),
+    });
+    write('reviews', list);
   }
 
   async create(userId: string, req: BookingRequest) {

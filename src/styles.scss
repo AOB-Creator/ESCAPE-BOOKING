@@ -1905,6 +1905,9 @@ $desktop: 960px;
 /* ───────────── Map ───────────── */
 .dmap {
   position: relative;
+  /* Yandex panes use z-indexes in the thousands: keep them inside the map, under the sticky header. */
+  isolation: isolate;
+  z-index: 0;
   display: block;
   min-height: 200px;
   border-radius: var(--r-card);
@@ -2081,6 +2084,7 @@ $desktop: 960px;
 }
 .results-map {
   position: relative;
+  isolation: isolate;
 }
 .results-map .dmap {
   height: calc(100dvh - 190px - var(--dock-h) - env(safe-area-inset-bottom));
@@ -2345,6 +2349,8 @@ li.is-hl > .dacha-card {
 }
 .map-promo {
   position: relative;
+  /* The overlay's z-index stays inside the card, under the sticky header. */
+  isolation: isolate;
   height: 168px;
   border-radius: var(--r-card);
   overflow: hidden;
@@ -2909,4 +2915,98 @@ li.is-hl > .dacha-card {
   .spec strong {
     font-size: 16px;
   }
+}
+
+/* Guest reviews on the dacha page */
+.reviews {
+  list-style: none;
+  margin: 24px 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 20px;
+}
+@media (min-width: 720px) {
+  .reviews {
+    grid-template-columns: 1fr 1fr;
+    gap: 28px 40px;
+  }
+}
+.review__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.review__head > span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.review__head strong {
+  font-weight: 500;
+}
+.review__avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #141414;
+  color: #ffd21f;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.review__score {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+}
+.review__text {
+  margin: 10px 0 0;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Home: one-tap amenity search */
+.quick-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 4px;
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.quick-chips::-webkit-scrollbar {
+  display: none;
+}
+.quick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+@media (min-width: 960px) {
+  .quick-chips {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+}
+.quick-chip:hover {
+  border-color: var(--text);
+}
+.quick-chip .meta {
+  font-size: 12.5px;
 }

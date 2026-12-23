@@ -5,7 +5,9 @@ import { LEGAL_DOCS } from '../core/legal-docs';
 import { AuthStore } from '../core/state/auth.store';
 import { BookingStore } from '../core/state/booking.store';
 import { LoyaltyStore } from '../core/state/loyalty.store';
+import { InstallStore } from '../core/state/install.store';
 import { ThemeMode, ThemeStore } from '../core/state/theme.store';
+import { ToastStore } from '../core/state/toast.store';
 import { formatPhone } from '../core/util/format';
 import { BottomSheet } from '../shared/bottom-sheet';
 import { Icon } from '../shared/icon';
@@ -46,6 +48,16 @@ import { NumPipe } from '../shared/pipes';
               <app-icon name="chevron-right" [size]="18" class="muted" />
             </a>
           </li>
+          @if (!install.installed() && (install.canPrompt() || install.isIos)) {
+            <li>
+              <button type="button" class="list-row" (click)="addToHome()">
+                <span class="list-row__icon"><app-icon name="download" [size]="18" /></span>
+                <span class="list-row__main">Telefonga o‘rnatish</span>
+                <span class="meta">Ilova kabi ochiladi</span>
+                <app-icon name="chevron-right" [size]="18" class="muted" />
+              </button>
+            </li>
+          }
           <li>
             <a class="list-row" routerLink="/host">
               <span class="list-row__icon"><app-icon name="home" [size]="18" /></span>
@@ -140,6 +152,13 @@ export class Profile {
   protected bookings = inject(BookingStore);
   protected loyalty = inject(LoyaltyStore);
   protected theme = inject(ThemeStore);
+  protected install = inject(InstallStore);
+  private toast = inject(ToastStore);
+
+  async addToHome() {
+    if (await this.install.install()) return;
+    this.toast.show('Safari’da «Ulashish» tugmasini bosing va «Bosh ekranga qo‘shish»ni tanlang');
+  }
   private router = inject(Router);
   protected editing = signal(false);
   protected draft = '';

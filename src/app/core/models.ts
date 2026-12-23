@@ -170,6 +170,8 @@ export interface Booking {
   cancelReason?: string;
   /** Amount returned to the guest. */
   refund?: number;
+  /** Completed bookings: whether the guest has left a review. */
+  reviewed?: boolean;
   /** Exact map point of the dacha: only on paid bookings (pending, completed). */
   location?: LatLng;
 }
@@ -232,4 +234,23 @@ export interface AdminStats {
   payoutHeld?: number;
   /** Hosts' money already sent. */
   payoutReleased?: number;
+}
+
+/** A guest's review after a completed stay: four scores 1–5 and optional text. */
+export interface Review {
+  id: string;
+  /** First name only. */
+  author: string;
+  scores: RatingBreakdown;
+  /** Average of the four scores. */
+  rating: number;
+  text: string;
+  /** Check-in day of the stay, YYYY-MM-DD. */
+  stayedAt: string;
+  createdAt: string;
+}
+
+export interface ReviewInput {
+  scores: RatingBreakdown;
+  text: string;
 }

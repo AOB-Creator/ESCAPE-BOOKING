@@ -9,6 +9,8 @@ import {
   ListingStatus,
   LoyaltyAccount,
   PaymentMethod,
+  Review,
+  ReviewInput,
   User,
 } from '../models';
 
@@ -37,6 +39,8 @@ export abstract class DachaRepository {
   abstract get(id: string): Promise<Dacha | undefined>;
   /** Booked or host-blocked dates for every dacha. */
   abstract busy(): Promise<Record<string, DateRange[]>>;
+  /** Latest guest reviews, newest first. */
+  abstract reviews(id: string): Promise<Review[]>;
 }
 
 /** Host cabinet: listings, calendar blocks and incoming bookings. */
@@ -86,6 +90,8 @@ export abstract class BookingRepository {
   abstract demoArrive(booking: Booking): Promise<void>;
   /** Guest cancels; money back by the cancellation policy. */
   abstract cancel(booking: Booking): Promise<CancelResult>;
+  /** Review of a completed stay; once per booking. */
+  abstract review(booking: Booking, input: ReviewInput): Promise<void>;
 }
 
 export abstract class LoyaltyRepository {

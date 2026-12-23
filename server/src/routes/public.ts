@@ -1,6 +1,8 @@
-import { and, eq, or } from 'drizzle-orm';
+import { and, desc, eq, or } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { dachas } from '../db/schema';
+import { average } from '../../../src/app/core/reviews';
+import type { Review } from '../../../src/app/core/models';
+import { bookings, dachas, reviews, users } from '../db/schema';
 import { notFound } from '../lib/errors';
 import { fuzzPoint } from '../../../src/app/core/geo';
 import type { Dacha } from '../../../src/app/core/models';
@@ -19,6 +21,30 @@ export async function publicRoutes(app: FastifyInstance) {
   });
 
   app.get('/dachas/busy', async () => busyMap(db));
+
+  /** Latest reviews of a dacha, author's first name only. */
+  app.get<{ Params: { id: string } }>('/dachas/:id/reviews', async (req): Promise<Review[]> => {
+    const rows = await db
+      .select({ r: reviews, name: users.name, stayedAt: bookings.checkIn })
+      .from(reviews)
+      .innerJoin(users, eq(users.id, reviews.userId))
+      .innerJoin(bookings, eq(bookings.id, reviews.bookingId))
+      .where(eq(reviews.dachaId, req.params.id))
+      .orderBy(desc(reviews.createdAt))
+      .limit(30);
+    return rows.map(({ r, name, stayedAt }) => {
+      const scores = { cleanliness: r.cleanliness, communication: r.communication, location: r.location, value: r.value };
+      return {
+        id: r.id,
+        author: name.trim().split(/\s+/)[0] || 'Mehmon',
+        scores,
+        rating: Math.round(average(scores) * 10) / 10,
+        text: r.text,
+        stayedAt,
+        createdAt: r.createdAt.toISOString(),
+      };
+    });
+  });
 
   app.get<{ Params: { id: string } }>('/dachas/:id', async (req) => {
     const me = req.session?.userId;

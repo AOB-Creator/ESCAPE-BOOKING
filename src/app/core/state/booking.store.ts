@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { BookingRepository } from '../data/repositories';
-import { Booking, Dacha, PaymentMethod } from '../models';
+import { Booking, Dacha, PaymentMethod, ReviewInput } from '../models';
 import { DachaStore, isFree, stayQuote } from './dacha.store';
 import { AuthStore } from './auth.store';
 import { LoyaltyStore } from './loyalty.store';
@@ -91,6 +91,13 @@ export class BookingStore {
     this.bookings.update((list) => list.map((x) => (x.id === b.id ? res.booking : x)));
     await Promise.all([this.loyalty.refresh(), this.dachas.refreshBusy()]);
     return res;
+  }
+
+  /** Saves a review, then reloads scores so the dacha shows it. */
+  async review(b: Booking, input: ReviewInput) {
+    await this.repo.review(b, input);
+    this.bookings.update((list) => list.map((x) => (x.id === b.id ? { ...x, reviewed: true } : x)));
+    await this.dachas.reload();
   }
 
   /** Demo only: act as if the host confirmed arrival. */

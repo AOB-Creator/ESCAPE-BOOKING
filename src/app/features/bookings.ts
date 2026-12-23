@@ -4,10 +4,11 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { REGION_NAMES } from '../core/data/mock-data';
 import { navigatorLinks } from '../core/geo';
 import { guestCancelQuote, policyTimeline } from '../core/cancellation';
-import { Booking } from '../core/models';
+import { Booking, RatingBreakdown } from '../core/models';
+import { MAX_REVIEW_TEXT, RATING_KEYS, RATING_LABELS, REVIEW_WINDOW_DAYS } from '../core/reviews';
 import { AuthStore } from '../core/state/auth.store';
 import { ToastStore } from '../core/state/toast.store';
-import { formatSum, todayIso } from '../core/util/format';
+import { addDays, formatSum, todayIso } from '../core/util/format';
 import { BottomSheet } from '../shared/bottom-sheet';
 import { BookingStore } from '../core/state/booking.store';
 import { DachaStore } from '../core/state/dacha.store';
@@ -67,8 +68,14 @@ import { LongDatePipe, NumPipe, RangePipe, SumPipe } from '../shared/pipes';
                       title="Prototip: uy egasi kelganingizni tasdiqlashini taqlid qiladi">Demo: yetib keldim</button>
                   </span>
                 } @else if (b.status === 'completed') {
-                  <span class="pill pill--dark">Yakunlandi</span>
-                  <span class="meta">+{{ b.pointsEarned | num }} ball hisoblandi</span>
+                  <span class="pill pill--dark">Yakunlandi · +{{ b.pointsEarned | num }} ball</span>
+                  @if (b.reviewed) {
+                    <span class="meta"><app-icon name="check" [size]="14" /> Sharh yozildi</span>
+                  } @else if (canReview(b)) {
+                    <button type="button" class="btn btn--outline btn--sm" (click)="askReview(b)">
+                      <app-icon name="star" [size]="15" /> Sharh yozish
+                    </button>
+                  }
                 } @else {
                   <span class="pill pill--soft">{{ b.cancelledBy === 'host' ? 'Uy egasi bekor qildi' : 'Bekor qilingan' }}</span>
                   @if (b.refund) {
@@ -101,6 +108,40 @@ import { LongDatePipe, NumPipe, RangePipe, SumPipe } from '../shared/pipes';
         </div>
       }
     </main>
+
+    <app-bottom-sheet [(open)]="reviewOpen" title="Sharh yozish" label="Sharh yozish">
+      @if (reviewing(); as b) {
+        <div class="stack">
+          <p>{{ dacha(b)?.name }} · {{ b.checkIn | range: b.checkOut }}</p>
+          @for (k of ratingKeys; track k) {
+            <div class="rate-row" role="radiogroup" [attr.aria-label]="ratingLabels[k]">
+              <span>{{ ratingLabels[k] }}</span>
+              <span class="rate-row__stars">
+                @for (s of [1, 2, 3, 4, 5]; track s) {
+                  <button type="button" role="radio" class="rate-star" [class.is-on]="s <= scores()[k]"
+                    [attr.aria-checked]="s === scores()[k]" [attr.aria-label]="s + ' yulduz'" (click)="setScore(k, s)">
+                    <app-icon name="star" [size]="24" class="filled" />
+                  </button>
+                }
+              </span>
+            </div>
+          }
+          <label class="field">
+            <span class="field__label field__label--sm">Fikringiz (ixtiyoriy)</span>
+            <textarea class="input review-text" rows="4" [attr.maxlength]="maxText" placeholder="Nima yoqdi? Boshqa mehmonlar nimani bilishi kerak?"
+              [value]="reviewText()" (input)="reviewText.set($any($event.target).value)"></textarea>
+          </label>
+          <p class="meta">Sharhingiz ismingiz bilan dacha sahifasida ko‘rinadi. Telefon raqamingiz ko‘rsatilmaydi.</p>
+          @if (reviewError()) { <p class="error" role="alert">{{ reviewError() }}</p> }
+        </div>
+      }
+      <div sheet-footer class="sheet__footer">
+        <button type="button" class="btn btn--outline" (click)="reviewOpen.set(false)">Ortga</button>
+        <button type="button" class="btn btn--primary" [disabled]="reviewBusy() || !scoresDone()" (click)="sendReview()">
+          {{ reviewBusy() ? 'Yuborilmoqda…' : 'Yuborish' }}
+        </button>
+      </div>
+    </app-bottom-sheet>
 
     <app-bottom-sheet [(open)]="cancelOpen" title="Bronni bekor qilish" label="Bronni bekor qilish">
       @if (cancelling(); as b) {
@@ -154,6 +195,13 @@ import { LongDatePipe, NumPipe, RangePipe, SumPipe } from '../shared/pipes';
     .policy__row.is-current { color: var(--text); }
     .policy__row.is-current strong { font-weight: 600; }
     .total-row { display: flex; justify-content: space-between; align-items: baseline; font-weight: 500; }
+    .booking__foot .btn--sm { display: inline-flex; align-items: center; gap: 6px; }
+    .booking__foot .meta { display: inline-flex; align-items: center; gap: 4px; }
+    .rate-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .rate-row__stars { display: flex; }
+    .rate-star { border: 0; background: none; padding: 3px; cursor: pointer; color: var(--border); line-height: 0; }
+    .rate-star.is-on { color: #ffb400; }
+    .review-text { width: 100%; min-height: 96px; padding: 12px 14px; border-radius: 16px; resize: vertical; font: inherit; }
     .btn--sm { height: 36px; padding: 0 18px; font-size: 14px; }
   `,
 })
@@ -175,6 +223,48 @@ export class Bookings {
     const b = this.cancelling();
     return b ? policyTimeline(b.checkIn).filter((x) => !x.until || x.until >= this.today) : [];
   });
+
+  protected readonly ratingKeys = RATING_KEYS;
+  protected readonly ratingLabels = RATING_LABELS;
+  protected readonly maxText = MAX_REVIEW_TEXT;
+  protected reviewOpen = signal(false);
+  protected reviewing = signal<Booking | null>(null);
+  protected scores = signal<RatingBreakdown>({ cleanliness: 0, communication: 0, location: 0, value: 0 });
+  protected scoresDone = computed(() => RATING_KEYS.every((k) => this.scores()[k] > 0));
+  protected reviewText = signal('');
+  protected reviewBusy = signal(false);
+  protected reviewError = signal('');
+
+  canReview(b: Booking) {
+    return b.status === 'completed' && !b.reviewed && addDays(b.checkOut, REVIEW_WINDOW_DAYS) >= this.today;
+  }
+
+  askReview(b: Booking) {
+    this.reviewing.set(b);
+    this.scores.set({ cleanliness: 0, communication: 0, location: 0, value: 0 });
+    this.reviewText.set('');
+    this.reviewError.set('');
+    this.reviewOpen.set(true);
+  }
+
+  setScore(k: keyof RatingBreakdown, s: number) {
+    this.scores.update((x) => ({ ...x, [k]: s }));
+  }
+
+  async sendReview() {
+    const b = this.reviewing();
+    if (!b || !this.scoresDone()) return;
+    this.reviewBusy.set(true);
+    this.reviewError.set('');
+    try {
+      await this.store.review(b, { scores: this.scores(), text: this.reviewText().trim() });
+      this.reviewOpen.set(false);
+      this.toast.show('Rahmat! Sharhingiz qo‘shildi');
+    } catch (err) {
+      this.reviewError.set((err as Error).message);
+    }
+    this.reviewBusy.set(false);
+  }
 
   askCancel(b: Booking) {
     this.cancelling.set(b);

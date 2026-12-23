@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { InstallStore } from './core/state/install.store';
 import { ThemeStore } from './core/state/theme.store';
 import { ToastStore } from './core/state/toast.store';
 
@@ -24,6 +25,8 @@ export class App {
   protected toast = inject(ToastStore);
   // Instantiated eagerly so the saved theme applies on first paint.
   private theme = inject(ThemeStore);
+  // Eager too: the browser offers installing only once, at load.
+  private install = inject(InstallStore);
 
   constructor() {
     // Swap failed images for a blank pixel so the soft placeholder shows, not the broken-image glyph.

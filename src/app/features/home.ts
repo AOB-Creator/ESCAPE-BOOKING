@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { DACHA_TYPES, PHOTOS, REGIONS } from '../core/data/mock-data';
-import { Dacha, DachaType, Region, RegionId } from '../core/models';
+import { AMENITY_LABELS, DACHA_TYPES, PHOTOS, REGIONS } from '../core/data/mock-data';
+import { AmenityId, Dacha, DachaType, Region, RegionId } from '../core/models';
 import { DachaMap } from '../shared/dacha-map';
 import { AuthStore } from '../core/state/auth.store';
 import { BookingStore } from '../core/state/booking.store';
 import { DachaStore } from '../core/state/dacha.store';
 import { LoyaltyStore } from '../core/state/loyalty.store';
-import { Icon } from '../shared/icon';
+import { AMENITY_ICONS, Icon } from '../shared/icon';
 import { DachaCard } from '../shared/dacha-card';
 import { NumPipe, RangePipe } from '../shared/pipes';
 import { NotificationsSheet } from './notifications-sheet';
@@ -91,6 +91,21 @@ type Sort = 'location' | 'price' | 'rating' | 'reviews';
           </button>
         </div>
       </div>
+
+      <section class="section home__quick" aria-labelledby="quick-h">
+        <h2 class="section__title" id="quick-h">Nima kerak?</h2>
+        <ul class="quick-chips">
+          @for (q of quick; track q.id) {
+            <li>
+              <button type="button" class="quick-chip" (click)="openAmenity(q.id)">
+                <app-icon [name]="amenityIcons[q.id]" [size]="18" />
+                <span>{{ amenityLabels[q.id] }}</span>
+                <span class="meta">{{ amenityCount(q.id) }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      </section>
 
       <section class="section home__recent" aria-labelledby="recent-h">
         <div class="section__head">
@@ -207,6 +222,28 @@ export class Home {
   openMap() {
     this.dachas.search({ ...this.c(), query: '' });
     this.router.navigate(['/results'], { queryParams: { view: 'map' } });
+  }
+
+  /** What guests most often look for; one tap shows matching dachas. */
+  protected readonly quick: { id: AmenityId }[] = [
+    { id: 'pool' },
+    { id: 'heatedPool' },
+    { id: 'mangal' },
+    { id: 'sauna' },
+    { id: 'river' },
+    { id: 'mountainView' },
+    { id: 'playground' },
+    { id: 'karaoke' },
+  ];
+  protected readonly amenityLabels = AMENITY_LABELS;
+  protected readonly amenityIcons = AMENITY_ICONS;
+  amenityCount(id: AmenityId) {
+    return this.dachas.dachas().filter((d) => d.amenities.includes(id)).length;
+  }
+
+  openAmenity(id: AmenityId) {
+    this.dachas.search({ ...this.c(), query: '', amenities: [id] });
+    this.router.navigateByUrl('/results');
   }
 
   openCity(city: Region) {

@@ -314,6 +314,30 @@ describe('demo mode', () => {
     assert.equal(acc.pending, 0);
     assert.equal(acc.lifetime, 350);
 
+    // Reviews: only the guest of a completed stay, once.
+    const bookingId = hb[0].booking.id;
+    const scores = { cleanliness: 5, communication: 4, location: 5, value: 4 };
+    const before = await app.inject({ method: 'POST', url: `/api/bookings/${bookingId}/review`, headers: host, payload: { scores, text: 'x' } });
+    assert.equal(before.statusCode, 404, 'only the guest can review');
+    const bad = await app.inject({ method: 'POST', url: `/api/bookings/${bookingId}/review`, headers: guest, payload: { scores: { ...scores, value: 6 } } });
+    assert.equal(bad.statusCode, 400);
+    assert.equal((await app.inject({ url: '/api/bookings', headers: guest })).json().find((b: { id: string }) => b.id === bookingId).reviewed, false);
+    const rv = await app.inject({ method: 'POST', url: `/api/bookings/${bookingId}/review`, headers: guest, payload: { scores, text: '  Juda toza, egasi yaxshi kutib oldi.  ' } });
+    assert.equal(rv.statusCode, 201, rv.body);
+    const twice = await app.inject({ method: 'POST', url: `/api/bookings/${bookingId}/review`, headers: guest, payload: { scores } });
+    assert.equal(twice.statusCode, 409);
+    assert.equal((await app.inject({ url: '/api/bookings', headers: guest })).json().find((b: { id: string }) => b.id === bookingId).reviewed, true);
+    const list = (await app.inject(`/api/dachas/${d.id}/reviews`)).json();
+    assert.equal(list.length, 1);
+    assert.equal(list[0].author, 'Malika');
+    assert.equal(list[0].rating, 4.5);
+    assert.equal(list[0].text, 'Juda toza, egasi yaxshi kutib oldi.');
+    assert.equal(list[0].stayedAt, fri);
+    const rated = (await app.inject({ url: `/api/dachas/${d.id}`, headers: host })).json();
+    assert.equal(rated.reviewsCount, 1);
+    assert.equal(rated.rating, 4.5);
+    assert.deepEqual(rated.ratings, scores);
+
     const del = await app.inject({ method: 'DELETE', url: `/api/host/listings/${d.id}`, headers: host });
     assert.equal(del.statusCode, 200);
     assert.equal((await app.inject({ url: '/api/host/listings', headers: host })).json().length, 0);

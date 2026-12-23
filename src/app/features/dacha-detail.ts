@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -234,6 +234,27 @@ import { BookingSheet } from './booking-sheet';
             </dl>
             </div>
             }
+            @if (reviews.value()?.length) {
+              <ul class="reviews" aria-label="Mehmonlar sharhlari">
+                @for (r of shownReviews(); track r.id) {
+                  <li class="review">
+                    <div class="review__head">
+                      <span class="review__avatar" aria-hidden="true">{{ r.author[0] }}</span>
+                      <span>
+                        <strong>{{ r.author }}</strong>
+                        <span class="meta review__when">{{ stayMonth(r.stayedAt) }}da dam olgan</span>
+                      </span>
+                      <span class="review__score"><app-icon name="star" [size]="14" class="filled star" /> {{ r.rating.toFixed(1) }}</span>
+                    </div>
+                    @if (r.text) { <p class="review__text">{{ r.text }}</p> }
+                  </li>
+                }
+              </ul>
+              @if (reviews.value()!.length > 4 && !allReviews()) {
+                <button type="button" class="btn btn--outline" (click)="allReviews.set(true)">Barcha {{ reviews.value()!.length }} ta sharhni ko‘rish</button>
+              }
+            }
+            <p class="meta note">Sharhni faqat shu dachada bron qilib, dam olib chiqqan mehmon yoza oladi.</p>
           </section>
         </article>
 
@@ -352,6 +373,18 @@ export class DachaDetail {
     return d ? dachaPoint(d) : null;
   });
   protected fromTashkent = computed(() => REGIONS.find((r) => r.id === this.dacha()?.region)?.fromTashkentKm ?? 0);
+  /** Written reviews; seeded listings may have a score without texts yet. */
+  protected reviews = resource({
+    params: () => ({ id: this.id(), count: this.dacha()?.reviewsCount ?? 0 }),
+    loader: ({ params }) => this.store.reviews(params.id),
+  });
+  protected allReviews = signal(false);
+  protected shownReviews = computed(() => (this.allReviews() ? this.reviews.value() ?? [] : (this.reviews.value() ?? []).slice(0, 4)));
+  stayMonth(iso: string) {
+    const months = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+    const [y, m] = iso.split('-').map(Number);
+    return `${y}-yil ${months[m - 1]}`;
+  }
   protected ratingRows = computed(() => {
     const r = this.dacha()?.ratings;
     if (!r) return [];

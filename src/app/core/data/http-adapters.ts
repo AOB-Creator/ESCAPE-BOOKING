@@ -1,6 +1,19 @@
 import { Injectable, Provider, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { AdminBooking, AdminListing, AdminStats, Booking, Dacha, DateRange, HostBooking, ListingStatus, LoyaltyAccount, User } from '../models';
+import {
+  AdminBooking,
+  AdminListing,
+  AdminStats,
+  Booking,
+  Dacha,
+  DateRange,
+  HostBooking,
+  ListingStatus,
+  LoyaltyAccount,
+  Review,
+  ReviewInput,
+  User,
+} from '../models';
 import {
   AdminRepository,
   AuthRepository,
@@ -162,6 +175,9 @@ export class HttpDachaRepository extends DachaRepository {
   busy() {
     return this.api.get<Record<string, DateRange[]>>('/dachas/busy');
   }
+  reviews(id: string) {
+    return this.api.get<Review[]>(`/dachas/${encodeURIComponent(id)}/reviews`);
+  }
 }
 
 @Injectable()
@@ -178,6 +194,9 @@ export class HttpBookingRepository extends BookingRepository {
   }
   cancel(b: Booking) {
     return this.api.post<CancelResult>(`/bookings/${b.id}/cancel`);
+  }
+  async review(b: Booking, input: ReviewInput) {
+    await this.api.post(`/bookings/${b.id}/review`, input);
   }
 }
 

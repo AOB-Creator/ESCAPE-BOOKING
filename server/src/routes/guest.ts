@@ -1,8 +1,10 @@
 import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { bookings, dachas, favorites } from '../db/schema';
-import { badRequest, forbidden, notFound } from '../lib/errors';
+import { MAX_REVIEW_TEXT, REVIEW_WINDOW_DAYS, addToAggregate } from '../../../src/app/core/reviews';
+import { addDays, todayIso } from '../../../src/app/core/util/format';
+import { bookings, dachas, favorites, reviews } from '../db/schema';
+import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { toBooking } from '../lib/mappers';
 import { cancelBooking, checkoutLinks, completeBooking, completeFinishedStays, createBooking } from '../services/bookings';
 import { loyaltyAccount } from '../services/loyalty';
@@ -17,6 +19,12 @@ const bookingBody = z.object({
   /** Ignored: paying with points is off (REDEMPTION_ENABLED). */
   usePoints: z.boolean().optional(),
   paymentMethod: z.enum(['payme', 'click', 'uzum', 'card']),
+});
+
+const score = z.number().int().min(1).max(5);
+const reviewBody = z.object({
+  scores: z.object({ cleanliness: score, communication: score, location: score, value: score }),
+  text: z.string().trim().max(MAX_REVIEW_TEXT).default(''),
 });
 
 const IMAGE_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
@@ -43,9 +51,18 @@ export async function guestRoutes(app: FastifyInstance) {
         ? (await db.select({ id: dachas.id, content: dachas.content }).from(dachas).where(inArray(dachas.id, paidIds))).map((d) => [d.id, d.content.location])
         : [],
     );
+    const doneIds = rows.filter((r) => r.status === 'completed').map((r) => r.id);
+    const reviewed = new Set(
+      doneIds.length ? (await db.select({ id: reviews.bookingId }).from(reviews).where(inArray(reviews.bookingId, doneIds))).map((r) => r.id) : [],
+    );
     return rows.map((r) => {
       const location = r.status === 'pending' || r.status === 'completed' ? places.get(r.dachaId) : undefined;
-      return { ...toBooking(r), ...(links.has(r.id) ? { checkoutUrl: links.get(r.id) } : {}), ...(location ? { location } : {}) };
+      return {
+        ...toBooking(r),
+        ...(links.has(r.id) ? { checkoutUrl: links.get(r.id) } : {}),
+        ...(location ? { location } : {}),
+        ...(r.status === 'completed' ? { reviewed: reviewed.has(r.id) } : {}),
+      };
     });
   });
 
@@ -71,6 +88,26 @@ export async function guestRoutes(app: FastifyInstance) {
     if (!b || b.userId !== req.session!.userId) throw notFound('Bron topilmadi');
     await completeBooking(db, payments, b.id);
     return { ok: true };
+  });
+
+  /** One review per completed stay, within REVIEW_WINDOW_DAYS of check-out. */
+  app.post<{ Params: { id: string } }>('/bookings/:id/review', async (req, reply) => {
+    const body = reviewBody.parse(req.body);
+    const [b] = await db.select().from(bookings).where(eq(bookings.id, req.params.id));
+    if (!b || b.userId !== req.session!.userId) throw notFound('Bron topilmadi');
+    if (b.status !== 'completed') throw badRequest('Sharhni dam olib bo‘lgach yozish mumkin', 'not_completed');
+    if (addDays(b.checkOut, REVIEW_WINDOW_DAYS) < todayIso()) throw badRequest('Sharh yozish muddati o‘tgan', 'too_late');
+    await db.transaction(async (tx) => {
+      const [existing] = await tx.select({ id: reviews.id }).from(reviews).where(eq(reviews.bookingId, b.id));
+      if (existing) throw conflict('Bu bron uchun sharh yozilgan', 'already_reviewed');
+      await tx.insert(reviews).values({ bookingId: b.id, dachaId: b.dachaId, userId: b.userId, text: body.text, ...body.scores });
+      const [d] = await tx.select().from(dachas).where(eq(dachas.id, b.dachaId)).for('update');
+      await tx
+        .update(dachas)
+        .set({ content: { ...d.content, ...addToAggregate(d.content, body.scores) } })
+        .where(eq(dachas.id, d.id));
+    });
+    return reply.status(201).send({ ok: true });
   });
 
   app.get('/loyalty', async (req) => loyaltyAccount(db, req.session!.userId));

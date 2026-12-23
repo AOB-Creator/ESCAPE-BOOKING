@@ -23,7 +23,7 @@ import { SearchSheet } from './search-sheet';
           <app-icon name="chevron-left" [size]="22" />
         </button>
         <div class="topbar__title">
-          <h1 class="h3">{{ c().query || 'Barcha dachalar' }}</h1>
+          <h1 class="h3">{{ title() }}</h1>
           <p class="meta">{{ c().checkIn | range: c().checkOut }} · {{ guests() }} mehmon · {{ store.results().length }} ta bo‘sh dacha</p>
         </div>
         <div class="view-switch only-desktop" role="radiogroup" aria-label="Ko‘rinish">
@@ -169,6 +169,12 @@ export class Results {
   protected sheet = signal(false);
   protected c = this.store.criteria;
   protected guests = computed(() => guestsOf(this.c()));
+  /** "Chorvoq", "Basseyn, Mangal", "Chorvoq · Basseyn" or "Barcha dachalar". */
+  protected title = computed(() => {
+    const c = this.c();
+    const extras = c.amenities.map((a) => AMENITY_LABELS[a]).join(', ');
+    return [c.query, extras].filter(Boolean).join(' · ') || 'Barcha dachalar';
+  });
   /** Sidebar draft; applied on submit. */
   protected draft = signal<SearchCriteria>(this.c());
 
