@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AMENITY_GROUPS, AMENITY_LABELS, DACHA_TYPES, REGIONS } from '../../core/data/mock-data';
+import { AMENITY_GROUPS, AMENITY_LABELS, DACHA_TYPES, REGIONS, REGION_NAMES } from '../../core/data/mock-data';
 import { AmenityId, Dacha, DachaType, LatLng, RegionId } from '../../core/models';
 import { COMMISSION } from '../../core/pricing';
 import { AuthStore } from '../../core/state/auth.store';
@@ -69,131 +69,103 @@ function emptyDraft(): Draft {
   imports: [FormsModule, RouterLink, Icon, Stepper, DachaMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="page page--tabs page--narrow">
+    <main class="page page--tabs lf-page">
       <a class="back-link" routerLink="/host"><app-icon name="chevron-left" [size]="18" /> Kabinet</a>
-      <header class="page-head">
-        <h1 class="h1">{{ editing() ? 'E’lonni tahrirlash' : 'Dacha qo‘shish' }}</h1>
-        <p class="muted">Ma’lumotlar to‘liq va rasmlar aniq bo‘lsa, mehmonlar tezroq bron qiladi.</p>
+      <header class="page-head lf-page__head">
+        <div>
+          <h1 class="h1">{{ editing() ? 'E’lonni tahrirlash' : 'Dacha qo‘shish' }}</h1>
+          <p class="muted">Ma’lumotlar to‘liq va rasmlar aniq bo‘lsa, mehmonlar tezroq bron qiladi.</p>
+        </div>
+        <div class="lf-progress" [attr.aria-label]="'Tayyor: ' + progress() + '%'">
+          <span class="lf-progress__label"><strong>{{ progress() }}%</strong> tayyor</span>
+          <span class="lf-progress__track"><span [style.width.%]="progress()"></span></span>
+        </div>
       </header>
 
       @if (missing()) {
         <div class="empty"><h2 class="h3">E’lon topilmadi</h2><a class="btn btn--primary" routerLink="/host">Kabinetga qaytish</a></div>
       } @else {
-      <form class="lf" (ngSubmit)="submit()" (input)="touch()" (click)="touch()" novalidate>
-        <section class="lf__card" aria-labelledby="lf-main">
-          <h2 class="section__title" id="lf-main">Asosiy</h2>
-          <label class="field">
-            <span class="field__label field__label--sm">Nomi</span>
-            <input class="input" name="name" [(ngModel)]="d.name" placeholder="Masalan: Chimyon Bog‘ Dachasi" maxlength="60" />
-          </label>
-          <fieldset class="field">
-            <legend class="field__label field__label--sm">Turi</legend>
-            <div class="chip-wrap" role="radiogroup" aria-label="Turi">
-              @for (t of types; track t.id) {
-                <button type="button" role="radio" class="chip chip--sm" [class.is-active]="d.type === t.id"
-                  [attr.aria-checked]="d.type === t.id" (click)="d.type = t.id">{{ t.label }}</button>
-              }
-            </div>
-          </fieldset>
+      <div class="lf-layout">
+        <nav class="lf-nav" aria-label="Bo‘limlar">
+          <ol>
+            @for (s of steps(); track s.id; let i = $index) {
+              <li>
+                <button type="button" class="lf-nav__item" [class.is-done]="s.done" (click)="goTo(s.id)">
+                  <span class="lf-nav__num">@if (s.done) { <app-icon name="check" [size]="14" /> } @else { {{ i + 1 }} }</span>
+                  <span>{{ s.title }}</span>
+                </button>
+              </li>
+            }
+          </ol>
+        </nav>
+
+      <form id="lf" class="lf" (ngSubmit)="submit()" (input)="touch()" (click)="touch()" novalidate>
+        <section class="lf__card" id="lf-main" aria-labelledby="lf-main-h">
+          <header class="lf__head">
+            <span class="lf__num" [class.is-done]="done().main">@if (done().main) { <app-icon name="check" [size]="16" /> } @else { 1 }</span>
+            <div><h2 class="section__title" id="lf-main-h">Asosiy</h2><p class="meta">Nomi va turi — qidiruvda birinchi ko‘rinadigan narsa</p></div>
+          </header>
+          <div class="lf__row">
+            <label class="field lf__grow">
+              <span class="field__label field__label--sm">Nomi</span>
+              <input class="input" name="name" [(ngModel)]="d.name" placeholder="Masalan: Chimyon Bog‘ Dachasi" maxlength="60" />
+            </label>
+            <fieldset class="field">
+              <legend class="field__label field__label--sm">Turi</legend>
+              <div class="chip-wrap" role="radiogroup" aria-label="Turi">
+                @for (t of types; track t.id) {
+                  <button type="button" role="radio" class="chip chip--sm" [class.is-active]="d.type === t.id"
+                    [attr.aria-checked]="d.type === t.id" (click)="d.type = t.id">{{ t.label }}</button>
+                }
+              </div>
+            </fieldset>
+          </div>
         </section>
 
-        <section class="lf__card" aria-labelledby="lf-place">
-          <h2 class="section__title" id="lf-place">Joylashuv</h2>
-          <fieldset class="field">
-            <legend class="field__label field__label--sm">Hudud</legend>
-            <div class="chip-wrap" role="radiogroup" aria-label="Hudud">
-              @for (r of regions; track r.id) {
-                <button type="button" role="radio" class="chip chip--sm" [class.is-active]="d.region === r.id"
-                  [attr.aria-checked]="d.region === r.id" (click)="pickRegion(r.id)">{{ r.name }}</button>
-              }
-            </div>
-          </fieldset>
-          <label class="field">
-            <span class="field__label field__label--sm">Qishloq / mahalla</span>
-            <input class="input" name="village" [(ngModel)]="d.village" placeholder="Masalan: Yusufxona" maxlength="40" />
-          </label>
+        <section class="lf__card" id="lf-place" aria-labelledby="lf-place-h">
+          <header class="lf__head">
+            <span class="lf__num" [class.is-done]="done().place">@if (done().place) { <app-icon name="check" [size]="16" /> } @else { 2 }</span>
+            <div><h2 class="section__title" id="lf-place-h">Joylashuv</h2><p class="meta">Mehmonlar taxminiy hududni ko‘radi, aniq manzil faqat to‘lovdan keyin ochiladi</p></div>
+          </header>
+          <div class="lf__place">
+            <fieldset class="field">
+              <legend class="field__label field__label--sm">Hudud</legend>
+              <div class="chip-wrap" role="radiogroup" aria-label="Hudud">
+                @for (r of regions; track r.id) {
+                  <button type="button" role="radio" class="chip chip--sm" [class.is-active]="d.region === r.id"
+                    [attr.aria-checked]="d.region === r.id" (click)="pickRegion(r.id)">{{ r.name }}</button>
+                }
+              </div>
+            </fieldset>
+            <label class="field">
+              <span class="field__label field__label--sm">Qishloq / mahalla</span>
+              <input class="input" name="village" [(ngModel)]="d.village" placeholder="Masalan: Yusufxona" maxlength="40" />
+            </label>
+          </div>
           <div class="field">
             <span class="field__label field__label--sm">Xaritadagi joyi</span>
             <app-dacha-map #picker class="lf__map" mode="pick" [(point)]="loc" label="Dacha joyini belgilash xaritasi" />
             <div class="lf__map-row">
-              <p class="meta">{{ loc() ? 'Belgilandi. Aniqlash uchun belgini suring.' : 'Xaritada dacha turgan joyni bosing.' }}</p>
+              <p class="meta">
+                <app-icon [name]="loc() ? 'check' : 'map-pin'" [size]="15" />
+                {{ loc() ? 'Belgilandi. Aniqlash uchun belgini suring.' : 'Xaritada dacha turgan joyni bosing.' }}
+              </p>
               <button type="button" class="btn btn--outline btn--sm" (click)="locateMe()" [disabled]="locating()">
                 <app-icon name="locate" [size]="16" /> {{ locating() ? 'Aniqlanmoqda…' : 'Hozirgi joyim' }}
               </button>
             </div>
           </div>
-          <p class="meta">Mehmonlar faqat taxminiy hududni ko‘radi. Aniq manzil bron tasdiqlangan mehmonga ko‘rsatiladi.</p>
         </section>
 
-        <section class="lf__card" aria-labelledby="lf-size">
-          <h2 class="section__title" id="lf-size">Sig‘im</h2>
-          <div class="lf__grid">
-            <div class="field"><span class="field__label field__label--sm">Mehmonlar</span>
-              <app-stepper label="Mehmonlar" [min]="1" [max]="40" [(value)]="d.maxGuests" /></div>
-            <div class="field"><span class="field__label field__label--sm">Yotoqxonalar</span>
-              <app-stepper label="Yotoqxonalar" [min]="1" [max]="15" [(value)]="d.bedrooms" /></div>
-            <div class="field"><span class="field__label field__label--sm">Karavotlar</span>
-              <app-stepper label="Karavotlar" [min]="1" [max]="30" [(value)]="d.beds" /></div>
-            <div class="field"><span class="field__label field__label--sm">Hammomlar</span>
-              <app-stepper label="Hammomlar" [min]="1" [max]="10" [(value)]="d.baths" /></div>
-          </div>
-          <label class="field lf__half">
-            <span class="field__label field__label--sm">Maydoni, m²</span>
-            <input class="input" name="area" type="number" min="10" max="5000" [(ngModel)]="d.areaM2" />
-          </label>
-        </section>
-
-        <section class="lf__card" aria-labelledby="lf-price">
-          <h2 class="section__title" id="lf-price">Narx</h2>
-          <div class="lf__grid">
-            <label class="field"><span class="field__label field__label--sm">Ish kunlari, 1 kecha</span>
-              <input class="input" name="p1" inputmode="numeric" [value]="fmt(d.pricePerNight)" (change)="d.pricePerNight = money($event)" /></label>
-            <label class="field"><span class="field__label field__label--sm">Juma va shanba, 1 kecha</span>
-              <input class="input" name="p2" inputmode="numeric" [value]="fmt(d.weekendPrice)" (change)="d.weekendPrice = money($event)" /></label>
-            <label class="field"><span class="field__label field__label--sm">Depozit (qaytariladi)</span>
-              <input class="input" name="dep" inputmode="numeric" [value]="fmt(d.deposit)" (change)="d.deposit = money($event)" /></label>
-            <div class="field"><span class="field__label field__label--sm">Eng kam muddat, kecha</span>
-              <app-stepper label="Eng kam muddat" [min]="1" [max]="14" [(value)]="d.minNights" /></div>
-          </div>
-          <p class="meta">Har bir brondan 10% xizmat haqi olinadi. Ish kuni kechasi uchun sizga {{ fmt(payout()) }} tushadi.</p>
-        </section>
-
-        <section class="lf__card" aria-labelledby="lf-amen">
-          <h2 class="section__title" id="lf-amen">Qulayliklar</h2>
-          <p class="meta">Bor narsalarning hammasini belgilang: mehmonlar shu bo‘yicha qidiradi. Tanlandi: {{ d.amenities.length }}</p>
-          @for (g of amenityGroups; track g.title) {
-            <h3 class="lf__group">{{ g.title }}</h3>
-            <div class="chip-wrap">
-              @for (a of g.ids; track a) {
-                @let on = d.amenities.includes(a);
-                <button type="button" class="chip chip--sm" [class.is-active]="on" [attr.aria-pressed]="on" (click)="toggle(a)">
-                  <app-icon [name]="icons[a]" [size]="16" /> {{ labels[a] }}
-                </button>
-              }
-            </div>
-          }
-        </section>
-
-        <section class="lf__card" aria-labelledby="lf-rules">
-          <h2 class="section__title" id="lf-rules">Vaqt va qoidalar</h2>
-          <div class="lf__grid">
-            <label class="field"><span class="field__label field__label--sm">Kelish, dan</span>
-              <input class="input" type="time" name="cin" [(ngModel)]="d.checkInTime" /></label>
-            <label class="field"><span class="field__label field__label--sm">Ketish, gacha</span>
-              <input class="input" type="time" name="cout" [(ngModel)]="d.checkOutTime" /></label>
-          </div>
-          <label class="field">
-            <span class="field__label field__label--sm">Qoidalar (har biri yangi qatorda)</span>
-            <textarea class="input lf__area" name="rules" rows="4" [(ngModel)]="d.rulesText"></textarea>
-          </label>
-        </section>
-
-        <section class="lf__card" aria-labelledby="lf-photos">
-          <h2 class="section__title" id="lf-photos">Rasmlar</h2>
-          <p class="meta">Kamida {{ minPhotos }} ta, ko‘pi bilan {{ maxPhotos }} ta. Birinchi rasm muqova bo‘ladi: hovli yoki basseyn.</p>
+        <section class="lf__card" id="lf-photos" aria-labelledby="lf-photos-h">
+          <header class="lf__head">
+            <span class="lf__num" [class.is-done]="done().photos">@if (done().photos) { <app-icon name="check" [size]="16" /> } @else { 3 }</span>
+            <div><h2 class="section__title" id="lf-photos-h">Rasmlar</h2>
+              <p class="meta">Kamida {{ minPhotos }} ta, ko‘pi bilan {{ maxPhotos }} ta. Birinchisi muqova: hovli yoki basseyn. Yuklandi: {{ d.photos.length }}/{{ maxPhotos }}</p></div>
+          </header>
           <ul class="lf__photos">
             @for (p of d.photos; track $index; let i = $index) {
-              <li class="lf__photo">
+              <li class="lf__photo" [class.lf__photo--cover]="i === 0">
                 <img [src]="p" [alt]="'Rasm ' + (i + 1)" />
                 @if (i === 0) { <span class="photo-tag">Muqova</span> }
                 <span class="lf__photo-actions">
@@ -209,25 +181,113 @@ function emptyDraft(): Draft {
               </li>
             }
             @if (d.photos.length < maxPhotos) {
-              <li>
+              <li [class.lf__photo--cover]="!d.photos.length">
                 <label class="lf__add">
                   <input type="file" accept="image/*" multiple class="visually-hidden" (change)="addPhotos($event)" />
-                  <app-icon name="plus" [size]="22" />
-                  <span>{{ uploading() ? 'Yuklanmoqda…' : 'Rasm qo‘shish' }}</span>
+                  <span class="lf__add-icon"><app-icon name="plus" [size]="22" /></span>
+                  <strong>{{ uploading() ? 'Yuklanmoqda…' : 'Rasm qo‘shish' }}</strong>
+                  @if (!d.photos.length) { <span class="meta">JPG, PNG yoki WEBP · bir nechtasini birdan tanlash mumkin</span> }
                 </label>
               </li>
             }
           </ul>
         </section>
 
-        <section class="lf__card" aria-labelledby="lf-desc">
-          <h2 class="section__title" id="lf-desc">Tavsif</h2>
+        <section class="lf__card" id="lf-size" aria-labelledby="lf-size-h">
+          <header class="lf__head">
+            <span class="lf__num is-done"><app-icon name="check" [size]="16" /></span>
+            <div><h2 class="section__title" id="lf-size-h">Sig‘im</h2><p class="meta">Necha kishiga mo‘ljallangan va qancha joy bor</p></div>
+          </header>
+          <div class="lf__grid lf__grid--5">
+            <div class="field"><span class="field__label field__label--sm">Mehmonlar</span>
+              <app-stepper label="Mehmonlar" [min]="1" [max]="40" [(value)]="d.maxGuests" /></div>
+            <div class="field"><span class="field__label field__label--sm">Yotoqxonalar</span>
+              <app-stepper label="Yotoqxonalar" [min]="1" [max]="15" [(value)]="d.bedrooms" /></div>
+            <div class="field"><span class="field__label field__label--sm">Karavotlar</span>
+              <app-stepper label="Karavotlar" [min]="1" [max]="30" [(value)]="d.beds" /></div>
+            <div class="field"><span class="field__label field__label--sm">Hammomlar</span>
+              <app-stepper label="Hammomlar" [min]="1" [max]="10" [(value)]="d.baths" /></div>
+            <label class="field">
+              <span class="field__label field__label--sm">Maydoni, m²</span>
+              <input class="input" name="area" type="number" min="10" max="5000" [(ngModel)]="d.areaM2" />
+            </label>
+          </div>
+        </section>
+
+        <section class="lf__card" id="lf-price" aria-labelledby="lf-price-h">
+          <header class="lf__head">
+            <span class="lf__num" [class.is-done]="done().price">@if (done().price) { <app-icon name="check" [size]="16" /> } @else { 5 }</span>
+            <div><h2 class="section__title" id="lf-price-h">Narx</h2><p class="meta">So‘mda, bir kecha uchun</p></div>
+          </header>
+          <div class="lf__grid lf__grid--4">
+            <label class="field"><span class="field__label field__label--sm">Ish kunlari</span>
+              <input class="input" name="p1" inputmode="numeric" [value]="fmt(d.pricePerNight)" (change)="d.pricePerNight = money($event)" /></label>
+            <label class="field"><span class="field__label field__label--sm">Juma va shanba</span>
+              <input class="input" name="p2" inputmode="numeric" [value]="fmt(d.weekendPrice)" (change)="d.weekendPrice = money($event)" /></label>
+            <label class="field"><span class="field__label field__label--sm">Depozit (qaytariladi)</span>
+              <input class="input" name="dep" inputmode="numeric" [value]="fmt(d.deposit)" (change)="d.deposit = money($event)" /></label>
+            <div class="field"><span class="field__label field__label--sm">Eng kam muddat, kecha</span>
+              <app-stepper label="Eng kam muddat" [min]="1" [max]="14" [(value)]="d.minNights" /></div>
+          </div>
+          <div class="lf__payout">
+            <div><span class="meta">Mehmon to‘laydi</span><strong>{{ fmt(d.pricePerNight) }}</strong></div>
+            <div><span class="meta">Xizmat haqi {{ pct }}%</span><strong>−{{ fmt(d.pricePerNight - payout()) }}</strong></div>
+            <div class="lf__payout-total"><span class="meta">Sizga tushadi</span><strong>{{ fmt(payout()) }}</strong></div>
+          </div>
+        </section>
+
+        <section class="lf__card" id="lf-amen" aria-labelledby="lf-amen-h">
+          <header class="lf__head">
+            <span class="lf__num" [class.is-done]="done().amen">@if (done().amen) { <app-icon name="check" [size]="16" /> } @else { 6 }</span>
+            <div><h2 class="section__title" id="lf-amen-h">Qulayliklar</h2><p class="meta">Bor narsalarning hammasini belgilang: mehmonlar shu bo‘yicha qidiradi. Tanlandi: {{ d.amenities.length }}</p></div>
+          </header>
+          <div class="lf__amen">
+            @for (g of amenityGroups; track g.title) {
+              <div>
+                <h3 class="lf__group">{{ g.title }}</h3>
+                <div class="chip-wrap">
+                  @for (a of g.ids; track a) {
+                    @let on = d.amenities.includes(a);
+                    <button type="button" class="chip chip--sm" [class.is-active]="on" [attr.aria-pressed]="on" (click)="toggle(a)">
+                      <app-icon [name]="icons[a]" [size]="16" /> {{ labels[a] }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+
+        <section class="lf__card" id="lf-desc" aria-labelledby="lf-desc-h">
+          <header class="lf__head">
+            <span class="lf__num" [class.is-done]="done().desc">@if (done().desc) { <app-icon name="check" [size]="16" /> } @else { 7 }</span>
+            <div><h2 class="section__title" id="lf-desc-h">Tavsif</h2><p class="meta">Dacha nimasi bilan yaxshi — kamida 40 belgi</p></div>
+          </header>
           <label class="field">
             <span class="visually-hidden">Tavsif</span>
-            <textarea class="input lf__area" name="desc" rows="5" maxlength="800" [(ngModel)]="d.description"
-              placeholder="Dacha nimasi bilan yaxshi: manzara, basseyn o‘lchami, yaqin joylar, yo‘l…"></textarea>
+            <textarea class="input lf__area" name="desc" rows="6" maxlength="800" [(ngModel)]="d.description"
+              placeholder="Manzara, basseyn o‘lchami, yaqin joylar, yo‘l, nima bilan mehmon qilasiz…"></textarea>
           </label>
-          <p class="meta">{{ d.description.length }}/800</p>
+          <p class="meta lf__count">{{ d.description.length }}/800</p>
+        </section>
+
+        <section class="lf__card" id="lf-rules" aria-labelledby="lf-rules-h">
+          <header class="lf__head">
+            <span class="lf__num is-done"><app-icon name="check" [size]="16" /></span>
+            <div><h2 class="section__title" id="lf-rules-h">Vaqt va qoidalar</h2><p class="meta">Mehmon bron qilishdan oldin ko‘radi</p></div>
+          </header>
+          <div class="lf__row lf__row--top">
+            <div class="lf__grid lf__times">
+              <label class="field"><span class="field__label field__label--sm">Kelish, dan</span>
+                <input class="input" type="time" name="cin" [(ngModel)]="d.checkInTime" /></label>
+              <label class="field"><span class="field__label field__label--sm">Ketish, gacha</span>
+                <input class="input" type="time" name="cout" [(ngModel)]="d.checkOutTime" /></label>
+            </div>
+            <label class="field lf__grow">
+              <span class="field__label field__label--sm">Qoidalar (har biri yangi qatorda)</span>
+              <textarea class="input lf__area" name="rules" rows="4" [(ngModel)]="d.rulesText"></textarea>
+            </label>
+          </div>
         </section>
 
         @if (tried() && problems().length) {
@@ -249,45 +309,152 @@ function emptyDraft(): Draft {
 
         <div class="lf__actions">
           <a class="btn btn--outline" routerLink="/host">Bekor qilish</a>
-          <button type="submit" class="btn btn--primary" [disabled]="busy() || (needsOffer() && !offer())">
-            {{ busy() ? 'Saqlanmoqda…' : !editing() ? 'Tekshiruvga yuborish' : existing()?.status === 'rejected' ? 'Qayta yuborish' : 'Saqlash' }}
-          </button>
+          <button type="submit" class="btn btn--primary" [disabled]="busy() || (needsOffer() && !offer())">{{ submitLabel() }}</button>
         </div>
       </form>
+
+        <aside class="lf-preview" aria-label="E’lon ko‘rinishi">
+          <p class="lf-preview__title">Mehmonlar shunday ko‘radi</p>
+          <div class="lf-preview__card">
+            <div class="lf-preview__img">
+              @if (d.photos[0]; as p) { <img [src]="p" alt="" /> } @else { <span><app-icon name="home" [size]="28" /></span> }
+              <span class="photo-tag">{{ typeLabel() }}</span>
+            </div>
+            <div class="lf-preview__body">
+              <strong class="lf-preview__name">{{ d.name.trim() || 'Dacha nomi' }}</strong>
+              <span class="meta">{{ placeLabel() }}</span>
+              <span class="meta">{{ d.maxGuests }} kishigacha · {{ d.bedrooms }} yotoqxona · {{ d.areaM2 }} m²</span>
+              @if (d.amenities.length) {
+                <span class="lf-preview__tags">
+                  @for (a of d.amenities.slice(0, 3); track a) { <span class="tag">{{ labels[a] }}</span> }
+                  @if (d.amenities.length > 3) { <span class="tag">+{{ d.amenities.length - 3 }}</span> }
+                </span>
+              }
+              <span><strong>{{ fmt(d.pricePerNight) }}</strong><span class="muted"> / kecha</span></span>
+            </div>
+          </div>
+          <ul class="lf-preview__checks">
+            @for (s of steps(); track s.id) {
+              <li [class.is-done]="s.done"><app-icon [name]="s.done ? 'check' : 'info'" [size]="15" /> {{ s.done ? s.title : s.todo }}</li>
+            }
+          </ul>
+          <button type="submit" form="lf" class="btn btn--primary lf-preview__submit" [disabled]="busy() || (needsOffer() && !offer())">{{ submitLabel() }}</button>
+          <p class="meta">Yuborilgach jamoa 24 soat ichida tekshiradi va e’lon saytda chiqadi.</p>
+        </aside>
+      </div>
       }
     </main>
   `,
   styles: `
-    .page-head .muted { margin: 6px 0 0; }
+    .lf-page { max-width: 1440px; }
+    .lf-page__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; }
+    .lf-page__head .muted { margin: 6px 0 0; }
+    .lf-progress { display: flex; flex-direction: column; gap: 8px; min-width: 220px; flex: 0 1 300px; }
+    .lf-progress__label { font-size: 14px; color: var(--muted); }
+    .lf-progress__label strong { color: var(--text); font-weight: 600; }
+    .lf-progress__track { height: 8px; border-radius: 99px; background: var(--border); overflow: hidden; }
+    .lf-progress__track span { display: block; height: 100%; border-radius: inherit; background: #ffd21f; transition: width 0.3s; }
+
+    .lf-layout { display: grid; gap: 24px; margin-top: 22px; align-items: start; }
+    .lf-nav, .lf-preview { display: none; }
+
+    .lf { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
     .lf__offer { margin-top: 4px; }
-    .lf { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
-    .lf__card { background: var(--surface); border-radius: var(--r-card); padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+    .lf__card { background: var(--surface); border-radius: var(--r-card); padding: 18px; display: flex; flex-direction: column; gap: 16px;
+      scroll-margin-top: 96px; }
     .lf__card .section__title, .lf__card .meta { margin: 0; }
+    .lf__head { display: flex; gap: 14px; align-items: flex-start; }
+    .lf__head .meta { margin-top: 4px; }
+    .lf__num { flex-shrink: 0; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+      background: var(--soft); font-weight: 600; font-size: 14px; }
+    .lf__num.is-done { background: #ffd21f; color: #141414; }
+    .lf__row { display: flex; flex-direction: column; gap: 14px; }
+    .lf__place { display: flex; flex-direction: column; gap: 14px; }
+    .lf__grow { flex: 1; min-width: 0; }
     .lf__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .lf__half { max-width: calc(50% - 6px); }
     .lf__area { height: auto; min-height: 96px; padding: 12px 18px; border-radius: 22px; resize: vertical; line-height: 1.45; }
-    .lf__map { height: 280px; margin-top: 4px; }
+    .lf__count { text-align: right; }
+    .lf__map { height: 300px; margin-top: 4px; }
     .lf__map-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
-    .lf__map-row .btn { flex-shrink: 0; }
+    .lf__map-row .meta { display: inline-flex; align-items: center; gap: 6px; }
+    .lf__map-row .btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; }
     .lf__photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     .lf__photo { position: relative; aspect-ratio: 1; border-radius: var(--r-thumb); overflow: hidden; background: var(--soft); }
+    .lf__photo--cover { grid-column: span 2; grid-row: span 2; }
     .lf__photo img { width: 100%; height: 100%; object-fit: cover; }
-    .lf__photo .photo-tag { top: 6px; left: 6px; font-size: 11.5px; padding: 2px 8px; }
+    .lf__photo .photo-tag { top: 8px; left: 8px; font-size: 11.5px; padding: 2px 8px; }
     .lf__photo-actions { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 6px; z-index: 2; }
     .lf__photo-actions .icon-btn { width: 32px; height: 32px; }
-    .lf__add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; aspect-ratio: 1;
-      border: 1.5px dashed var(--border); border-radius: var(--r-thumb); color: var(--muted); font-size: 13px; cursor: pointer; text-align: center; }
+    .lf__add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 100%; min-height: 100%;
+      aspect-ratio: 1; padding: 12px; border: 1.5px dashed var(--border); border-radius: var(--r-thumb); color: var(--muted); font-size: 13px;
+      cursor: pointer; text-align: center; transition: border-color 0.15s, background 0.15s; }
+    .lf__add:hover { border-color: var(--text); background: var(--soft); }
+    .lf__add strong { color: var(--text); font-weight: 500; }
+    .lf__add-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--soft); color: var(--text); }
     .lf__add:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .lf__payout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; border-radius: 18px; overflow: hidden; background: var(--border); }
+    .lf__payout > div { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; background: var(--soft); }
+    .lf__payout strong { font-weight: 600; font-size: 15px; white-space: nowrap; }
+    .lf__payout-total { background: #141414 !important; }
+    .lf__payout-total .meta { color: rgb(255 255 255 / 0.7); }
+    .lf__payout-total strong { color: #ffd21f; }
+    .lf__amen { display: grid; gap: 4px 28px; }
+    .lf__amen .lf__group { margin-top: 10px; }
     .lf__problems { margin: 0; padding: 14px 18px 14px 34px; list-style: disc; border-radius: 22px; background: var(--surface);
       color: var(--accent); display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
     .lf__actions { display: flex; gap: 10px; }
     .lf__actions .btn { flex: 1; }
-    @media (min-width: 960px) {
-      .lf__card { padding: 24px; }
+
+    @media (max-width: 599.98px) {
+      .lf__payout { grid-template-columns: 1fr; }
+    }
+    @media (min-width: 760px) {
+      .lf__card { padding: 26px 28px; }
+      .lf__row { flex-direction: row; align-items: flex-end; gap: 20px; }
+      .lf__row--top { align-items: flex-start; }
+      .lf__times { flex: 0 0 300px; }
       .lf__photos { grid-template-columns: repeat(4, 1fr); }
+      .lf__grid--4 { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+      .lf__place { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 320px); gap: 20px; align-items: end; }
+      .lf__grid--5 { grid-template-columns: repeat(5, 1fr); }
+      .lf__amen { grid-template-columns: 1fr 1fr; }
+      .lf__map { height: 380px; }
       .lf__actions { justify-content: flex-end; }
       .lf__actions .btn { flex: 0 0 auto; }
     }
+    @media (min-width: 1080px) {
+      .lf-layout { grid-template-columns: minmax(0, 1fr) 320px; }
+      .lf-preview { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 96px; }
+      .lf__actions { display: none; }
+    }
+    @media (min-width: 1280px) {
+      .lf-layout { grid-template-columns: 190px minmax(0, 1fr) 330px; gap: 32px; }
+      .lf-nav { display: block; position: sticky; top: 96px; }
+      .lf__photos { grid-template-columns: repeat(5, 1fr); }
+    }
+    .lf-nav ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+    .lf-nav__item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 14px;
+      background: none; color: var(--muted); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
+    .lf-nav__item:hover { background: var(--surface); color: var(--text); }
+    .lf-nav__item.is-done { color: var(--text); }
+    .lf-nav__num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface);
+      font-size: 12.5px; font-weight: 600; flex-shrink: 0; border: 1px solid var(--border); }
+    .lf-nav__item.is-done .lf-nav__num { background: #ffd21f; border-color: #ffd21f; color: #141414; }
+    .lf-preview__title { margin: 0; font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .lf-preview__card { background: var(--surface); border-radius: var(--r-card); overflow: hidden; box-shadow: 0 8px 28px rgb(0 0 0 / 0.07); }
+    .lf-preview__img { position: relative; aspect-ratio: 4 / 3; background: var(--soft); display: grid; place-items: center; color: var(--muted); }
+    .lf-preview__img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .lf-preview__img .photo-tag { top: 10px; left: 10px; }
+    .lf-preview__body { display: flex; flex-direction: column; gap: 5px; padding: 14px 16px 16px; }
+    .lf-preview__name { font-weight: 500; font-size: 16.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lf-preview__body .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lf-preview__tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+    .lf-preview__checks { list-style: none; margin: 0; padding: 14px 16px; background: var(--surface); border-radius: 20px;
+      display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
+    .lf-preview__checks li { display: flex; align-items: center; gap: 8px; color: var(--accent); }
+    .lf-preview__checks li.is-done { color: var(--muted); }
+    .lf-preview__submit { width: 100%; }
+    .lf-preview > .meta { margin: 0; text-align: center; }
   `,
 })
 export class ListingForm {
@@ -324,6 +491,51 @@ export class ListingForm {
   protected tried = signal(false);
   protected error = signal('');
   private filledFrom: string | null = null;
+
+  /** Which sections are filled in well enough to publish. */
+  protected done = computed(() => {
+    this.rev();
+    const d = this.d;
+    return {
+      main: d.name.trim().length >= 3,
+      place: d.village.trim().length >= 2 && !!this.loc(),
+      photos: d.photos.length >= MIN_PHOTOS,
+      price: d.pricePerNight >= 100_000 && d.weekendPrice >= d.pricePerNight,
+      amen: d.amenities.length > 0,
+      desc: d.description.trim().length >= 40,
+    };
+  });
+  protected steps = computed(() => {
+    const k = this.done();
+    return [
+      { id: 'lf-main', title: 'Asosiy', done: k.main, todo: 'Nomini yozing' },
+      { id: 'lf-place', title: 'Joylashuv', done: k.place, todo: 'Qishloq va xaritadagi joy' },
+      { id: 'lf-photos', title: 'Rasmlar', done: k.photos, todo: `Kamida ${MIN_PHOTOS} ta rasm` },
+      { id: 'lf-size', title: 'Sig‘im', done: true, todo: '' },
+      { id: 'lf-price', title: 'Narx', done: k.price, todo: 'Narxlarni kiriting' },
+      { id: 'lf-amen', title: 'Qulayliklar', done: k.amen, todo: 'Qulayliklarni belgilang' },
+      { id: 'lf-desc', title: 'Tavsif', done: k.desc, todo: 'Tavsif, kamida 40 belgi' },
+      { id: 'lf-rules', title: 'Qoidalar', done: true, todo: '' },
+    ];
+  });
+  protected progress = computed(() => {
+    const s = this.steps();
+    return Math.round((s.filter((x) => x.done).length / s.length) * 100);
+  });
+  protected typeLabel = computed(() => (this.rev(), this.types.find((t) => t.id === this.d.type)?.label ?? ''));
+  protected placeLabel = computed(() => {
+    this.rev();
+    const region = REGION_NAMES[this.d.region];
+    const v = this.d.village.trim();
+    return v ? `${v}, ${region}` : region;
+  });
+  protected submitLabel = computed(() =>
+    this.busy() ? 'Saqlanmoqda…' : !this.editing() ? 'Tekshiruvga yuborish' : this.existing()?.status === 'rejected' ? 'Qayta yuborish' : 'Saqlash',
+  );
+
+  goTo(id: string) {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   protected payout = computed(() => (this.rev(), Math.round(this.d.pricePerNight * 0.9)));
   protected problems = computed(() => {
