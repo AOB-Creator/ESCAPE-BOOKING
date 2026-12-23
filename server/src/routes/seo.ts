@@ -2,7 +2,8 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { REGION_NAMES } from '../../../src/app/core/data/mock-data';
 import { fuzzPoint } from '../../../src/app/core/geo';
-import type { Dacha } from '../../../src/app/core/models';
+import type { Dacha, RegionId } from '../../../src/app/core/models';
+import { regionJsonLd, regionMeta, regionPage } from '../../../src/app/core/region-guides';
 import { PageSeo, absolute, dachaSeo } from '../../../src/app/core/seo';
 import { formatSum } from '../../../src/app/core/util/format';
 import { dachas } from '../db/schema';
@@ -108,6 +109,33 @@ export async function seoRoutes(app: FastifyInstance) {
     ];
     reply.type('application/xml; charset=utf-8').header('Cache-Control', 'public, max-age=3600');
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+  });
+
+  /** /results?region=chimyon: the region's copy, figures, questions and listings. */
+  app.get<{ Params: { id: string } }>('/region/:id', async (req, reply) => {
+    const html = await indexHtml();
+    reply.type('text/html; charset=utf-8').header('Cache-Control', 'no-cache');
+    const id = req.params.id as RegionId;
+    if (!Object.hasOwn(REGION_NAMES, id)) {
+      reply.code(404);
+      return renderPage(html, { title: 'Hudud topilmadi · Escape', description: 'Bunday hudud yo‘q.', url: `${origin}/results` }, '', true);
+    }
+    const rows = await db.select().from(dachas).where(eq(dachas.status, 'published')).orderBy(dachas.createdAt);
+    const all = rows.map(toDacha);
+    const page = regionPage(id, all);
+    const url = `${origin}/results?region=${id}`;
+    const list = all
+      .filter((d) => d.region === id)
+      .map((d) => `<li><a href="/dacha/${esc(d.id)}">${esc(d.name)}</a> — ${esc(d.village)}, ${d.maxGuests} kishigacha, kechasi ${esc(formatSum(d.pricePerNight))} dan</li>`)
+      .join('');
+    const body =
+      `<main><h1>${esc(page.guide.h1)}</h1><p>${esc(page.guide.lead)}</p>` +
+      (list ? `<h2>E’lonlar</h2><ul>${list}</ul>` : '') +
+      page.guide.highlights.map((h) => `<h3>${esc(h.title)}</h3><p>${esc(h.text)}</p>`).join('') +
+      `<h2>Qachon borish kerak</h2><p>${esc(page.guide.season)}</p><h2>Yo‘l</h2><p>${esc(page.guide.road)}</p>` +
+      `<h2>Ko‘p beriladigan savollar</h2>${page.faq.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')}</main>`;
+    const image = absolute(origin, all.find((d) => d.region === id)?.photos[0] ?? '/icon-512.png');
+    return renderPage(html, { ...regionMeta(page), url, image, jsonLd: regionJsonLd(page, all, origin) }, body);
   });
 
   app.get<{ Params: { id: string } }>('/dacha/:id', async (req, reply) => {

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AMENITY_LABELS, DACHA_TYPES, PHOTOS, REGIONS } from '../core/data/mock-data';
-import { AmenityId, Dacha, DachaType, Region, RegionId } from '../core/models';
+import { AmenityId, Dacha, DachaType, RegionId } from '../core/models';
 import { DachaMap } from '../shared/dacha-map';
 import { AuthStore } from '../core/state/auth.store';
 import { BookingStore } from '../core/state/booking.store';
@@ -126,14 +126,14 @@ type Sort = 'location' | 'price' | 'rating' | 'reviews';
         <ul class="h-scroll h-scroll--grid-5">
           @for (city of cities; track city.id) {
             <li>
-              <button type="button" class="city-card" (click)="openCity(city)">
+              <a class="city-card" [routerLink]="['/results']" [queryParams]="{ region: city.id }" [attr.aria-label]="city.name + 'dagi dachalar'">
                 <img [src]="city.photo" alt="" loading="lazy" />
                 <span class="photo-tag">{{ city.fromTashkentKm }} km</span>
                 <span class="city-card__text">
                   <span class="city-card__name">{{ city.name }}</span>
                   <span class="city-card__dates">{{ countIn(city.id) }} ta dacha</span>
                 </span>
-              </button>
+              </a>
             </li>
           }
         </ul>
@@ -257,8 +257,4 @@ export class Home {
     this.router.navigateByUrl('/results');
   }
 
-  openCity(city: Region) {
-    this.dachas.search({ ...this.c(), query: city.name });
-    this.router.navigateByUrl('/results');
-  }
 }

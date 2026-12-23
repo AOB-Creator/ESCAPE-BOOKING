@@ -1,5 +1,6 @@
 import { AMENITY_LABELS, DACHA_TYPES, REGION_NAMES } from './data/mock-data';
 import { Dacha } from './models';
+import { PROVINCE } from './region-guides';
 import { formatSum } from './util/format';
 
 export const SITE_NAME = 'Escape';
@@ -43,7 +44,7 @@ export function dachaSeo(d: Dacha, origin: string): PageSeo {
     description: clip(d.description, 500),
     url,
     image: images,
-    address: { '@type': 'PostalAddress', addressLocality: d.village || region, addressRegion: 'Toshkent viloyati', addressCountry: 'UZ' },
+    address: { '@type': 'PostalAddress', addressLocality: d.village || region, addressRegion: PROVINCE[d.region], addressCountry: 'UZ' },
     priceRange: `${formatSum(d.pricePerNight)} – ${formatSum(Math.max(d.pricePerNight, d.weekendPrice))}`,
     currenciesAccepted: 'UZS',
     paymentAccepted: 'Payme, Click, Uzum, Bank kartasi',

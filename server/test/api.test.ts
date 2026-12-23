@@ -607,6 +607,17 @@ describe('search engines and link previews', () => {
     assert.equal(ld[0].geo.latitude, d.location.lat, 'the public, rounded point only');
     assert.ok(r.body.includes(`<h1>${d.name.replace(/&/g, '&amp;')}</h1>`) || r.body.includes('<h1>'));
 
+    const region = await app.inject('/api/seo/region/chimyon');
+    assert.equal(region.statusCode, 200);
+    assert.match(region.body, /<h1>Chimyondagi dachalar<\/h1>/);
+    assert.match(region.body, /<title>Chimyondagi dachalar — \d+ ta e’lon/);
+    assert.ok(region.body.includes('<link rel="canonical" href="https://escape.test/results?region=chimyon" />'));
+    const rld = JSON.parse(region.body.match(/id="seo-ld">([\s\S]*?)<\/script>/)![1]);
+    assert.deepEqual(rld.map((x: { '@type': string }) => x['@type']), ['BreadcrumbList', 'ItemList', 'FAQPage']);
+    assert.ok(rld[1].itemListElement.length > 0);
+    assert.equal((await app.inject('/api/seo/region/toshkent')).statusCode, 404);
+    assert.equal((await app.inject('/api/seo/region/__proto__')).statusCode, 404);
+
     const missing = await app.inject('/api/seo/dacha/00000000-0000-0000-0000-000000000000');
     assert.equal(missing.statusCode, 404);
     assert.match(missing.body, /noindex/);

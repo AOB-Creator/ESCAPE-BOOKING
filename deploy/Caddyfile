@@ -33,6 +33,14 @@
 		rewrite * /api/seo{path}
 		reverse_proxy api:3000
 	}
+	@region {
+		path /results
+		query region=*
+	}
+	handle @region {
+		rewrite * /api/seo/region/{query.region}
+		reverse_proxy api:3000
+	}
 
 	# The site. Hashed files are cached for a year; index.html never is.
 	handle {
@@ -47,7 +55,7 @@
 
 	# If the API cannot be reached, a dacha link still opens the app.
 	handle_errors {
-		@dacha path /dacha/* /api/seo/dacha/*
+		@dacha path /dacha/* /api/seo/dacha/* /api/seo/region/*
 		handle @dacha {
 			root * /srv
 			rewrite * /index.html

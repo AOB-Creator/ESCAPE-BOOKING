@@ -4,6 +4,8 @@ import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Dacha, RegionId, SearchCriteria } from '../core/models';
 import { SeoStore } from '../core/state/seo.store';
+import { regionJsonLd, regionMeta, regionPage } from '../core/region-guides';
+import { RegionIntro, RegionMore } from './region-guide';
 import { DachaStore, defaultCriteria, guestsOf, stayQuote } from '../core/state/dacha.store';
 import { AMENITY_LABELS, REGION_NAMES } from '../core/data/mock-data';
 import { DachaCard } from '../shared/dacha-card';
@@ -15,7 +17,7 @@ import { SearchSheet } from './search-sheet';
 
 @Component({
   selector: 'app-results',
-  imports: [FormsModule, RouterLink, DachaCard, DachaMap, Icon, RangePipe, SumPipe, SearchFilters, SearchSheet],
+  imports: [FormsModule, RouterLink, RegionIntro, RegionMore, DachaCard, DachaMap, Icon, RangePipe, SumPipe, SearchFilters, SearchSheet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs" [class.page--map]="isMap()">
@@ -24,7 +26,11 @@ import { SearchSheet } from './search-sheet';
           <app-icon name="chevron-left" [size]="22" />
         </button>
         <div class="topbar__title">
-          <h1 class="h3">{{ title() }}</h1>
+          @if (regionInfo()) {
+            <p class="h3">{{ title() }}</p>
+          } @else {
+            <h1 class="h3">{{ title() }}</h1>
+          }
           <p class="meta">{{ c().checkIn | range: c().checkOut }} · {{ guests() }} mehmon · {{ store.results().length }} ta bo‘sh dacha</p>
         </div>
         <div class="view-switch only-desktop" role="radiogroup" aria-label="Ko‘rinish">
@@ -102,6 +108,9 @@ import { SearchSheet } from './search-sheet';
         </aside>
 
         <div class="results-main">
+          @if (!isMap() && regionInfo(); as rp) {
+            <app-region-intro [page]="rp" />
+          }
           @if (store.results().length) {
             <ul class="v-list v-list--grid">
               @for (h of store.results(); track h.id) {
@@ -130,6 +139,9 @@ import { SearchSheet } from './search-sheet';
               </ul>
             </section>
           }
+          @if (!isMap() && regionInfo(); as rp) {
+            <app-region-more [page]="rp" />
+          }
         </div>
       </div>
     </main>
@@ -149,6 +161,12 @@ export class Results {
   /** ?region=chimyon: a region page that search engines can index. */
   readonly region = input<string>();
   private seo = inject(SeoStore);
+  /** Copy and figures for a region page; only while the search still is that region. */
+  protected regionInfo = computed(() => {
+    const id = this.region() as RegionId | undefined;
+    if (!id || !REGION_NAMES[id] || this.c().query !== REGION_NAMES[id]) return null;
+    return regionPage(id, this.store.dachas());
+  });
   protected isMap = computed(() => this.view() === 'map');
   protected selected = signal<string | null>(null);
   protected mapDachas = computed(() => [...this.store.results(), ...this.store.taken()]);
@@ -189,14 +207,11 @@ export class Results {
       const id = this.region() as RegionId | undefined;
       const name = id && REGION_NAMES[id];
       if (!name) return;
-      const count = this.store.dachas().filter((d) => d.region === id).length;
+      const page = this.regionInfo();
+      const all = this.store.dachas();
       untracked(() => {
         if (this.c().query !== name) this.store.patch({ query: name });
-        this.seo.set({
-          title: `${name} dachalari — narxlar va onlayn bron · Escape`,
-          description: `${name}dagi ${count ? count + ' ta ' : ''}dacha: basseyn, sauna, mangal, katta hovli. Narxlar so‘mda, xaritada joylashuvi, onlayn bron va to‘lov.`,
-          url: `${this.seo.origin}/results?region=${id}`,
-        });
+        if (page) this.seo.set({ ...regionMeta(page), url: `${this.seo.origin}/results?region=${id}`, jsonLd: regionJsonLd(page, all, this.seo.origin) });
       });
     });
     // A pin was clicked: bring its card into view in the side list (desktop).
