@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { RegionId } from '../../../src/app/core/models';
 import { z } from 'zod';
+import { PROBLEM_DAYS_AFTER, PROBLEM_KINDS, PROBLEM_TEXT_MIN, type ProblemKind } from '../../../src/app/core/arrival';
 import { MAX_REVIEW_TEXT, REVIEW_WINDOW_DAYS, addToAggregate } from '../../../src/app/core/reviews';
 import { addDays, todayIso } from '../../../src/app/core/util/format';
 import { bookings, dachas, favorites, reviews } from '../db/schema';
@@ -89,6 +90,27 @@ export async function guestRoutes(app: FastifyInstance) {
     const [b] = await db.select().from(bookings).where(eq(bookings.id, req.params.id));
     if (!b || b.userId !== req.session!.userId) throw notFound('Bron topilmadi');
     return cancelBooking(db, payments, b.id, 'guest');
+  });
+
+  /** "Muammo bor": from check-in day until a day after check-out. Freezes the host's payout. */
+  app.post<{ Params: { id: string } }>('/bookings/:id/problem', async (req) => {
+    const input = z
+      .object({ kind: z.enum(Object.keys(PROBLEM_KINDS) as [ProblemKind, ...ProblemKind[]]), text: z.string().trim().min(PROBLEM_TEXT_MIN).max(1000) })
+      .parse(req.body);
+    const [b] = await db.select().from(bookings).where(eq(bookings.id, req.params.id));
+    if (!b || b.userId !== req.session!.userId) throw notFound('Bron topilmadi');
+    if (b.status !== 'pending' && b.status !== 'completed') throw badRequest('Bu bron bo‘yicha murojaat qilib bo‘lmaydi');
+    const today = todayIso();
+    if (!config.demo && b.checkIn > today) throw badRequest('Murojaatni kelish kunidan boshlab yuborish mumkin. Oldinroq bo‘lsa, bronni bekor qiling');
+    if (b.checkOut < addDays(today, -PROBLEM_DAYS_AFTER)) throw badRequest('Murojaat muddati o‘tgan');
+    if (b.problemAt) throw conflict('Murojaatingiz allaqachon qabul qilingan');
+    if (b.status === 'completed') throw badRequest('Uy egasi kelish kodingiz bilan tasdiqlagan. Escape’ga to‘g‘ridan-to‘g‘ri yozing');
+    const [saved] = await db
+      .update(bookings)
+      .set({ problemKind: input.kind, problemText: input.text, problemAt: new Date() })
+      .where(eq(bookings.id, b.id))
+      .returning();
+    return toBooking(saved);
   });
 
   /** Demo only: the guest marks their own arrival. */

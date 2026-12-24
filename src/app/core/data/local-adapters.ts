@@ -27,7 +27,7 @@ import { guestCancelQuote, hostCancelQuote } from '../cancellation';
 import { COMMISSION, hostPayout, cleanDeals } from '../pricing';
 import { isFree, stayQuote } from '../pricing';
 import { addDays, parseIso, todayIso, uid } from '../util/format';
-import { ARRIVAL_CODE_TRIES } from '../arrival';
+import { ARRIVAL_CODE_TRIES, PROBLEM_TEXT_MIN, type ProblemKind } from '../arrival';
 import { DACHAS } from './mock-data';
 import { SpinLimits, drawPrize, segmentFor, spinBudget } from '../prize-wheel';
 import {
@@ -276,7 +276,7 @@ export class LocalBookingRepository extends BookingRepository {
     const list = read<Booking[]>('bookings.' + userId, []);
     let changed = false;
     const next = list.map((b) => {
-      if (b.status !== 'pending' || (b.checkIn > todayIso() && !arrived.includes(b.id))) return b;
+      if (b.status !== 'pending' || (b.checkIn > todayIso() && !arrived.includes(b.id)) || (problemOpen(b) && !arrived.includes(b.id))) return b;
       changed = true;
       creditPoints(userId, b.id);
       return { ...b, status: 'completed' as const };
@@ -297,6 +297,15 @@ export class LocalBookingRepository extends BookingRepository {
         ...(b.status === 'completed' ? { reviewed: reviewed.has(b.id) } : {}),
       };
     });
+  }
+
+  async reportProblem(b: Booking, kind: ProblemKind, text: string) {
+    await latency(400);
+    if (text.trim().length < PROBLEM_TEXT_MIN) throw new Error('Muammoni batafsilroq yozing');
+    const stored = allBookings().find((x) => x.id === b.id);
+    if (!stored || stored.status !== 'pending') throw new Error('Bu bron bo‘yicha murojaat qilib bo‘lmaydi');
+    if (stored.problem) throw new Error('Murojaatingiz allaqachon qabul qilingan');
+    return patchStored(b.id, (x) => ({ ...x, problem: { kind, text: text.trim(), at: new Date().toISOString() } }))!;
   }
 
   async review(b: Booking, input: ReviewInput) {
@@ -386,7 +395,24 @@ export class LocalBookingRepository extends BookingRepository {
 }
 
 /** Marks a stored booking cancelled and drops its pending points (demo; no money moves). */
-function cancelStored(bookingId: string, by: 'guest' | 'host', refund: number, reason?: string): CancelResult {
+/** Rewrites one stored booking wherever it lives (demo). */
+function patchStored(bookingId: string, fn: (b: Booking) => Booking): Booking | null {
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i)?.slice(PREFIX.length);
+    if (!key?.startsWith('bookings.')) continue;
+    const list = read<Booking[]>(key, []);
+    const b = list.find((x) => x.id === bookingId);
+    if (!b) continue;
+    const next = fn(b);
+    write(key, list.map((x) => (x.id === bookingId ? next : x)));
+    return next;
+  }
+  return null;
+}
+
+const problemOpen = (b: Booking) => !!b.problem && !b.problem.resolution;
+
+function cancelStored(bookingId: string, by: 'guest' | 'host' | 'admin', refund: number, reason?: string): CancelResult {
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i)?.slice(PREFIX.length);
     if (!key?.startsWith('bookings.')) continue;
@@ -508,6 +534,7 @@ export class LocalHostRepository extends HostRepository {
     await latency(300);
     const b = allBookings().find((x) => x.id === bookingId);
     if (!b || b.status !== 'pending') throw new Error('Bron faol emas');
+    if (problemOpen(b)) throw new Error('Mehmon muammo bildirgan. Escape operatori tekshirmoqda, to‘lov qarordan keyin o‘tadi');
     const key = 'arrivalTries.' + bookingId;
     const tries = read<number>(key, 0);
     const locked = 'Kod ko‘p marta noto‘g‘ri kiritildi. Escape operatori bilan bog‘laning';
@@ -588,6 +615,18 @@ export class LocalAdminRepository extends AdminRepository {
 
   async reject(id: string, reason: string) {
     this.change(id, (d) => ({ ...d, status: 'rejected', rejectReason: reason }));
+  }
+
+  async resolveProblem(bookingId: string, decision: 'released' | 'refunded', note: string) {
+    await latency(300);
+    const b = allBookings().find((x) => x.id === bookingId);
+    if (!b?.problem || b.problem.resolution || b.status !== 'pending') throw new Error('Ochiq murojaat yo‘q');
+    patchStored(bookingId, (x) => ({ ...x, problem: { ...x.problem!, resolution: decision } }));
+    if (decision === 'refunded') cancelStored(bookingId, 'admin', b.paid, note);
+    else {
+      write('demoCheckedIn', [...new Set([...arrivedIds(), bookingId])]);
+      setPrizeStatus(bookingId, 'delivered');
+    }
   }
 
   async bookings(): Promise<AdminBooking[]> {

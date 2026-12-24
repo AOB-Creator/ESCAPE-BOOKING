@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { and, eq, gt, gte, inArray, lt, lte, ne, or, type SQL } from 'drizzle-orm';
+import { and, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, type SQL } from 'drizzle-orm';
 import type { Booking, DateRange, PaymentMethod } from '../../../src/app/core/models';
 import { priceBreakdown } from '../../../src/app/core/loyalty';
 import { guestCancelQuote, hostCancelQuote } from '../../../src/app/core/cancellation';
@@ -381,6 +381,9 @@ export async function releaseSplits(db: Db, provider: PaymentProvider, bookingId
 }
 
 /** Guest arrived: booking completes, points are credited, the host is paid. */
+/** No problem reported, or Escape already resolved it. */
+export const openProblemFree = () => or(isNull(bookings.problemAt), isNotNull(bookings.problemResolution))!;
+
 /** Random 4-digit code, leading zeros kept. */
 export function newArrivalCode() {
   return String(randomInt(0, 10_000)).padStart(4, '0');
@@ -408,7 +411,7 @@ export async function completeFinishedStays(db: Db, provider: PaymentProvider) {
   const due = await db
     .select({ id: bookings.id })
     .from(bookings)
-    .where(and(eq(bookings.status, 'pending'), lte(bookings.checkOut, todayIso())));
+    .where(and(eq(bookings.status, 'pending'), lte(bookings.checkOut, todayIso()), openProblemFree()));
   for (const b of due) await completeBooking(db, provider, b.id);
   const retry = await db
     .selectDistinct({ id: payments.bookingId })

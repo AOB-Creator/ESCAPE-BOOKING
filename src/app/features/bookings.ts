@@ -6,6 +6,8 @@ import { REGION_NAMES } from '../core/data/mock-data';
 import { navigatorLinks } from '../core/geo';
 import { guestCancelQuote, policyTimeline } from '../core/cancellation';
 import { Booking, RatingBreakdown } from '../core/models';
+import { PROBLEM_KINDS, PROBLEM_TEXT_MIN, type ProblemKind } from '../core/arrival';
+import { environment } from '../../environments/environment';
 import { MAX_REVIEW_TEXT, RATING_KEYS, RATING_LABELS, REVIEW_WINDOW_DAYS } from '../core/reviews';
 import { AuthStore } from '../core/state/auth.store';
 import { ToastStore } from '../core/state/toast.store';
@@ -65,6 +67,9 @@ import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
                     @if (b.checkIn > today) {
                       <button type="button" class="link-btn meta" (click)="askCancel(b)">Bekor qilish</button>
                     }
+                    @if (canReport(b)) {
+                      <button type="button" class="link-btn meta booking__problem-btn" (click)="askProblem(b)">Muammo bor</button>
+                    }
                     <button type="button" class="link-btn meta" (click)="store.demoCheckIn(b)"
                       title="Prototip: uy egasi kelganingizni tasdiqlashini taqlid qiladi">Demo: yetib keldim</button>
                   </span>
@@ -109,7 +114,22 @@ import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
                   </a>
                 </div>
               }
-              @if (b.arrivalCode) {
+              @if (b.problem; as p) {
+                <div class="problem-note" [class.is-done]="!!p.resolution">
+                  <app-icon [name]="p.resolution ? 'check' : 'info'" [size]="16" />
+                  <span>
+                    @if (!p.resolution) {
+                      <strong>Murojaatingiz qabul qilindi:</strong> {{ problemLabel(p.kind) }}. Uy egasiga pul o‘tkazilmaydi.
+                      Escape 3 ish kuni ichida qaror qabul qiladi va siz bilan bog‘lanadi.
+                    } @else if (p.resolution === 'refunded') {
+                      <strong>Murojaat ko‘rib chiqildi:</strong> pulingiz to‘liq qaytariladi.
+                    } @else {
+                      <strong>Murojaat ko‘rib chiqildi:</strong> muammo tasdiqlanmadi, to‘lov uy egasiga o‘tkazildi.
+                    }
+                  </span>
+                </div>
+              }
+              @if (b.arrivalCode && !b.problem) {
                 <div class="arr-code">
                   <span class="arr-code__digits" aria-label="Kelish kodi">{{ b.arrivalCode }}</span>
                   <span class="arr-code__text"><strong>Kelish kodi.</strong> Uyga kirib, hammasi e’londagidek bo‘lsa, kodni uy egasiga ayting.
@@ -175,6 +195,36 @@ import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
         <button type="button" class="btn btn--primary" [disabled]="reviewBusy() || !scoresDone()" (click)="sendReview()">
           {{ reviewBusy() ? 'Yuborilmoqda…' : 'Yuborish' }}
         </button>
+      </div>
+    </app-bottom-sheet>
+
+    <app-bottom-sheet [(open)]="problemOpen" title="Muammo bor" label="Muammo haqida xabar berish">
+      @if (problemFor(); as b) {
+        <div class="stack">
+          <p>{{ dacha(b)?.name ?? b.stay?.name }} · {{ b.checkIn | range: b.checkOut }}</p>
+          <p class="meta">Murojaatdan keyin uy egasiga pul o‘tkazilmaydi. Escape ikkala tomonni eshitib, 3 ish kuni ichida
+            pulni qaytarish yoki muqobil dacha haqida qaror qabul qiladi. Kelish kodini uy egasiga bermang.</p>
+          <div class="problem-kinds" role="radiogroup" aria-label="Muammo turi">
+            @for (k of problemKinds; track k.id) {
+              <button type="button" role="radio" class="chip" [class.is-active]="problemKind() === k.id" [attr.aria-checked]="problemKind() === k.id"
+                (click)="problemKind.set(k.id)">{{ k.label }}</button>
+            }
+          </div>
+          <label class="field">
+            <span class="field__label">Nima bo‘ldi?</span>
+            <textarea class="input" rows="4" maxlength="1000" placeholder="Masalan: basseyn ishlamayapti, uy egasi yana 500 ming so‘rayapti"
+              [value]="problemText()" (input)="problemText.set($any($event.target).value)"></textarea>
+          </label>
+          <p class="meta">Rasm yoki videoni Escape operatori so‘raganda yuborasiz.</p>
+          @if (problemError()) {
+            <p class="error" role="alert">{{ problemError() }}</p>
+          }
+        </div>
+      }
+      <div sheet-footer class="sheet__footer">
+        <button type="button" class="btn btn--outline" (click)="problemOpen.set(false)">Yopish</button>
+        <button type="button" class="btn btn--primary" [disabled]="!problemKind() || problemText().trim().length < problemMin || problemBusy()"
+          (click)="sendProblem()">Yuborish</button>
       </div>
     </app-bottom-sheet>
 
@@ -330,6 +380,48 @@ export class Bookings {
       this.reviewError.set((err as Error).message);
     }
     this.reviewBusy.set(false);
+  }
+
+  protected readonly problemKinds = (Object.keys(PROBLEM_KINDS) as ProblemKind[]).map((id) => ({ id, label: PROBLEM_KINDS[id] }));
+  protected readonly problemMin = PROBLEM_TEXT_MIN;
+  protected problemOpen = signal(false);
+  protected problemFor = signal<Booking | null>(null);
+  protected problemKind = signal<ProblemKind | null>(null);
+  protected problemText = signal('');
+  protected problemError = signal('');
+  protected problemBusy = signal(false);
+
+  /** From check-in day (any time in the demo) while the stay is not confirmed. */
+  canReport(b: Booking) {
+    return b.status === 'pending' && !b.problem && (!environment.server || b.checkIn <= this.today);
+  }
+
+  problemLabel(kind: ProblemKind) {
+    return PROBLEM_KINDS[kind];
+  }
+
+  askProblem(b: Booking) {
+    this.problemFor.set(b);
+    this.problemKind.set(null);
+    this.problemText.set('');
+    this.problemError.set('');
+    this.problemOpen.set(true);
+  }
+
+  async sendProblem() {
+    const b = this.problemFor();
+    const kind = this.problemKind();
+    if (!b || !kind) return;
+    this.problemBusy.set(true);
+    this.problemError.set('');
+    try {
+      await this.store.reportProblem(b, kind, this.problemText().trim());
+      this.problemOpen.set(false);
+      this.toast.show('Murojaat yuborildi. To‘lov uy egasiga o‘tmaydi, Escape siz bilan bog‘lanadi');
+    } catch (err) {
+      this.problemError.set((err as Error).message);
+    }
+    this.problemBusy.set(false);
   }
 
   askCancel(b: Booking) {

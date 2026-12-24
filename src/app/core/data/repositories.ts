@@ -1,3 +1,4 @@
+import type { ProblemKind } from '../arrival';
 import {
   AdminAnalytics,
   AdminBooking,
@@ -104,6 +105,8 @@ export abstract class BookingRepository {
   abstract cancel(booking: Booking): Promise<CancelResult>;
   /** Review of a completed stay; once per booking. */
   abstract review(booking: Booking, input: ReviewInput): Promise<void>;
+  /** "Muammo bor": freezes the host's payout until Escape decides. */
+  abstract reportProblem(booking: Booking, kind: ProblemKind, text: string): Promise<Booking>;
 }
 
 export abstract class LoyaltyRepository {
@@ -124,5 +127,7 @@ export abstract class AdminRepository {
   /** Rejects a listing in review or takes a live one down; the host sees the reason. */
   abstract reject(id: string, reason: string): Promise<void>;
   abstract bookings(): Promise<AdminBooking[]>;
+  /** Decides a guest's report: pay the host as booked, or refund the guest in full. */
+  abstract resolveProblem(bookingId: string, decision: 'released' | 'refunded', note: string): Promise<void>;
   abstract analytics(days: number): Promise<AdminAnalytics>;
 }

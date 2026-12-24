@@ -52,6 +52,14 @@ export class AdminStore {
     await this.afterChange();
   }
 
+  /** Decides a guest's "Muammo bor" report, then reloads bookings and stats. */
+  async resolveProblem(bookingId: string, decision: 'released' | 'refunded', note: string) {
+    await this.repo.resolveProblem(bookingId, decision, note.trim());
+    const [b, s] = await Promise.all([this.repo.bookings(), this.repo.stats()]);
+    this.bookings.set(b);
+    this.stats.set(s);
+  }
+
   async reject(id: string, reason: string) {
     await this.repo.reject(id, reason.trim());
     await this.afterChange();

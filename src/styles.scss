@@ -3946,3 +3946,12 @@ li.is-hl > .dacha-card {
   border-radius: 12px; background: var(--surface, #fff); }
 .arr-code__text { font-size: 13px; line-height: 1.45; color: var(--muted); }
 .arr-code__text strong { color: var(--text); font-weight: 600; }
+
+/* Guest: "Muammo bor" */
+.booking__problem-btn { color: #b3261e; }
+.problem-note { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding: 12px 14px; border-radius: 16px;
+  background: #fdecea; color: #7a1c15; font-size: 13.5px; line-height: 1.45; }
+.problem-note app-icon { flex: none; margin-top: 2px; }
+.problem-note strong { font-weight: 600; }
+.problem-note.is-done { background: var(--soft); color: var(--text); }
+.problem-kinds { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -289,6 +289,10 @@ export class AdminOverview {
     const s = this.store.stats();
     const list = this.store.bookings();
     const out: Task[] = [];
+    const problems = list.filter((b) => b.booking.status === 'pending' && b.booking.problem && !b.booking.problem.resolution).length;
+    if (problems) {
+      out.push({ icon: 'info', tone: 'hot', tab: 'bookings', title: `${problems} ta mehmon “Muammo bor” dedi`, sub: 'To‘lov muzlatilgan. 3 ish kuni ichida qaror qabul qiling' });
+    }
     if (s?.listings.review) {
       out.push({ icon: 'clock', tone: 'hot', tab: 'review', title: `${s.listings.review} ta e’lon tekshiruvni kutmoqda`, sub: 'Tasdiqlang yoki sababini yozib rad eting' });
     }

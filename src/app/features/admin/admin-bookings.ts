@@ -1,14 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AdminBooking, BookingStatus } from '../../core/models';
 import { AdminStore } from '../../core/state/admin.store';
+import { PROBLEM_KINDS } from '../../core/arrival';
 import { formatPhone } from '../../core/util/format';
 import { Icon } from '../../shared/icon';
 import { RangePipe, SumPipe } from '../../shared/pipes';
 
-type Filter = 'all' | 'pending' | 'awaiting_payment' | 'completed' | 'cancelled';
+type Filter = 'all' | 'problem' | 'pending' | 'awaiting_payment' | 'completed' | 'cancelled';
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'Hammasi' },
+  { id: 'problem', label: 'Murojaatlar' },
   { id: 'pending', label: 'Kutilmoqda' },
   { id: 'awaiting_payment', label: 'To‘lov kutilmoqda' },
   { id: 'completed', label: 'Yakunlangan' },
@@ -91,6 +93,20 @@ const MON = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt
               } @else { <span>—</span> }
             </span>
             <span role="cell" class="ab-st"><span class="st" [class]="'st st--' + b.booking.status">{{ status[b.booking.status] }}</span></span>
+            @if (openProblem(b)) {
+              <div class="ab-problem" role="cell">
+                <p class="ab-problem__head"><app-icon name="info" [size]="16" /> <strong>Mehmon murojaati: {{ kindLabel(b) }}</strong>
+                  <span>· to‘lov muzlatilgan</span></p>
+                <p class="ab-problem__text">“{{ b.booking.problem!.text }}”</p>
+                <div class="ab-problem__act">
+                  <input class="input" maxlength="300" placeholder="Qaror sababi (mehmon va uy egasi ko‘radi)"
+                    [value]="notes()[b.booking.id] ?? ''" (input)="setNote(b.booking.id, $any($event.target).value)" />
+                  <button type="button" class="btn btn--primary btn--sm" [disabled]="busy() === b.booking.id" (click)="resolve(b, 'refunded')">Mehmonga qaytarish</button>
+                  <button type="button" class="btn btn--outline btn--sm" [disabled]="busy() === b.booking.id" (click)="resolve(b, 'released')">Uy egasiga o‘tkazish</button>
+                </div>
+                @if (errors()[b.booking.id]) { <p class="ab-problem__err" role="alert">{{ errors()[b.booking.id] }}</p> }
+              </div>
+            }
           </div>
         }
       </div>
@@ -106,6 +122,15 @@ const MON = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt
   `,
   styles: `
     :host { display: flex; flex-direction: column; gap: 14px; }
+    .ab-problem { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 16px;
+      background: #fdecea; color: #7a1c15; }
+    .ab-problem p { margin: 0; }
+    .ab-problem__head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; }
+    .ab-problem__head span { opacity: 0.8; }
+    .ab-problem__text { font-size: 14px; color: #3b0d09; }
+    .ab-problem__act { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ab-problem__act .input { flex: 1 1 240px; height: 40px; background: #fff; }
+    .ab-problem__err { font-size: 13px; }
     .ab-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .ab-search { flex: 1 1 260px; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border-radius: 99px;
       background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
@@ -197,9 +222,10 @@ export class AdminBookings {
   });
 
   protected counts = computed(() => {
-    const c: Record<Filter, number> = { all: 0, pending: 0, awaiting_payment: 0, completed: 0, cancelled: 0 };
+    const c: Record<Filter, number> = { all: 0, problem: 0, pending: 0, awaiting_payment: 0, completed: 0, cancelled: 0 };
     for (const b of this.searched()) {
       c.all++;
+      if (this.openProblem(b)) c.problem++;
       const s = b.booking.status === 'expired' ? 'cancelled' : b.booking.status;
       if (s in c) c[s as Filter]++;
     }
@@ -210,6 +236,7 @@ export class AdminBookings {
     const f = this.filter();
     const list = this.searched();
     if (f === 'all') return list;
+    if (f === 'problem') return list.filter((b) => this.openProblem(b));
     return list.filter((b) => b.booking.status === f || (f === 'cancelled' && b.booking.status === 'expired'));
   });
 
@@ -224,6 +251,38 @@ export class AdminBookings {
     }
     return { paid, host, ours: Math.max(0, paid - host) };
   });
+
+  protected openProblem(b: AdminBooking) {
+    return !!b.booking.problem && !b.booking.problem.resolution && b.booking.status === 'pending';
+  }
+
+  protected kindLabel(b: AdminBooking) {
+    return b.booking.problem ? PROBLEM_KINDS[b.booking.problem.kind] : '';
+  }
+
+  protected notes = signal<Partial<Record<string, string>>>({});
+  protected busy = signal<string | null>(null);
+  protected errors = signal<Partial<Record<string, string>>>({});
+
+  setNote(id: string, v: string) {
+    this.notes.update((n) => ({ ...n, [id]: v }));
+  }
+
+  async resolve(b: AdminBooking, decision: 'released' | 'refunded') {
+    const note = (this.notes()[b.booking.id] ?? '').trim();
+    if (note.length < 5) {
+      this.errors.update((e) => ({ ...e, [b.booking.id]: 'Qaror sababini yozing (mehmon ko‘radi)' }));
+      return;
+    }
+    this.busy.set(b.booking.id);
+    this.errors.update((e) => ({ ...e, [b.booking.id]: '' }));
+    try {
+      await this.store.resolveProblem(b.booking.id, decision, note);
+    } catch (err) {
+      this.errors.update((e) => ({ ...e, [b.booking.id]: (err as Error).message }));
+    }
+    this.busy.set(null);
+  }
 
   private isPaid(b: AdminBooking) {
     return b.booking.status === 'pending' || b.booking.status === 'completed' || (b.booking.status === 'cancelled' && b.booking.paid > 0);

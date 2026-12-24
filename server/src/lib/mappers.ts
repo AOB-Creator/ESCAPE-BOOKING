@@ -1,3 +1,4 @@
+import type { ProblemKind } from '../../../src/app/core/arrival';
 import { HOST_OFFER_VERSION } from '../../../src/app/core/legal';
 import type { Booking, Dacha, ListingStatus, User } from '../../../src/app/core/models';
 import { cleanDeals } from '../../../src/app/core/pricing';
@@ -80,6 +81,16 @@ export function toBooking(r: BookingRow): Booking {
     status: r.status as Booking['status'],
     createdAt: r.createdAt.toISOString(),
     ...(r.status === 'awaiting_payment' && r.expiresAt ? { expiresAt: r.expiresAt.toISOString() } : {}),
+    ...(r.problemAt
+      ? {
+          problem: {
+            kind: r.problemKind as ProblemKind,
+            text: r.problemText ?? '',
+            at: r.problemAt.toISOString(),
+            ...(r.problemResolution ? { resolution: r.problemResolution as 'released' | 'refunded' } : {}),
+          },
+        }
+      : {}),
     ...(r.status === 'cancelled'
       ? {
           cancelledBy: (r.cancelledBy ?? 'guest') as Booking['cancelledBy'],

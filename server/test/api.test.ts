@@ -576,6 +576,75 @@ describe('demo mode', () => {
     assert.equal(locked.json().error, 'arrival_locked');
   });
 
+  it('“Muammo bor”: the report freezes the payout until the admin pays the host or refunds the guest', async () => {
+    const host = await login(app, '906060650', 'Jasur');
+    const d = (await app.inject({ method: 'POST', url: '/api/host/listings', headers: host, payload: listing(PH) })).json();
+    await app.inject({ method: 'PATCH', url: `/api/host/listings/${d.id}/status`, headers: host, payload: { status: 'published' } });
+    const guest = await login(app, '906060651', 'Sevara');
+    // Demo codes never grant admin by phone; promote in the database, then sign in again.
+    await login(app, '909999990', 'Admin');
+    await database.db.update(users).set({ role: 'admin' }).where(eq(users.phone, '+998909999990'));
+    const admin = await login(app, '909999990', 'Admin');
+    const book = async (from: number) => {
+      const r = await app.inject({
+        method: 'POST', url: '/api/bookings', headers: guest,
+        payload: { dachaId: d.id, checkIn: addDays(todayIso(), from), checkOut: addDays(todayIso(), from + 2), guests: 2, paymentMethod: 'card', usePoints: false },
+      });
+      assert.equal(r.statusCode, 201, r.body);
+      await pay(app, r.json());
+      return r.json() as { id: string; paid: number; checkoutUrl: string };
+    };
+    const report = (id: string, payload: object) => app.inject({ method: 'POST', url: `/api/bookings/${id}/problem`, headers: guest, payload });
+    const pid = (b: { checkoutUrl: string }) => new URL(b.checkoutUrl).pathname.split('/').pop();
+
+    const a = await book(30);
+    assert.equal((await report(a.id, { kind: 'extra_money', text: 'qisqa' })).statusCode, 400);
+    assert.equal((await report(a.id, { kind: 'nope', text: 'Uy egasi yana 500 ming so‘radi' })).statusCode, 400);
+    const ok = await report(a.id, { kind: 'extra_money', text: 'Uy egasi yana 500 ming so‘radi' });
+    assert.equal(ok.statusCode, 200, ok.body);
+    assert.equal(ok.json().problem.kind, 'extra_money');
+    assert.equal((await report(a.id, { kind: 'other', text: 'Yana bir marta yozyapman' })).statusCode, 409);
+    const stranger = await app.inject({ method: 'POST', url: `/api/bookings/${a.id}/problem`, headers: host, payload: { kind: 'other', text: 'Begona odam yozyapti' } });
+    assert.equal(stranger.statusCode, 404);
+
+    // The host sees it and cannot release the money, even with the right code.
+    const code = (await app.inject({ url: '/api/bookings', headers: guest })).json().find((x: { id: string }) => x.id === a.id).arrivalCode;
+    const hb = (await app.inject({ url: '/api/host/bookings', headers: host })).json().find((x: { booking: { id: string } }) => x.booking.id === a.id);
+    assert.equal(hb.booking.problem.text, 'Uy egasi yana 500 ming so‘radi');
+    const arr = await app.inject({ method: 'POST', url: `/api/host/bookings/${a.id}/arrived`, headers: host, payload: { code } });
+    assert.equal(arr.statusCode, 409);
+    assert.equal(arr.json().error, 'problem_open');
+
+    // Check-out passes: no automatic payout while the report is open.
+    await database.db.update(bookings).set({ checkIn: addDays(todayIso(), -3), checkOut: addDays(todayIso(), -1) }).where(eq(bookings.id, a.id));
+    await app.inject({ url: '/api/bookings', headers: guest });
+    assert.equal((await app.inject({ url: '/api/bookings', headers: guest })).json().find((x: { id: string }) => x.id === a.id).status, 'pending');
+    assert.equal(payments.released.some((x) => x.paymentId === pid(a)), false);
+
+    // Only an admin resolves; a refund returns everything and pays the host nothing.
+    const notAdmin = await app.inject({ method: 'POST', url: `/api/admin/bookings/${a.id}/resolve`, headers: host, payload: { decision: 'released', note: 'Hammasi joyida' } });
+    assert.equal(notAdmin.statusCode, 403);
+    const listed = (await app.inject({ url: '/api/admin/bookings', headers: admin })).json().find((x: { booking: { id: string } }) => x.booking.id === a.id);
+    assert.equal(listed.booking.problem.kind, 'extra_money');
+    const refund = await app.inject({ method: 'POST', url: `/api/admin/bookings/${a.id}/resolve`, headers: admin, payload: { decision: 'refunded', note: 'Uy egasi qo‘shimcha pul so‘ragani tasdiqlandi' } });
+    assert.equal(refund.statusCode, 200, refund.body);
+    const seen = (await app.inject({ url: '/api/bookings', headers: guest })).json().find((x: { id: string }) => x.id === a.id);
+    assert.equal(seen.status, 'cancelled');
+    assert.equal(seen.cancelledBy, 'admin');
+    assert.equal(seen.refund, a.paid);
+    assert.equal(seen.problem.resolution, 'refunded');
+    assert.equal(payments.released.some((x) => x.paymentId === pid(a)), false);
+    assert.equal((await app.inject({ method: 'POST', url: `/api/admin/bookings/${a.id}/resolve`, headers: admin, payload: { decision: 'released', note: 'Ikkinchi marta' } })).statusCode, 400);
+
+    // A report that does not hold up: the host is paid as booked.
+    const b = await book(40);
+    await report(b.id, { kind: 'not_as_listed', text: 'Basseyn iflos, rasmga o‘xshamaydi' });
+    const rel = await app.inject({ method: 'POST', url: `/api/admin/bookings/${b.id}/resolve`, headers: admin, payload: { decision: 'released', note: 'Uy egasi video yubordi, basseyn toza' } });
+    assert.equal(rel.statusCode, 200, rel.body);
+    assert.equal((await app.inject({ url: '/api/bookings', headers: guest })).json().find((x: { id: string }) => x.id === b.id).status, 'completed');
+    assert.ok(payments.released.some((x) => x.paymentId === pid(b)));
+  });
+
   it('cancelling an unpaid booking just frees the nights', async () => {
     const guest = await login(app, '906060608', 'Bobur');
     const r = await app.inject({ method: 'POST', url: '/api/bookings', headers: guest, payload: { dachaId: 'zomin-archazor', checkIn: addDays(fri, 42), checkOut: addDays(fri, 44), guests: 2, paymentMethod: 'payme' } });

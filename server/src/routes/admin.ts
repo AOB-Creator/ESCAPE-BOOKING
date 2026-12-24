@@ -9,6 +9,7 @@ import { addDays, todayIso } from '../../../src/app/core/util/format';
 import { bookings, dachas, paymentSplits, payments, users } from '../db/schema';
 import { badRequest, notFound } from '../lib/errors';
 import { toBooking, toDacha } from '../lib/mappers';
+import { cancelBooking, completeBooking } from '../services/bookings';
 
 const STATUSES = ['review', 'published', 'paused', 'rejected'] as const;
 /** Bookings that were paid for. */
@@ -121,6 +122,21 @@ export async function adminRoutes(app: FastifyInstance) {
           : {}),
       };
     });
+  });
+
+  /** Decides a guest's "Muammo bor": pay the host as booked, or refund the guest in full. */
+  app.post<{ Params: { id: string } }>('/bookings/:id/resolve', async (req) => {
+    const { decision, note } = z
+      .object({ decision: z.enum(['released', 'refunded']), note: z.string().trim().min(5).max(300) })
+      .parse(req.body);
+    const [b] = await db.select().from(bookings).where(eq(bookings.id, req.params.id));
+    if (!b) throw notFound('Bron topilmadi');
+    if (!b.problemAt || b.problemResolution) throw badRequest('Ochiq murojaat yo‘q');
+    if (b.status !== 'pending') throw badRequest('Bron faol emas');
+    await db.update(bookings).set({ problemResolution: decision }).where(eq(bookings.id, b.id));
+    if (decision === 'refunded') await cancelBooking(db, app.deps.payments, b.id, 'admin', note);
+    else await completeBooking(db, app.deps.payments, b.id);
+    return { ok: true };
   });
 
   /** Sales report: the chosen period and the one before it, by the day bookings were placed. */

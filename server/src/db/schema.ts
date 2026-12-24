@@ -107,6 +107,12 @@ export const bookings = pgTable(
     arrivalCode: text('arrival_code'),
     /** Wrong codes the host entered; locked after ARRIVAL_CODE_TRIES. */
     arrivalTries: integer('arrival_tries').notNull().default(0),
+    /** "Muammo bor": the guest's report freezes the payout until Escape resolves it. */
+    problemKind: text('problem_kind'),
+    problemText: text('problem_text'),
+    problemAt: timestamp('problem_at', { withTimezone: true }),
+    /** 'released' | 'refunded' once resolved */
+    problemResolution: text('problem_resolution'),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     /** 'guest' | 'host' | 'admin' */
     cancelledBy: text('cancelled_by'),

@@ -1,3 +1,4 @@
+import type { ProblemKind } from '../arrival';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { BookingRepository, SpinResult } from '../data/repositories';
 import { Booking, Dacha, PaymentMethod, ReviewInput } from '../models';
@@ -91,6 +92,12 @@ export class BookingStore {
     this.bookings.update((list) => list.map((x) => (x.id === b.id ? res.booking : x)));
     await Promise.all([this.loyalty.refresh(), this.dachas.refreshBusy()]);
     return res;
+  }
+
+  /** "Muammo bor": the report freezes the host's payout. */
+  async reportProblem(b: Booking, kind: ProblemKind, text: string) {
+    const saved = await this.repo.reportProblem(b, kind, text);
+    this.bookings.update((list) => list.map((x) => (x.id === b.id ? { ...x, ...saved } : x)));
   }
 
   /** Saves a review, then reloads scores so the dacha shows it. */

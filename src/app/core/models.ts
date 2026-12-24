@@ -6,6 +6,8 @@
 
 export type DachaType = 'dacha' | 'kottej' | 'villa' | 'shale';
 
+import type { ProblemKind } from './arrival';
+
 export type RegionId = 'chimyon' | 'chorvoq' | 'bostonliq' | 'zomin' | 'parkent';
 
 export interface Region {
@@ -174,6 +176,14 @@ export type PaymentMethod = 'payme' | 'click' | 'uzum' | 'card';
  */
 export type BookingStatus = 'awaiting_payment' | 'pending' | 'completed' | 'expired' | 'cancelled';
 
+export interface BookingProblem {
+  kind: ProblemKind;
+  text: string;
+  at: string;
+  /** Set once Escape decided: paid to the host, or refunded to the guest. */
+  resolution?: 'released' | 'refunded';
+}
+
 export interface Booking {
   id: string;
   userId: string;
@@ -210,6 +220,8 @@ export interface Booking {
   stay?: { name: string; photo?: string; village: string; region: RegionId };
   /** Paid, not yet arrived: the code the guest tells the host on arrival. Only the guest gets it. */
   arrivalCode?: string;
+  /** The guest reported a problem: the payout is frozen until Escape decides. */
+  problem?: BookingProblem;
   /** Paid and not yet spun: the guest may spin the prize wheel. */
   canSpin?: boolean;
   /** What the wheel gave. */

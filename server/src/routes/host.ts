@@ -204,6 +204,8 @@ export async function hostRoutes(app: FastifyInstance) {
     await own(b.dachaId, req.session!.userId);
     if (b.status === 'completed') return { ok: true };
     if (b.status !== 'pending') throw badRequest('Bron faol emas');
+    if (b.problemAt && !b.problemResolution)
+      throw conflict('Mehmon muammo bildirgan. Escape operatori tekshirmoqda, to‘lov qarordan keyin o‘tadi', 'problem_open');
     if (b.checkIn > todayIso() && !config.demo) throw badRequest('Mehmon hali kelmagan: kelish sanasi ' + b.checkIn);
     if (b.arrivalTries >= ARRIVAL_CODE_TRIES)
       throw forbidden('Kod ko‘p marta noto‘g‘ri kiritildi. Escape operatori bilan bog‘laning', 'arrival_locked');

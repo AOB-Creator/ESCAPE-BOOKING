@@ -1,3 +1,4 @@
+import type { ProblemKind } from '../arrival';
 import { Injectable, Provider, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import {
@@ -203,6 +204,9 @@ export class HttpBookingRepository extends BookingRepository {
   async review(b: Booking, input: ReviewInput) {
     await this.api.post(`/bookings/${b.id}/review`, input);
   }
+  reportProblem(b: Booking, kind: ProblemKind, text: string) {
+    return this.api.post<Booking>(`/bookings/${b.id}/problem`, { kind, text });
+  }
 }
 
 @Injectable()
@@ -309,6 +313,9 @@ export class HttpAdminRepository extends AdminRepository {
   }
   async reject(id: string, reason: string) {
     await this.api.post(`/admin/listings/${id}/reject`, { reason });
+  }
+  async resolveProblem(bookingId: string, decision: 'released' | 'refunded', note: string) {
+    await this.api.post(`/admin/bookings/${bookingId}/resolve`, { decision, note });
   }
   bookings() {
     return this.api.get<AdminBooking[]>('/admin/bookings');

@@ -1,3 +1,4 @@
+import { PROBLEM_KINDS, type ProblemKind } from '../../core/arrival';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -236,11 +237,18 @@ const STATUS: Record<ListingStatus, string> = {
             </p>
           }
         }
+        @if (b.booking.problem; as p) {
+          @if (!p.resolution) {
+            <p class="hd-block hb-problem"><app-icon name="info" [size]="16" />
+              <span><strong>Mehmon muammo bildirdi: {{ problemLabel(p.kind) }}.</strong> “{{ p.text }}”<br />
+                <small>To‘lov Escape qaroridan keyin o‘tadi. Operator siz bilan ham bog‘lanadi.</small></span></p>
+          }
+        }
         <div class="hb__actions">
           @if (b.guestPhone) {
             <a class="chip chip--sm" [href]="'tel:' + b.guestPhone"><app-icon name="phone" [size]="16" /> {{ phone(b.guestPhone) }}</a>
           }
-          @if (!b.arrived) {
+          @if (!b.arrived && !(b.booking.problem && !b.booking.problem.resolution)) {
             <button type="button" class="chip chip--sm" (click)="arrive(b)"><app-icon name="check" [size]="16" /> Mehmon keldi</button>
             <button type="button" class="chip chip--sm" (click)="askCancel(b)">Bekor qilish</button>
           }
@@ -402,6 +410,7 @@ const STATUS: Record<ListingStatus, string> = {
     .hd-warn { margin: 0; color: var(--muted); }
     .hd-code { font-size: 26px; letter-spacing: 0.5em; text-align: center; font-variant-numeric: tabular-nums; }
     .hd-err { margin: 0; color: #b3261e; font-size: 14px; }
+    .hb-problem { margin-top: 8px; font-size: 13.5px; }
     .hd-block { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 16px; background: #fdecea; color: #7a1c15; }
     .hd-block app-icon { flex: none; margin-top: 2px; }
     .hd-paid { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
@@ -496,6 +505,10 @@ export class HostDashboard {
       () => this.host.setStatus(d.id, status),
       status === 'published' ? 'E’lon faol — qidiruvda ko‘rinadi' : 'E’lon to‘xtatildi',
     );
+  }
+
+  problemLabel(kind: ProblemKind) {
+    return PROBLEM_KINDS[kind];
   }
 
   protected toArrive = signal<HostBooking | null>(null);
