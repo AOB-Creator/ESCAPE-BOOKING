@@ -6,6 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Dacha, HostBooking } from '../../../src/app/core/models';
 import { todayIso } from '../../../src/app/core/util/format';
+import { DEAL_DAYS_AHEAD, DEAL_MAX, DEAL_MIN, cleanDeals } from '../../../src/app/core/pricing';
 import { blocks, bookings, dachas, users } from '../db/schema';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { toBooking, toDacha, toRow } from '../lib/mappers';
@@ -125,6 +126,22 @@ export async function hostRoutes(app: FastifyInstance) {
     await db.update(dachas).set({ status: 'deleted', updatedAt: new Date() }).where(eq(dachas.id, row.id));
     await db.delete(blocks).where(eq(blocks.dachaId, row.id));
     return { ok: true };
+  });
+
+  /** Replaces the listing's discounts: ISO date → percent off. */
+  app.put<{ Params: { id: string } }>('/listings/:id/deals', async (req) => {
+    const { deals } = z
+      .object({ deals: z.record(isoDate, z.number().int().min(DEAL_MIN).max(DEAL_MAX)) })
+      .refine((b) => Object.keys(b.deals).length <= DEAL_DAYS_AHEAD + 1, { message: 'Juda ko‘p kun' })
+      .parse(req.body);
+    const prev = toDacha(await own(req.params.id, req.session!.userId));
+    const next: Dacha = { ...prev, deals: cleanDeals(deals) };
+    const [saved] = await db
+      .update(dachas)
+      .set({ content: toRow(next).content, updatedAt: new Date() })
+      .where(eq(dachas.id, prev.id))
+      .returning();
+    return toDacha(saved);
   });
 
   app.get<{ Params: { id: string } }>('/listings/:id/blocks', async (req) => {

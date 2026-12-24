@@ -1,3 +1,4 @@
+import { upcomingDeal } from '../core/pricing';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AMENITY_LABELS, DACHA_TYPES, PHOTOS, REGIONS } from '../core/data/mock-data';
@@ -140,6 +141,23 @@ type Sort = 'location' | 'price' | 'rating' | 'reviews';
         </ul>
       </section>
 
+      @if (deals().length) {
+        <section class="section home__deals" aria-labelledby="deals-h">
+          <div class="section__head">
+            <div>
+              <h2 class="section__title" id="deals-h"><span class="deals-badge">%</span> Chegirmali kunlar</h2>
+              <p class="meta section__sub">Uy egalari bo‘sh kunlariga narxni tushirgan</p>
+            </div>
+            <button type="button" class="btn btn--outline btn--sm" (click)="openDeals()">Barchasi</button>
+          </div>
+          <ul class="h-scroll h-scroll--grid">
+            @for (h of deals(); track h.id) {
+              <li><app-dacha-card [dacha]="h" /></li>
+            }
+          </ul>
+        </section>
+      }
+
       <section class="section home__popular" aria-labelledby="popular-h">
         <div class="section__head section__head--tools">
           <div>
@@ -231,6 +249,23 @@ export class Home {
   });
   countIn(id: RegionId) {
     return this.counts()[id] ?? 0;
+  }
+
+  /** Dachas with a discounted free night ahead, the soonest first. */
+  protected deals = computed(() => {
+    const busy = this.dachas.busy();
+    return this.dachas
+      .dachas()
+      .map((d) => ({ d, deal: upcomingDeal(d, busy[d.id]) }))
+      .filter((x) => x.deal)
+      .sort((a, b) => a.deal!.day.localeCompare(b.deal!.day) || b.deal!.best - a.deal!.best)
+      .slice(0, 8)
+      .map((x) => x.d);
+  });
+
+  openDeals() {
+    this.dachas.search({ ...this.c(), query: '', dealsOnly: true });
+    this.router.navigateByUrl('/results');
   }
 
   openMap() {

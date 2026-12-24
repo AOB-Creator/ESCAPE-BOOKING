@@ -78,6 +78,12 @@ export class HostStore {
     return this.repo.blocks(id);
   }
 
+  async setDeals(id: string, deals: Record<string, number>) {
+    const saved = await this.repo.setDeals(id, deals);
+    this.listings.update((all) => all.map((d) => (d.id === id ? saved : d)));
+    await this.dachas.reload();
+  }
+
   async setBlocks(id: string, days: string[]) {
     await this.repo.setBlocks(id, days);
     await this.dachas.refreshBusy();

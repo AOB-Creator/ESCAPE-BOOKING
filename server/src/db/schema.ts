@@ -41,6 +41,8 @@ export interface DachaContent {
   checkOutTime: string;
   amenities: AmenityId[];
   rules: string[];
+  /** ISO date → percent off. */
+  deals?: Record<string, number>;
   host: Host;
   verified: boolean;
   rating: number;

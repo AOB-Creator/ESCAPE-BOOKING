@@ -3,6 +3,11 @@ import { RouterLink } from '@angular/router';
 import { AMENITY_LABELS, REGION_NAMES } from '../core/data/mock-data';
 import { Dacha } from '../core/models';
 import { FavoritesStore } from '../core/state/favorites.store';
+import { DachaStore } from '../core/state/dacha.store';
+import { upcomingDeal } from '../core/pricing';
+import { parseIso } from '../core/util/format';
+
+const MONTHS_SHORT_UZ = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 import { Icon } from './icon';
 import { SumPipe, PhotoPipe } from './pipes';
 
@@ -38,6 +43,11 @@ import { SumPipe, PhotoPipe } from './pipes';
       } @else if (dacha().verified) {
         <span class="photo-tag"><app-icon name="shield-check" [size]="14" /> Tekshirilgan</span>
       }
+      @if (deal(); as dl) {
+        <span class="deal-tag" [attr.aria-label]="dl.pct + ' foiz chegirma, ' + dealDay()">
+          <strong>−{{ dl.best }}%</strong><span>{{ dealDay() }}</span>
+        </span>
+      }
       <button
         type="button"
         class="icon-btn fav-btn"
@@ -70,7 +80,9 @@ import { SumPipe, PhotoPipe } from './pipes';
         <span class="price">{{ dacha().pricePerNight | sum }}</span>
         <span class="muted"> / kecha</span>
         @if (stay(); as q) {
-          <span class="dacha-card__total">{{ q.nights }} kecha: <strong>{{ q.subtotal | sum }}</strong></span>
+          <span class="dacha-card__total">{{ q.nights }} kecha:
+            @if (q.discount) { <s>{{ q.subtotal + q.discount | sum }}</s> }
+            <strong [class.is-deal]="q.discount">{{ q.subtotal | sum }}</strong></span>
         }
       </p>
     </a>
@@ -83,7 +95,16 @@ export class DachaCard {
   readonly taken = input(false);
   readonly wide = input(false);
   /** Price for the searched dates, shown under the nightly price. */
-  readonly stay = input<{ nights: number; subtotal: number } | null>(null);
+  readonly stay = input<{ nights: number; subtotal: number; discount: number } | null>(null);
+  private dachaStore = inject(DachaStore);
+  /** Nearest discounted free night ahead. */
+  protected deal = computed(() => upcomingDeal(this.dacha(), this.dachaStore.busy()[this.dacha().id]));
+  protected dealDay = computed(() => {
+    const dl = this.deal();
+    if (!dl) return '';
+    const d = parseIso(dl.day);
+    return dl.count > 1 && dl.best !== dl.pct ? `${d.getDate()}-${MONTHS_SHORT_UZ[d.getMonth()]} dan` : `${d.getDate()}-${MONTHS_SHORT_UZ[d.getMonth()]}`;
+  });
   /** Up to five photos to flip through on the card. */
   protected shots = computed(() => this.dacha().photos.slice(0, 5));
   protected slide = signal(0);

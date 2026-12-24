@@ -21,7 +21,7 @@ import {
   User,
 } from '../models';
 import { guestCancelQuote, hostCancelQuote } from '../cancellation';
-import { COMMISSION, hostPayout } from '../pricing';
+import { COMMISSION, hostPayout, cleanDeals } from '../pricing';
 import { isFree, stayQuote } from '../pricing';
 import { addDays, parseIso, todayIso, uid } from '../util/format';
 import { DACHAS } from './mock-data';
@@ -402,6 +402,12 @@ export class LocalHostRepository extends HostRepository {
 
   async setBlocks(dachaId: string, days: string[]) {
     write('host.blocks.' + dachaId, [...new Set(days)].sort());
+  }
+
+  async setDeals(dachaId: string, deals: Record<string, number>) {
+    const d = hostListings().find((x) => x.id === dachaId);
+    if (!d) throw new Error('E’lon topilmadi');
+    return this.put({ ...d, deals: cleanDeals(deals) });
   }
 
   async bookings(dachaIds: string[]): Promise<HostBooking[]> {

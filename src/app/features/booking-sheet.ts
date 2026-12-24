@@ -9,7 +9,7 @@ import { LoyaltyStore } from '../core/state/loyalty.store';
 import { DachaStore, guestsOf, stayQuote } from '../core/state/dacha.store';
 import { addDays, todayIso } from '../core/util/format';
 import { DateField } from '../shared/date-field';
-import { isWeekendNight } from '../core/pricing';
+import { dealPct, nightPrice } from '../core/pricing';
 import { BottomSheet } from '../shared/bottom-sheet';
 import { Icon } from '../shared/icon';
 import { LongDatePipe, SumPipe, PhotoPipe } from '../shared/pipes';
@@ -31,7 +31,7 @@ import { LongDatePipe, SumPipe, PhotoPipe } from '../shared/pipes';
           </div>
 
           <app-date-field [inline]="true" [checkIn]="checkIn()" [checkOut]="checkOut()" [busy]="dachas.busy()[dacha().id]"
-            [priceOf]="priceOf()" [minNights]="dacha().minNights" (rangeChange)="dachas.patch($event)" />
+            [priceOf]="priceOf()" [dealOf]="dealOf()" [minNights]="dacha().minNights" (rangeChange)="dachas.patch($event)" />
           <dl class="rows">
             <div class="rows__row"><dt>Mehmonlar</dt><dd>{{ guests() }} kishi</dd></div>
             @if (quote().weekdayNights) {
@@ -39,6 +39,9 @@ import { LongDatePipe, SumPipe, PhotoPipe } from '../shared/pipes';
             }
             @if (quote().weekendNights) {
               <div class="rows__row"><dt>{{ quote().weekendNights }} dam olish × {{ dacha().weekendPrice | sum }}</dt><dd>{{ quote().weekendNights * dacha().weekendPrice | sum }}</dd></div>
+            }
+            @if (quote().discount) {
+              <div class="rows__row is-deal"><dt>Chegirma ({{ quote().dealNights }} kecha)</dt><dd>−{{ quote().discount | sum }}</dd></div>
             }
             <div class="rows__row"><dt>Depozit (joyida, qaytariladi)</dt><dd>{{ dacha().deposit | sum }}</dd></div>
           </dl>
@@ -150,7 +153,11 @@ export class BookingSheet {
 
   protected priceOf = computed(() => {
     const d = this.dacha();
-    return (iso: string) => (isWeekendNight(iso) ? d.weekendPrice : d.pricePerNight);
+    return (iso: string) => nightPrice(d, iso);
+  });
+  protected dealOf = computed(() => {
+    const d = this.dacha();
+    return d.deals ? (iso: string) => dealPct(d, iso) : null;
   });
   protected checkIn = computed(() => this.dachas.criteria().checkIn);
   protected checkOut = computed(() => this.dachas.criteria().checkOut);

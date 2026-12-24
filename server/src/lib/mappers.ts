@@ -1,5 +1,6 @@
 import { HOST_OFFER_VERSION } from '../../../src/app/core/legal';
 import type { Booking, Dacha, ListingStatus, User } from '../../../src/app/core/models';
+import { cleanDeals } from '../../../src/app/core/pricing';
 import { bookings, dachas, users } from '../db/schema';
 
 type DachaRow = typeof dachas.$inferSelect;
@@ -7,8 +8,10 @@ type BookingRow = typeof bookings.$inferSelect;
 type UserRow = typeof users.$inferSelect;
 
 export function toDacha(r: DachaRow): Dacha {
+  const deals = cleanDeals(r.content.deals);
   return {
     ...r.content,
+    deals: Object.keys(deals).length ? deals : undefined,
     id: r.id,
     region: r.region as Dacha['region'],
     type: r.type as Dacha['type'],
@@ -55,6 +58,7 @@ export function toRow(d: Dacha): typeof dachas.$inferInsert {
       ratings: d.ratings,
       ...(d.rejectReason ? { rejectReason: d.rejectReason } : {}),
       ...(d.location ? { location: d.location } : {}),
+      ...(d.deals && Object.keys(d.deals).length ? { deals: cleanDeals(d.deals) } : {}),
     },
   };
 }

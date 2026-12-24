@@ -232,7 +232,7 @@ export class Results {
   protected title = computed(() => {
     const c = this.c();
     const extras = c.amenities.map((a) => AMENITY_LABELS[a]).join(', ');
-    return [c.query, extras].filter(Boolean).join(' · ') || 'Barcha dachalar';
+    return [c.dealsOnly ? 'Chegirmalar' : '', c.query, extras].filter(Boolean).join(' · ') || 'Barcha dachalar';
   });
   /** Sidebar draft; applied on submit. */
   protected draft = signal<SearchCriteria>(this.c());

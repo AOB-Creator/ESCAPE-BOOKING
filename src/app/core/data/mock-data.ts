@@ -1,4 +1,5 @@
 import { AmenityId, Dacha, DachaType, Region, RegionId } from '../models';
+import { addDays, todayIso } from '../util/format';
 
 /** Prototype imagery. Swap for real photos taken by the team. */
 const img = (id: string, w = 900) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
@@ -414,7 +415,17 @@ function fullGallery(own: string[], i: number): string[] {
   return [...new Set([...ownBig, ...more])];
 }
 
+/** Demo discounts: most seed dachas have a few cheaper nights in the coming weeks. */
+const DEMO_DEAL_PCT = [12, 15, 0, 25, 10, 29, 0, 20, 16];
+function demoDeals(i: number): Record<string, number> | undefined {
+  const pct = DEMO_DEAL_PCT[i % DEMO_DEAL_PCT.length];
+  if (!pct) return undefined;
+  const first = addDays(todayIso(), 2 + ((i * 3) % 9));
+  return { [first]: pct, [addDays(first, 1)]: pct, [addDays(first, 8)]: Math.max(10, pct - 5) };
+}
+
 export const DACHAS: Dacha[] = SEED_DACHAS.map((d, i) => {
   const photos = fullGallery(d.photos, i);
-  return { ...d, photos, photosTotal: photos.length };
+  const deals = demoDeals(i);
+  return { ...d, photos, photosTotal: photos.length, ...(deals ? { deals } : {}) };
 });

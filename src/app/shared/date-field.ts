@@ -44,10 +44,11 @@ import { RangeCalendar, StayRange } from './range-calendar';
           }
         </div>
         <app-range-calendar [checkIn]="checkIn()" [checkOut]="checkOut()" [months]="monthsShown()" [busy]="busy()"
-          [priceOf]="priceOf()" [minNights]="minNights()" [(picking)]="picking" (rangeChange)="picked($event)" />
+          [priceOf]="priceOf()" [dealOf]="dealOf()" [minNights]="minNights()" [(picking)]="picking" (rangeChange)="picked($event)" />
         <div class="df__foot">
           <span class="df__legend">
             @if (priceOf()) { Narxlar — mln so‘m/kecha · } <i class="df__dot"></i> Ju–Sh — dam olish kunlari
+            @if (dealOf()) { · <i class="df__dot df__dot--deal"></i> chegirma }
           </span>
           <button type="button" class="btn btn--primary df__done" (click)="close()">Tayyor</button>
         </div>
@@ -84,6 +85,7 @@ import { RangeCalendar, StayRange } from './range-calendar';
     .df__pop--inline .df__foot { padding: 12px 8px 0; }
     .df__legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
     .df__dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #c2410c; }
+    .df__dot--deal { background: #e5372b; border-radius: 2px; }
     .df__done { height: 42px; padding: 0 22px; }
     @media (max-width: 719.98px) {
       .df__pop:not(.df__pop--inline) { position: fixed; inset: auto 0 0; z-index: 6001; width: auto; max-height: 88dvh; overflow-y: auto;
@@ -100,6 +102,7 @@ export class DateField {
   readonly checkOut = input.required<string>();
   readonly busy = input<DateRange[] | undefined>(undefined);
   readonly priceOf = input<((iso: string) => number) | null>(null);
+  readonly dealOf = input<((iso: string) => number) | null>(null);
   readonly minNights = input(1);
   readonly months = input(2);
   readonly inline = input(false);

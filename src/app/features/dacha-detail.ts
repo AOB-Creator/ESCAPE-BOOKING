@@ -3,7 +3,7 @@ import { Location, NgTemplateOutlet } from '@angular/common';
 import { DachaCard } from '../shared/dacha-card';
 import { GalleryView, PhotoGallery } from '../shared/photo-gallery';
 import { DateField } from '../shared/date-field';
-import { isWeekendNight } from '../core/pricing';
+import { dealPct, nightPrice, upcomingDeal } from '../core/pricing';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AMENITY_GROUPS, AMENITY_LABELS, REGIONS, REGION_NAMES } from '../core/data/mock-data';
@@ -302,8 +302,11 @@ import { BookingSheet } from './booking-sheet';
             }
           </div>
           <p class="meta">Dam olish kunlari {{ h.weekendPrice | sum }} · kamida {{ h.minNights }} kecha</p>
+          @if (deal(); as dl) {
+            <p class="deal-note"><app-icon name="percent" [size]="15" /> Chegirmali kunlar bor: {{ dl.day | longDate }} — −{{ dl.pct }}%{{ dl.count > 1 ? ' va yana ' + (dl.count - 1) + ' kun' : '' }}</p>
+          }
           <app-date-field class="book-card__dates" align="end" [checkIn]="store.criteria().checkIn" [checkOut]="store.criteria().checkOut"
-            [busy]="store.busy()[h.id]" [priceOf]="priceOf()" [minNights]="h.minNights" (rangeChange)="store.patch($event)" />
+            [busy]="store.busy()[h.id]" [priceOf]="priceOf()" [dealOf]="dealOf()" [minNights]="h.minNights" (rangeChange)="store.patch($event)" />
           <div class="grid-2">
             <div class="field">
               <span class="field__label field__label--sm">Kattalar</span>
@@ -320,6 +323,9 @@ import { BookingSheet } from './booking-sheet';
             }
             @if (quote().weekendNights) {
               <div><dt>{{ quote().weekendNights }} dam olish kechasi × {{ h.weekendPrice | sum }}</dt><dd>{{ quote().weekendNights * h.weekendPrice | sum }}</dd></div>
+            }
+            @if (quote().discount) {
+              <div class="is-deal"><dt>Chegirma ({{ quote().dealNights }} kecha)</dt><dd>−{{ quote().discount | sum }}</dd></div>
             }
             <div class="book-card__total"><dt>Jami</dt><dd>{{ quote().subtotal | sum }}</dd></div>
           </dl>
@@ -434,7 +440,7 @@ export class DachaDetail {
   protected quote = computed(() => {
     const d = this.dacha();
     const c = this.store.criteria();
-    return d ? stayQuote(d, c.checkIn, c.checkOut) : { nights: 0, weekdayNights: 0, weekendNights: 0, subtotal: 0, tooShort: true };
+    return d ? stayQuote(d, c.checkIn, c.checkOut) : { nights: 0, weekdayNights: 0, weekendNights: 0, subtotal: 0, discount: 0, dealNights: 0, tooShort: true };
   });
   /** Why the current selection cannot be booked, or ''. */
   protected blocker = computed(() => {
@@ -520,7 +526,16 @@ export class DachaDetail {
   /** Nightly price per date for the calendar. */
   protected priceOf = computed(() => {
     const d = this.dacha();
-    return d ? (iso: string) => (isWeekendNight(iso) ? d.weekendPrice : d.pricePerNight) : null;
+    return d ? (iso: string) => nightPrice(d, iso) : null;
+  });
+  protected dealOf = computed(() => {
+    const d = this.dacha();
+    return d?.deals ? (iso: string) => dealPct(d, iso) : null;
+  });
+  /** Nearest discounted free night, for the banner over the dates. */
+  protected deal = computed(() => {
+    const d = this.dacha();
+    return d ? upcomingDeal(d, this.store.busy()[d.id]) : null;
   });
 
   book() {

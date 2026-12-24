@@ -223,7 +223,7 @@ export class WebSearch {
   });
   protected activeFilters = computed(() => {
     const c = this.c();
-    return Number(c.minPrice !== PRICE_MIN || c.maxPrice !== PRICE_MAX) + Number(c.type !== 'all') + c.amenities.length;
+    return Number(c.minPrice !== PRICE_MIN || c.maxPrice !== PRICE_MAX) + Number(c.type !== 'all') + c.amenities.length + Number(!!c.dealsOnly) + Number(c.minBedrooms > 0);
   });
   protected cities = computed(() =>
     REGIONS.map((city) => ({ ...city, count: this.store.dachas().filter((h) => h.region === city.id).length })),

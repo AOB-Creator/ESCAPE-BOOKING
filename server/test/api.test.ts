@@ -438,6 +438,38 @@ describe('demo mode', () => {
     assert.equal(payments.released.some((x) => x.paymentId === pid(now)), false);
   });
 
+  it('host discounts: only the owner sets them, bad ones are refused, bookings pay the discounted price', async () => {
+    const host = await login(app, '906060611', 'Nodir');
+    const d = (await app.inject({ method: 'POST', url: '/api/host/listings', headers: host, payload: listing(PH) })).json();
+    await app.inject({ method: 'PATCH', url: `/api/host/listings/${d.id}/status`, headers: host, payload: { status: 'published' } });
+    const day = addDays(fri, 21);
+    const url = `/api/host/listings/${d.id}/deals`;
+
+    const tooBig = await app.inject({ method: 'PUT', url, headers: host, payload: { deals: { [day]: 70 } } });
+    assert.equal(tooBig.statusCode, 400);
+    const other = await login(app, '906060612', 'Begzod');
+    assert.equal((await app.inject({ method: 'PUT', url, headers: other, payload: { deals: { [day]: 20 } } })).statusCode, 403);
+
+    const ok = await app.inject({ method: 'PUT', url, headers: host, payload: { deals: { [day]: 20, '2020-01-01': 30 } } });
+    assert.equal(ok.statusCode, 200, ok.body);
+    assert.deepEqual(ok.json().deals, { [day]: 20 }, 'past days are dropped');
+    const pub = (await app.inject('/api/dachas')).json().find((x: { id: string }) => x.id === d.id);
+    assert.deepEqual(pub.deals, { [day]: 20 });
+
+    // Friday (discounted) + Saturday (full): both weekend nights.
+    const guest = await login(app, '906060613', 'Sevara');
+    const r = await app.inject({ method: 'POST', url: '/api/bookings', headers: guest, payload: { dachaId: d.id, checkIn: day, checkOut: addDays(day, 2), guests: 2, paymentMethod: 'card' } });
+    assert.equal(r.statusCode, 201, r.body);
+    const discounted = Math.round((d.weekendPrice * 80) / 100 / 1000) * 1000;
+    assert.equal(r.json().subtotal, discounted + d.weekendPrice);
+
+    // Editing the listing keeps the discounts.
+    const edit = await app.inject({ method: 'PUT', url: `/api/host/listings/${d.id}`, headers: host, payload: listing(PH) });
+    assert.deepEqual(edit.json().deals, { [day]: 20 });
+    const cleared = await app.inject({ method: 'PUT', url, headers: host, payload: { deals: {} } });
+    assert.equal(cleared.json().deals, undefined);
+  });
+
   it('cancelling an unpaid booking just frees the nights', async () => {
     const guest = await login(app, '906060608', 'Bobur');
     const r = await app.inject({ method: 'POST', url: '/api/bookings', headers: guest, payload: { dachaId: 'zomin-archazor', checkIn: addDays(fri, 42), checkOut: addDays(fri, 44), guests: 2, paymentMethod: 'payme' } });

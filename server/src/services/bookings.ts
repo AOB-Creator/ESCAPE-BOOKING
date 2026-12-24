@@ -2,7 +2,7 @@ import { and, eq, gt, gte, inArray, lt, lte, ne, or, type SQL } from 'drizzle-or
 import type { Booking, DateRange, PaymentMethod } from '../../../src/app/core/models';
 import { priceBreakdown } from '../../../src/app/core/loyalty';
 import { guestCancelQuote, hostCancelQuote } from '../../../src/app/core/cancellation';
-import { hostPayout, stayQuote } from '../../../src/app/core/pricing';
+import { cleanDeals, hostPayout, stayQuote } from '../../../src/app/core/pricing';
 import { addDays, todayIso } from '../../../src/app/core/util/format';
 import type { Db } from '../db/client';
 import { blocks, bookings, dachas, paymentSplits, payments, pointsEntries, users } from '../db/schema';
@@ -113,7 +113,8 @@ export async function createBooking(
     if (!dacha || dacha.status !== 'published') throw notFound('Dacha topilmadi');
     if (dacha.ownerId === userId) throw badRequest('O‘z dachangizni bron qila olmaysiz');
     if (req.guests < 1 || req.guests > dacha.maxGuests) throw badRequest(`Ko‘pi bilan ${dacha.maxGuests} mehmon`);
-    const quote = stayQuote(dacha, req.checkIn, req.checkOut);
+    // Discounts live in the listing content; the price is always worked out here, never taken from the client.
+    const quote = stayQuote({ ...dacha, deals: cleanDeals(dacha.content.deals) }, req.checkIn, req.checkOut);
     if (quote.nights < 1) throw badRequest('Sanalarni tekshiring');
     if (quote.nights > 30) throw badRequest('Ko‘pi bilan 30 kecha bron qilinadi');
     if (quote.tooShort) throw badRequest(`Kamida ${dacha.minNights} kecha bron qilinadi`);

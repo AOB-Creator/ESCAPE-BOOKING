@@ -111,6 +111,8 @@ export interface Dacha {
   checkOutTime: string;
   amenities: AmenityId[];
   rules: string[];
+  /** Host discounts by night: ISO date → percent off (5–50). */
+  deals?: Record<string, number>;
   host: Host;
   /** Map point set by the host. Shown approximately to guests (see core/geo.ts). */
   location?: LatLng;
@@ -148,6 +150,8 @@ export interface SearchCriteria {
   amenities: AmenityId[];
   /** At least this many bedrooms; 0 = any. */
   minBedrooms: number;
+  /** Only dachas with discounted nights ahead. */
+  dealsOnly?: boolean;
 }
 
 export type SortId = 'recommended' | 'cheap' | 'expensive' | 'rating';

@@ -851,6 +851,67 @@ input[type='date']::-webkit-calendar-picker-indicator {
   background: #fff;
   transform: scale(1.25);
 }
+.deals-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 6px;
+  border-radius: 9px;
+  background: #e5372b;
+  color: #fff;
+  font-size: 15px;
+  vertical-align: 2px;
+}
+.home__deals .section__head {
+  align-items: center;
+}
+.deal-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #fff1f0;
+  color: #c3261c;
+  font-size: 13px;
+}
+.is-deal dt,
+.is-deal dd,
+.rows__row.is-deal {
+  color: #e5372b;
+}
+.deal-tag {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #e5372b;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  box-shadow: 0 2px 8px rgb(229 55 43 / 0.35);
+  pointer-events: none;
+}
+.deal-tag strong {
+  padding: 6px 7px;
+  font-weight: 700;
+}
+.deal-tag span {
+  padding: 6px 8px 6px 7px;
+  border-left: 1px solid rgb(255 255 255 / 0.35);
+}
+.dacha-card__total s {
+  margin-right: 2px;
+}
+.dacha-card__total strong.is-deal {
+  color: #e5372b;
+}
 .dacha-card__total {
   display: block;
   margin-top: 2px;
@@ -3375,4 +3436,10 @@ li.is-hl > .dacha-card {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     overflow: visible;
   }
+}
+
+.btn--sm {
+  height: 38px;
+  padding: 0 16px;
+  font-size: 14px;
 }

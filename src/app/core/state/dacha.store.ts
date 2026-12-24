@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { REGION_NAMES } from '../data/mock-data';
 import { DachaRepository } from '../data/repositories';
 import { Dacha, DateRange, SearchCriteria, SortId } from '../models';
-import { isFree, nextFriday, stayQuote } from '../pricing';
+import { isFree, nextFriday, stayQuote, upcomingDeal } from '../pricing';
 import { addDays } from '../util/format';
 
 export { isFree, isWeekendNight, nextFriday, overlaps, stayQuote } from '../pricing';
@@ -43,6 +43,7 @@ export function matches(dacha: Dacha, c: SearchCriteria): boolean {
   if (!c.amenities.every((a) => dacha.amenities.includes(a))) return false;
   if (dacha.maxGuests < guestsOf(c)) return false;
   if (dacha.bedrooms < (c.minBedrooms ?? 0)) return false;
+  if (c.dealsOnly && !upcomingDeal(dacha)) return false;
   return dacha.pricePerNight >= c.minPrice && dacha.pricePerNight <= c.maxPrice;
 }
 

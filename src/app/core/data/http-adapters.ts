@@ -277,6 +277,9 @@ export class HttpHostRepository extends HostRepository {
   async setBlocks(id: string, days: string[]) {
     await this.api.put(`/host/listings/${id}/blocks`, { days });
   }
+  setDeals(id: string, deals: Record<string, number>) {
+    return this.api.put<Dacha>(`/host/listings/${id}/deals`, { deals });
+  }
   bookings() {
     return this.api.get<HostBooking[]>('/host/bookings');
   }

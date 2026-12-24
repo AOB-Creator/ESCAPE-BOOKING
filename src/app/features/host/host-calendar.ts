@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { COMMISSION, HostStore } from '../../core/state/host.store';
 import { ToastStore } from '../../core/state/toast.store';
 import { isWeekendNight } from '../../core/state/dacha.store';
+import { nightPrice } from '../../core/pricing';
 import { addDays, parseIso, toIso, todayIso } from '../../core/util/format';
 import { Icon } from '../../shared/icon';
 import { RangePipe, SumPipe, PhotoPipe } from '../../shared/pipes';
@@ -18,7 +19,12 @@ interface Day {
   state: DayState;
   weekend: boolean;
   guest?: string;
+  /** Percent off set by the host. */
+  deal: number;
 }
+
+type Tool = 'close' | 'deal';
+const DEAL_STEPS = [10, 15, 20, 25, 30, 40, 50];
 
 /** Host calendar: booked nights are fixed, free nights can be closed by hand. */
 @Component({
@@ -32,7 +38,15 @@ interface Day {
         <header class="page-head hcal__head">
           <div>
             <h1 class="h1">Kalendar</h1>
-            <p class="muted">{{ d.name }} · bo‘sh kunni bosib yoping, qayta bossangiz ochiladi</p>
+            <p class="muted">{{ d.name }} · {{ tool() === 'deal' ? 'chegirma qo‘yiladigan kunlarni belgilang' : 'bo‘sh kunni bosib yoping, qayta bossangiz ochiladi' }}</p>
+            <div class="hcal__tools" role="radiogroup" aria-label="Kalendar rejimi">
+              <button type="button" role="radio" class="hcal__tool" [class.is-on]="tool() === 'close'" [attr.aria-checked]="tool() === 'close'" (click)="setTool('close')">
+                <app-icon name="calendar" [size]="16" /> Kunlarni yopish
+              </button>
+              <button type="button" role="radio" class="hcal__tool" [class.is-on]="tool() === 'deal'" [attr.aria-checked]="tool() === 'deal'" (click)="setTool('deal')">
+                <app-icon name="percent" [size]="16" /> Chegirma
+              </button>
+            </div>
           </div>
           <div class="hcal__nav">
             <button type="button" class="icon-btn" aria-label="Oldingi oy" [disabled]="offset() === 0" (click)="offset.set(offset() - 1)">
@@ -55,8 +69,10 @@ interface Day {
                   @for (day of m.days; track $index) {
                     @if (day) {
                       <button type="button" [class]="'cal__day is-' + day.state" [class.is-weekend]="day.weekend" [class.is-today]="day.iso === today"
-                        [disabled]="day.state === 'past' || day.state === 'booked'" (click)="toggle(day)"
-                        [attr.aria-pressed]="day.state === 'blocked'" [attr.aria-label]="label(day, m.month)" [title]="label(day, m.month)">
+                        [class.has-deal]="day.deal && day.state === 'free'" [class.is-picked]="picked().includes(day.iso)"
+                        [disabled]="day.state === 'past' || day.state === 'booked' || (tool() === 'deal' && day.state === 'blocked')" (click)="tap(day)"
+                        [attr.aria-pressed]="tool() === 'deal' ? picked().includes(day.iso) : day.state === 'blocked'" [attr.aria-label]="label(day, m.month)" [title]="label(day, m.month)">
+                        @if (day.deal && day.state === 'free') { <span class="cal__deal">−{{ day.deal }}%</span> }
                         <span class="cal__num">{{ day.num }}</span>
                         <span class="cal__sub">{{ sub(day) }}</span>
                       </button>
@@ -79,6 +95,40 @@ interface Day {
               </div>
             </div>
 
+            @if (tool() === 'deal') {
+              <section class="deal-box" aria-labelledby="deal-h">
+                <h3 class="hcal__sub" id="deal-h">Chegirma</h3>
+                @if (picked().length) {
+                  <p class="meta">{{ picked().length }} kun tanlandi. Chegirma miqdori:</p>
+                  <div class="deal-box__steps" role="radiogroup" aria-label="Chegirma foizi">
+                    @for (p of steps; track p) {
+                      <button type="button" role="radio" class="chip chip--sm" [class.is-active]="pct() === p" [attr.aria-checked]="pct() === p" (click)="pct.set(p)">−{{ p }}%</button>
+                    }
+                  </div>
+                  @if (preview(); as pv) {
+                    <p class="deal-box__preview">Ish kuni: <s>{{ d.pricePerNight | sum }}</s> → <strong>{{ pv.weekday | sum }}</strong><br />
+                      Juma, shanba: <s>{{ d.weekendPrice | sum }}</s> → <strong>{{ pv.weekend | sum }}</strong></p>
+                  }
+                  <div class="deal-box__actions">
+                    <button type="button" class="btn btn--primary" [disabled]="saving()" (click)="applyDeal()">Chegirma qo‘yish</button>
+                    @if (pickedHaveDeal()) {
+                      <button type="button" class="btn btn--outline" [disabled]="saving()" (click)="removeDeal()">Olib tashlash</button>
+                    }
+                    <button type="button" class="link-btn meta" (click)="picked.set([])">Tanlovni bekor qilish</button>
+                  </div>
+                } @else {
+                  <p class="meta">Bo‘sh qolishi mumkin bo‘lgan kunlarni kalendarda belgilang. Chegirmali kunlar qidiruvda qizil belgi bilan ko‘rinadi va “Chegirmalar” bo‘limiga chiqadi.</p>
+                }
+                @if (dealList().length) {
+                  <ul class="deal-box__list">
+                    @for (x of dealList(); track x.day) {
+                      <li><span>{{ x.label }}</span><strong>−{{ x.pct }}%</strong></li>
+                    }
+                  </ul>
+                }
+              </section>
+            }
+
             <ul class="hcal__stats">
               <li><strong>{{ stats().booked }}</strong><span class="meta">band kecha</span></li>
               <li><strong>{{ stats().blocked }}</strong><span class="meta">siz yopgan</span></li>
@@ -90,6 +140,7 @@ interface Day {
               <li><span class="dot dot--free"></span> Bo‘sh — narx ming so‘mda</li>
               <li><span class="dot dot--booked"></span> Bron qilingan</li>
               <li><span class="dot dot--blocked"></span> Siz yopgansiz</li>
+              <li><span class="dot dot--deal"></span> Chegirma</li>
             </ul>
 
             <h3 class="hcal__sub">Shu dacha bronlari</h3>
@@ -147,6 +198,24 @@ interface Day {
     .dot { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--border); }
     .dot--booked { background: #141414; border-color: #141414; }
     .dot--blocked { background: repeating-linear-gradient(-45deg, var(--soft) 0 3px, var(--surface) 3px 6px); }
+    .dot--deal { background: #e5372b; border-color: #e5372b; }
+    .cal__day { position: relative; }
+    .cal__deal { position: absolute; top: 3px; right: 3px; padding: 0 4px; border-radius: 6px; background: #e5372b; color: #fff; font-size: 9.5px; font-weight: 600; line-height: 15px; }
+    .cal__day.has-deal .cal__sub { color: #e5372b; font-weight: 600; }
+    .cal__day.is-picked { border-color: #e5372b; box-shadow: inset 0 0 0 2px #e5372b; background: #fff1f0; }
+    .hcal__tools { display: inline-flex; gap: 4px; margin-top: 12px; padding: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); }
+    .hcal__tool { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--text); font: inherit; font-size: 14px; }
+    .hcal__tool.is-on { background: var(--ink); color: var(--on-ink); }
+    .deal-box { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: #fff6f5; border: 1px solid #ffd9d5; }
+    .deal-box__steps { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip--sm { height: 34px; padding: 0 12px; font-size: 13.5px; }
+    .deal-box__preview { font-size: 13.5px; line-height: 1.6; }
+    .deal-box__preview strong { color: #e5372b; }
+    .deal-box__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .deal-box__actions .btn { height: 42px; }
+    .deal-box__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
+    .deal-box__list li { display: flex; justify-content: space-between; }
+    .deal-box__list strong { color: #e5372b; }
 
     .hcal__side { background: var(--surface); border-radius: var(--r-card); padding: 18px; display: flex; flex-direction: column; gap: 16px; }
     .hcal__side p { margin: 0; }
@@ -219,7 +288,7 @@ export class HostCalendar {
       const iso = toIso(new Date(first.getFullYear(), first.getMonth(), n));
       const guest = this.booked().get(iso);
       const state: DayState = iso < today ? 'past' : guest ? 'booked' : blocked.has(iso) ? 'blocked' : 'free';
-      out.push({ iso, num: n, state, weekend: isWeekendNight(iso), guest });
+      out.push({ iso, num: n, state, weekend: isWeekendNight(iso), guest, deal: this.dacha()?.deals?.[iso] ?? 0 });
     }
     return out;
   }
@@ -272,7 +341,71 @@ export class HostCalendar {
     if (day.state === 'blocked') return 'yopiq';
     const d = this.dacha();
     if (!d || day.state === 'past') return '';
-    return String(Math.round((day.weekend ? d.weekendPrice : d.pricePerNight) / 1000));
+    return String(Math.round(nightPrice(d, day.iso) / 1000));
+  }
+
+  protected tool = signal<Tool>('close');
+  protected readonly steps = DEAL_STEPS;
+  protected picked = signal<string[]>([]);
+  protected pct = signal(15);
+  protected saving = signal(false);
+  protected pickedHaveDeal = computed(() => this.picked().some((iso) => this.dacha()?.deals?.[iso]));
+  protected preview = computed(() => {
+    const d = this.dacha();
+    if (!d) return null;
+    const off = (v: number) => Math.round((v * (100 - this.pct())) / 100 / 1000) * 1000;
+    return { weekday: off(d.pricePerNight), weekend: off(d.weekendPrice) };
+  });
+  /** Upcoming discounted nights, for the list under the editor. */
+  protected dealList = computed(() =>
+    Object.entries(this.dacha()?.deals ?? {})
+      .filter(([day]) => day >= this.today)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([day, pct]) => {
+        const dt = parseIso(day);
+        return { day, pct, label: `${dt.getDate()} ${MONTHS[dt.getMonth()]}` };
+      }),
+  );
+
+  setTool(t: Tool) {
+    this.tool.set(t);
+    this.picked.set([]);
+  }
+
+  tap(day: Day) {
+    if (this.tool() === 'close') {
+      this.toggle(day);
+      return;
+    }
+    const list = this.picked();
+    this.picked.set(list.includes(day.iso) ? list.filter((x) => x !== day.iso) : [...list, day.iso]);
+  }
+
+  async applyDeal() {
+    await this.saveDeals((deals) => {
+      for (const iso of this.picked()) deals[iso] = this.pct();
+    }, `Chegirma qo‘yildi: −${this.pct()}%`);
+  }
+
+  async removeDeal() {
+    await this.saveDeals((deals) => {
+      for (const iso of this.picked()) delete deals[iso];
+    }, 'Chegirma olib tashlandi');
+  }
+
+  private async saveDeals(change: (deals: Record<string, number>) => void, done: string) {
+    const deals = { ...(this.dacha()?.deals ?? {}) };
+    change(deals);
+    this.saving.set(true);
+    try {
+      await this.host.setDeals(this.id(), deals);
+      this.picked.set([]);
+      this.toast.show(done);
+    } catch (err) {
+      this.toast.show((err as Error).message);
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   label(day: Day, month: number): string {
@@ -281,7 +414,7 @@ export class HostCalendar {
       case 'booked': return `${base}: bron qilingan (${day.guest})`;
       case 'blocked': return `${base}: yopiq, ochish uchun bosing`;
       case 'past': return `${base}: o‘tgan kun`;
-      default: return `${base}: bo‘sh, yopish uchun bosing`;
+      default: return `${base}: bo‘sh${day.deal ? `, −${day.deal}% chegirma` : ''}${this.tool() === 'deal' ? ', tanlash uchun bosing' : ', yopish uchun bosing'}`;
     }
   }
 

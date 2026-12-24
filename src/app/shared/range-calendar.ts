@@ -24,6 +24,7 @@ interface Day {
   weekend: boolean;
   today: boolean;
   price: string;
+  deal: number;
 }
 
 /**
@@ -57,13 +58,14 @@ interface Day {
               <button type="button" class="rc__day" [attr.data-iso]="d.iso"
                 [class.is-start]="d.iso === start()" [class.is-end]="d.iso === shownEnd()"
                 [class.is-in]="inRange(d.iso)" [class.is-busy]="d.busy" [class.is-today]="d.today"
-                [class.is-we]="d.weekend" [class.has-price]="!!d.price"
+                [class.is-we]="d.weekend" [class.has-price]="!!d.price" [class.is-deal]="!!d.deal"
                 [disabled]="d.disabled" [attr.title]="d.note || null"
                 [attr.aria-pressed]="d.iso === start() || d.iso === end()"
                 [attr.aria-label]="label(d)" [tabindex]="d.iso === focusIso() ? 0 : -1"
                 (click)="pick(d.iso)" (mouseenter)="hover.set(d.iso)" (focus)="focusIso.set(d.iso)">
                 <span class="rc__n">{{ d.n }}</span>
                 @if (d.price) { <span class="rc__p">{{ d.price }}</span> }
+                @if (d.deal) { <span class="rc__deal" aria-hidden="true">−{{ d.deal }}%</span> }
               </button>
             }
           </div>
@@ -95,6 +97,9 @@ interface Day {
     .rc__day.is-we:not(:disabled) .rc__n { font-weight: 500; }
     .rc__p { font-size: 10.5px; line-height: 1; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
     .rc__day.is-we .rc__p { color: #c2410c; }
+    .rc__day.is-deal .rc__p { color: #e5372b; font-weight: 700; }
+    .rc__deal { position: absolute; top: -3px; right: -2px; z-index: 1; padding: 0 3px; border-radius: 5px; background: #e5372b; color: #fff;
+      font-size: 8.5px; font-weight: 700; line-height: 13px; pointer-events: none; }
     .rc__day:disabled { color: var(--muted); opacity: 0.45; cursor: default; }
     .rc__day.is-busy .rc__n { text-decoration: line-through; }
     .rc__day.is-in { background: var(--soft); }
@@ -119,6 +124,8 @@ export class RangeCalendar {
   readonly busy = input<DateRange[] | undefined>(undefined);
   /** Nightly price for a date; shown under the day number. */
   readonly priceOf = input<((iso: string) => number) | null>(null);
+  /** Percent off for a date; marks the day. */
+  readonly dealOf = input<((iso: string) => number) | null>(null);
   readonly minNights = input(1);
   /** Which end the next tap sets. */
   readonly picking = model<'in' | 'out'>('in');
@@ -182,6 +189,7 @@ export class RangeCalendar {
     if (d.iso === this.start()) s += ', kelish';
     if (d.iso === this.end()) s += ', ketish';
     if (d.price) s += `, ${d.price} mln so‘m`;
+    if (d.deal) s += `, ${d.deal}% chegirma`;
     if (d.note) s += `, ${d.note}`;
     return s;
   }
@@ -218,7 +226,8 @@ export class RangeCalendar {
     }
     const p = this.priceOf();
     const price = p && !disabled && !nightBusy ? short(p(iso)) : '';
-    return { iso, n, disabled, note, busy: nightBusy && iso >= this.today, weekend: isWeekendNight(iso), today: iso === this.today, price };
+    const deal = !disabled && !nightBusy ? (this.dealOf()?.(iso) ?? 0) : 0;
+    return { iso, n, disabled, note, busy: nightBusy && iso >= this.today, weekend: isWeekendNight(iso), today: iso === this.today, price, deal };
   }
 
   private canEnd(iso: string) {
