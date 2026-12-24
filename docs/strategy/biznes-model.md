@@ -1,6 +1,8 @@
-# Escape biznes modeli va ishga tushirish rejasi
+# Escape biznes modeli: oyiga 4 mln so'm xarajat bilan ishga tushirish
 
-> Holati: 2026-yil 24-dekabr. Hujjatdagi hamma raqamlar **taxmin**. Ular Escape ilovasidagi parametrlar, OLX'dagi narxlar va ochiq manbalarga asoslangan. Har bir taxmin jadvalda belgilangan. Real shartnomalar (to'lov tashkiloti, SMS, ijara, ish haqi) imzolangach, ularni almashtirish kerak.
+> Holati: 2026-yil 24-dekabr. Bu kichik byudjetli, real variant: **doimiy xarajatlar oyiga jami 4 mln so'm**. Asoschi ish haqisiz ishlaydi, operator yollanmaydi, mehmonlarni qo'llab-quvvatlashni ham asoschi o'zi qiladi.
+>
+> Hamma raqamlar **taxmin** va jadvallarda belgilangan. To'lov tashkiloti, SMS va buxgalter bilan shartnoma imzolangach, ularni almashtirish kerak.
 >
 > Bog'liq hujjat: [raqobat-swot-risk.md](raqobat-swot-risk.md).
 
@@ -8,174 +10,192 @@
 
 ## 1. Qisqacha
 
-- **Mahsulot:** Toshkent atrofidagi dachalarni oldindan onlayn to'lov bilan bron qilish. Pul uy egasiga mehmon kelgach o'tadi (kelish kodi, "Muammo bor" tugmasi).
-- **Kim to'laydi:** uy egasi. Har bir bron summasidan **10% agent haqi** olinadi. Mehmon e'londagi narxni to'laydi, qo'shimcha to'lov yo'q.
-- **Asosiy xulosa:** 10% komissiyadan to'lov tashkiloti, keshbek, baraban va bonuslar chiqarilgach, Escape'da bron summasining **taxminan 5–6%** qoladi. Keshbek darajalari shu sababli 5% dan **3% gacha qisqartirildi** (6-bo'lim).
-- **O'zini oqlash nuqtasi:** oyiga **~200 ta bron**. Bu kuniga taxminan 7 ta bron degani. Birinchi yilda bunga yozgi mavsumda yetish real.
-- **Boshlash uchun kerakli mablag':** **~380–450 mln so‘m** (birinchi yildagi zararni va 3 oylik zaxirani qoplash uchun, 7-bo'lim).
+| | |
+|---|---|
+| Doimiy xarajat | **4 mln so'm/oy** (48 mln/yil) |
+| Bir martalik xarajat | **~8 mln so'm** |
+| Bitta brondan Escape'da qoladi | **~174 000 so'm** (bron summasining ~6,2%) |
+| O'zini oqlash nuqtasi | **oyiga 23 ta bron**, ya'ni haftasiga ~6 ta |
+| 2027-yil (asosiy ssenariy) | 325 ta bron, 910 mln so'm bron summasi, natija **taxminan nol** (+0,4 mln) |
+| Boshlang'ich kapital | **~30 mln so'm** (eng chuqur minus −23 mln + zaxira) |
+| Qachon o'zini oqlaydi | oylik: **iyundan**; yig'ma: **dekabrda** nolga chiqadi |
+
+**Xulosa:** 4 mln so'm xarajat bilan loyiha birinchi yilda zarar qilmaydi, lekin asoschiga daromad ham bermaydi. Yil oxiriga ~90 ta faol dacha va qayta keladigan mijozlar bazasi to'planadi. Haqiqiy foyda 2-yilda boshlanadi (7-bo'lim).
 
 ---
 
-## 2. Biznes model (Business Model Canvas)
+## 2. Biznes model (qisqa)
 
 | Blok | Escape |
 |---|---|
-| **Mijozlar segmentlari** | 1) Toshkentlik oilalar va do'stlar guruhlari (dam olish kunlari, bayramlar). 2) Korporativ tadbirlar (jamoa bilan dam olish). 3) Dacha egalari: 1–3 dachasi borlar, keyinroq 5+ dachasi bor "professional" egalar. |
-| **Qiymat taklifi** | **Mehmon uchun:** e'lon tekshirilgan, narx oldindan ma'lum, pul himoyalangan (kelish kodi, "Muammo bor"), uy egasi bekor qilsa 100% qaytariladi, keshbek beriladi. **Uy egasi uchun:** to'langan bron (kelmay qolish yo'q), kalendar va chegirmalar, oylik hisobot, e'lon joylash bepul. |
-| **Kanallar** | Veb-sayt va PWA, SEO (hududlar sahifalari), Instagram va Telegram reklama, uy egalariga to'g'ridan-to'g'ri borish (agentlar), tavsiya (keshbek). |
-| **Mijozlar bilan munosabat** | Keshbek darajalari, "Omad barabani", "Muammo bor" orqali operator yordami, uy egasiga shaxsiy menejer (birinchi 100 ta dacha uchun). |
-| **Daromad oqimlari** | 1) **Agent haqi 10%** (asosiy). 2) Keyinroq: e'lonni yuqoriga chiqarish (TOP), professional fotosessiya, hamkorlar xizmati (transfer, mangal to'plami, oziq-ovqat yetkazish), korporativ bronlar. |
-| **Asosiy resurslar** | Platforma (tayyor: bron, to'lov, kabinetlar, admin), tekshirilgan e'lonlar bazasi, brend, operator jamoasi. |
-| **Asosiy faoliyat** | Uy egalarini jalb qilish va e'lonlarni tekshirish, mehmonlarni jalb qilish, murojaatlarni hal qilish, to'lovlarni nazorat qilish. |
-| **Asosiy hamkorlar** | To'lov tashkiloti (Payme, Click, Uzum: bo'lib to'lash va kechiktirib o'tkazish), SMS provayder (Eskiz va boshqalar), hosting, yurist va buxgalter, fotograflar, transfer va yetkazish xizmatlari. |
-| **Xarajatlar tuzilmasi** | O'zgaruvchan: to'lov tashkiloti komissiyasi, keshbek, baraban sovg'alari, SMS, operator vaqti. Doimiy: jamoa, marketing, server, buxgalteriya va yurist. |
+| **Mijozlar** | Toshkentlik oilalar va do'stlar guruhlari; dacha egalari (1–3 ta dachasi borlar) |
+| **Qiymat** | Mehmon uchun: tekshirilgan e'lon, oldindan to'lov, pul himoyasi (kelish kodi, "Muammo bor"), 1–3% keshbek. Uy egasi uchun: to'langan bron, kalendar, e'lon joylash bepul |
+| **Daromad** | Har bir brondan **10% agent haqi** (uy egasining ulushidan) |
+| **Kanallar** | Telegram kanallari va guruhlari, Instagram, SEO, uy egasining o'z mijozlariga Escape havolasini yuborishi |
+| **Asosiy hamkorlar** | To'lov tashkiloti (bo'lib va kechiktirib o'tkazish), SMS provayder, hosting, buxgalter |
+| **Asosiy resurs** | Tayyor platforma (bron, to'lov, kabinetlar, admin), asoschining vaqti |
 
 ---
 
-## 3. Bitta bron iqtisodi (unit economics)
+## 3. Bitta bron iqtisodi
 
-**Bronning o'rtacha summasi (taxmin):** 2 kecha × 1 400 000 so'm = **2 800 000 so'm**. OLX'da Chorvoq va Chimyondagi dachalar kechasiga taxminan 850 000 dan 2 400 000 so'mgacha turadi; dam olish kunlari qimmatroq.
+**Bronning o'rtacha summasi:** 2 kecha × 1 400 000 so'm = **2 800 000 so'm**. OLX'da Chorvoq va Chimyondagi dachalar kechasiga taxminan 850 000 dan 2 400 000 so'mgacha.
 
-| Qator | Hisob | So'm | Bron summasidan | Manba |
-|---|---|---:|---:|---|
-| Agent haqi | 10% | **280 000** | 10,0% | Ilova: `COMMISSION = 0.1` |
-| − To'lov tashkiloti | ~1,2% (taxmin) | −33 600 | −1,2% | Savdo uchun o'rtacha ~1% va undan yuqori; UzQR'da 0,65%. Payme/Click bilan shartnomada aniqlanadi |
-| − Keshbek | o'rtacha ~1,8%, shundan ~70% ishlatiladi | −35 300 | −1,3% | Ilova: darajalar 1–2–3%; ishlatilish ulushi taxmin |
-| − "Omad barabani" | cheklov 15% × 280 000 = 42 000, o'rtacha ~60% | −25 200 | −0,9% | Ilova: `WHEEL_SHARE = 0.15` |
-| − Xush kelibsiz bonusi | 50 000 × yangi mijozlar ~50% × ishlatilishi ~60% | −15 000 | −0,5% | Ilova: `WELCOME_BONUS = 50 000` |
-| − SMS | ~6 ta SMS × ~200 so'm (taxmin) | −1 200 | ~0% | Narx eskiz.uz tarifida aniqlanadi |
-| − Operator vaqti | ~20 daqiqa × ~50 000 so'm/soat | −16 700 | −0,6% | Ish haqi taxmini |
-| **Escape'da qoladi (hissa)** | | **≈153 000** | **≈5,5%** | |
+| Qator | Hisob | So'm | Bron summasidan |
+|---|---|---:|---:|
+| Agent haqi | 10% | **280 000** | 10,0% |
+| − To'lov tashkiloti | ~1,2% (taxmin; UzQR'da 0,65%) | −33 600 | −1,2% |
+| − Keshbek | o'rtacha ~1,6% (darajalar 1–2–3%), shundan ~70% ishlatiladi | −31 400 | −1,1% |
+| − "Omad barabani" | cheklov 42 000, o'rtacha ~60% | −25 200 | −0,9% |
+| − Xush kelibsiz bonusi | 50 000 × yangi mijozlar ~50% × ishlatilishi ~60% | −15 000 | −0,5% |
+| − SMS | ~6 ta × ~200 so'm (taxmin) | −1 200 | ~0% |
+| **Escape'da qoladi** | | **≈174 000** | **≈6,2%** |
 
-**Muhim jihatlar:**
-- Keshbek eng yuqori darajada **3%** (avval 5% edi). 5% bo'lganda sodiq mijozdan Escape'da ~2–3% qolardi; endi **~4%** qoladi.
-- Uy egasi bekor qilsa yoki murojaat mehmon foydasiga hal bo'lsa, Escape hech narsa olmaydi, lekin operator vaqti sarflanadi.
-- Baraban va bonus marketing xarajati hisoblanadi. Ular yangi mijoz jalb qilish narxini (CAC) kamaytirishi kerak, aks holda ularni qisqartirish kerak.
+Operator vaqti hisoblanmagan, chunki qo'llab-quvvatlashni asoschi qiladi. Oyiga ~100 ta brondan keyin operator kerak bo'ladi: u bitta bron uchun ~17 000 so'm turadi (7-bo'lim).
 
 ---
 
-## 4. Doimiy xarajatlar (oyiga, taxmin)
+## 4. Oylik 4 mln so'm qanday taqsimlanadi
 
-| Xarajat | 1-bosqich (pilot) | 2-bosqich (mavsum) | Izoh |
-|---|---:|---:|---|
-| Asoschi | 0 | 0 | Birinchi yil ish haqisiz deb olindi |
-| Operator / qo'llab-quvvatlash | 7 mln | 14 mln (2 kishi) | Mavsumda dam olish kunlari ham ishlaydi |
-| Uy egalarini jalb qilish (agent, foiz asosida) | 3 mln | 5 mln | Har bir jalb qilingan faol dacha uchun bonus |
-| Marketing (Instagram, Telegram, blogerlar) | 15 mln | 30 mln | Mavsumda ko'paytiriladi |
-| Server, domen, pochta, SMS bazasi | 0,7 mln | 1 mln | VPS, zaxira nusxa |
-| Buxgalteriya xizmati | 2,5 mln | 2,5 mln | Autsorsing |
-| **Jami** | **≈28 mln** | **≈52 mln** | |
+| Xarajat | So'm/oy | Izoh |
+|---|---:|---|
+| Marketing | **2 500 000** | Telegram kanallariga post, Instagram target. Yozda ko'proq, qishda kamroq; o'rtachasi shu |
+| Buxgalteriya (autsorsing) | 800 000 | Aylanma kichik bo'lgan MChJ uchun minimal tarif (taxmin) |
+| Server, domen, zaxira nusxa | 400 000 | VPS + domen (taxmin) |
+| SMS | 150 000 | Kirish kodlari va bron xabarlari, ~750 ta SMS (taxmin) |
+| Aloqa va dachalarga borish | 150 000 | Uy egalarini jalb qilish, e'lonlarni tekshirish |
+| **Jami** | **4 000 000** | |
 
-**Bir martalik xarajatlar (≈50–60 mln):**
-- MChJ ro'yxatdan o'tkazish va bank hisobi;
-- ofertalarni yurist tekshiruvi (≈10–20 mln);
-- brend va logotip, domen;
-- birinchi 100 ta dacha uchun bepul professional fotosessiya (≈300 000 × 100 = 30 mln). Bu ham taklif muammosini hal qiladi, ham e'lon sifatini oshiradi.
+**Bir martalik xarajatlar (~8 mln so'm):**
+- MChJ ro'yxatdan o'tkazish va bank hisobi: ~1,5 mln;
+- ofertalarni yurist tekshiruvi (minimal, faqat asosiy savollar): ~5 mln;
+- domen va logotip: ~1,5 mln.
+
+Fotosessiyani asoschining o'zi telefonda qiladi.
+
+**Bu byudjetga nima kirmaydi:**
+- asoschining ish haqi;
+- operator;
+- professional fotograf;
+- katta reklama kampaniyalari.
+
+Yurist to'liq tekshiruv qilsa, xarajat 10–20 mln so'mgacha oshishi mumkin.
 
 ---
 
-## 5. O'zini oqlash nuqtasi va ssenariylar
+## 5. 2027-yil oyma-oy (asosiy ssenariy)
 
-**O'zini oqlash nuqtasi:** 28 mln ÷ 153 000 ≈ **185 bron/oy** (pilot). Mavsumda 52 mln ÷ 153 000 ≈ **340 bron/oy**.
+**Taxminlar:**
+- Yanvar–mart tayyorgarlik oylari: bronlar yo'q, dachalar jalb qilinadi.
+- Ishga tushirish: aprel (Navro'zdan keyin).
+- Ko'pchilik uy egalari OLX va Telegramda ham sotishda davom etadi. Shuning uchun Escape orqali har bir dachaga yozda oyiga ~1 ta, qishda ~0,2–0,4 ta bron to'g'ri keladi.
 
-### 2027-yil, 3 ta ssenariy
+| Oy | Faol dachalar | Bronlar | Bron summasi, mln | Escape'da qoladi, mln | Xarajat, mln | Oy natijasi, mln | Yig'ma, mln |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Boshlash (bir martalik) | | | | | 8,0 | −8,0 | −8,0 |
+| Yanvar | 0 | 0 | 0 | 0 | 4,0 | −4,0 | −12,0 |
+| Fevral | 10 | 0 | 0 | 0 | 4,0 | −4,0 | −16,0 |
+| Mart | 20 | 0 | 0 | 0 | 4,0 | −4,0 | −20,0 |
+| Aprel | 25 | 10 | 28 | 1,7 | 4,0 | −2,3 | −22,3 |
+| May | 35 | 20 | 56 | 3,5 | 4,0 | −0,5 | **−22,8** |
+| Iyun | 50 | 45 | 126 | 7,8 | 4,0 | +3,8 | −19,0 |
+| Iyul | 60 | 65 | 182 | 11,3 | 4,0 | +7,3 | −11,7 |
+| Avgust | 70 | 75 | 210 | 13,0 | 4,0 | +9,0 | −2,7 |
+| Sentabr | 75 | 35 | 98 | 6,1 | 4,0 | +2,1 | −0,6 |
+| Oktabr | 80 | 25 | 70 | 4,3 | 4,0 | +0,3 | −0,2 |
+| Noyabr | 85 | 15 | 42 | 2,6 | 4,0 | −1,4 | −1,6 |
+| Dekabr | 90 | 35 | 98 | 6,1 | 4,0 | +2,1 | **+0,4** |
+| **Yil** | | **325** | **910** | **56,4** | **56,0** | **+0,4** | |
+
+Agent haqi bo'yicha jami tushum yiliga 91 mln so'm. Shundan 35 mln to'lov tashkiloti, keshbek, baraban va bonuslarga ketadi.
+
+**Pul oqimi haqida:** agent haqi mehmon kelgandan keyingina tushadi (pul uy egasiga ham shu paytda o'tadi). Shuning uchun aprel–may bronlarining pulini ham kutish kerak bo'ladi. Eng chuqur minus may oyida bo'ladi: **−23 mln**.
+
+### Uchta ssenariy
 
 | | Pessimistik | Asosiy | Optimistik |
 |---|---:|---:|---:|
-| Faol dachalar (yil oxirida) | 80 | 200 | 400 |
-| Bronlar soni (yil) | 1 000 | 2 500 | 5 000 |
-| Bronlar summasi (GMV) | 2,8 mlrd | 7,0 mlrd | 14,0 mlrd |
-| Agent haqi (10%) | 280 mln | 700 mln | 1 400 mln |
-| Escape hissasi (~5,5%) | 153 mln | 383 mln | 765 mln |
-| Doimiy xarajatlar (yil) | 340 mln | 400 mln | 540 mln |
-| Bir martalik xarajatlar | 55 mln | 55 mln | 55 mln |
-| **Yil natijasi** | **≈ −240 mln** | **≈ −70 mln** | **≈ +170 mln** |
+| Yil oxirida faol dachalar | 50 | 90 | 130 |
+| Bronlar (yil) | 160 | 325 | 520 |
+| Bron summasi | 450 mln | 910 mln | 1,46 mlrd |
+| Escape'da qoladi | 28 mln | 56 mln | 90 mln |
+| Xarajatlar (48 + 8) | 56 mln | 56 mln | 56 mln |
+| **Yil natijasi** | **≈ −28 mln** | **≈ 0** | **≈ +34 mln** |
 
-**Mavsum bo'yicha taqsimot (asosiy ssenariy, taxmin):**
-
-| Oylar | Ulushi | Bronlar | Izoh |
-|---|---:|---:|---|
-| Yanvar–Mart | 10% | 250 | Yangi yil (yanvar boshi), Navro'z; Chimyonda qishki dam olish |
-| Aprel–May | 15% | 375 | Pilot, may bayramlari |
-| Iyun–Avgust | 50% | 1 250 | Asosiy mavsum: basseyn, Chorvoq |
-| Sentabr–Dekabr | 25% | 625 | Kuz, korporativ tadbirlar, Yangi yil oldi |
-
-**Xulosa:** asosiy ssenariyda birinchi yil kichik zarar bilan yakunlanadi, yozda esa o'zini oqlaydi. Ikkinchi yilda sodiq mijozlar va qayta bronlar hisobiga foydaga chiqish kutiladi.
+Pessimistik ssenariyda ham zarar **~28 mln so'm**: bu boshlang'ich kapital chegarasida qoladi.
 
 ---
 
-## 6. Narx siyosati: tavsiyalar
+## 6. Bu raqamlarga erishish uchun nima qilish kerak
 
-1. **Agent haqini 10% da qoldirish.** Raqobatchilar katalog sifatida 0% yoki obuna bilan ishlaydi. Lekin ular to'lov kafolatini bermaydi. Uy egasiga 10% evaziga beriladigan qiymat: oldindan to'langan bron, kelmay qolish yo'q, reklama bepul.
-2. **"Asoschi uy egasi" taklifi.** Birinchi 100 ta dacha uchun 3 oy davomida **7%** komissiya, bepul fotosessiya va shaxsiy menejer. Bu taklif muammosini (R2) yopish uchun.
-3. **Keshbek darajalari qisqartirildi** ✅ (2026-yil 24-dekabr). Avval 1 → 2 → 3 → 4 → 5% edi, endi **1 → 2 → 3%**. Keyingi qadam: yuqori darajalarda pul o'rniga imtiyozlar (bepul bekor qilish, birinchi navbatda yordam, maxsus chegirmalar). Shunda sodiq mijozda ham Escape ulushi ~4% dan kam bo'lmaydi.
-4. **Barabanni o'lchab borish.** Agar baraban qayta bronlarni kamida 10% ga oshirmasa, cheklovni 15% dan 10% ga tushirish.
-5. **Qo'shimcha daromad (2-yil):**
-   - e'lonni yuqoriga chiqarish (TOP): haftasiga 50–100 ming so'm;
-   - professional fotosessiya uy egasi hisobidan;
-   - hamkorlar: transfer, mangal to'plami, oziq-ovqat yetkazish (har bir buyurtmadan 10–15%);
-   - korporativ bronlar: shartnoma asosida, bitta hisob-faktura bilan.
-
----
-
-## 7. Moliyalashtirish
-
-| Ehtiyoj | Summa | Izoh |
-|---|---:|---|
-| Bir martalik xarajatlar | 55 mln | 4-bo'lim |
-| Pessimistik ssenariydagi birinchi yil zarari | 240 mln | 5-bo'lim |
-| Zaxira (3 oylik doimiy xarajat) | 85–150 mln | Mavsum kechiksa |
-| **Jami** | **≈380–450 mln so‘m** | |
-
-**Manbalar:** shaxsiy mablag', farishta investor (biznes-angel), IT Park startap dasturlari va grantlari (shartlarini alohida tekshirish kerak). Mehmon pullari **hech qachon** aylanma mablag' sifatida ishlatilmaydi: ular to'lov tashkilotida turadi va bo'lib o'tkaziladi.
+1. **Taklif birinchi.** Yanvar–mart oylarida Chorvoq va Chimyondan **20 ta dachani** jalb qilish. Uy egasiga taklif:
+   - "e'lon bepul, 3 oy davomida komissiya 7%";
+   - rasmlarni o'zimiz olamiz;
+   - mehmon to'lab keladi.
+2. **Uy egasini sotuvchiga aylantirish.** Uy egasi o'z mijozlariga (Telegram, telefon) Escape'dagi sahifasi havolasini yuborsa, Escape bepul mijoz oladi, mijoz esa kafolatga ega bo'ladi. Bu kichik marketing byudjeti bilan eng muhim kanal.
+3. **Marketingni mavsumga moslash.** Yillik 30 mln so'mning yarmini iyun–avgust va Yangi yil oldi oylariga qo'yish. Yanvar–fevralda faqat uy egalarini jalb qilish.
+4. **Telegram:** Toshkentdagi dam olish, oilaviy va dacha guruhlariga post joylash. Instagram'dan ko'ra arzonroq bo'lishi kutiladi; buni pilotda raqamlar bilan tekshirish kerak.
+5. **Har haftalik nazorat:** bronlar, bitta mijozni jalb qilish narxi, e'londan bronga konversiya. Jalb qilish narxi **100 000 so'mdan** oshsa, kanalni o'zgartirish kerak.
 
 ---
 
-## 8. Ishga tushirish rejasi
+## 7. 2-yil (2028): qachon foyda boshlanadi
 
-| Bosqich | Muddat | Nima qilinadi | Tugash mezoni |
-|---|---|---|---|
-| **0. Tayyorgarlik** | 2027-yil yanvar–mart | MChJ, bank hisobi; yurist ofertalarni tekshiradi; to'lov tashkiloti bilan bo'lib va kechiktirib o'tkazish shartnomasi; SMS provayder; brend va domen; VPS ishga tushadi (`deploy/`). Chorvoq va Chimyonda 50–100 ta dachani jalb qilish, fotosessiya | Real to'lov test rejimida o'tadi; 50 ta e'lon tekshirilgan |
-| **1. Pilot** | aprel–may | Navro'z va may bayramlari; 1–2 hudud; marketing kichik byudjet bilan; har hafta raqamlarni ko'rib chiqish | 150+ bron; murojaatlar < 3%; uy egasi bekor qilishlari < 3% |
-| **2. Mavsum** | iyun–avgust | Marketing kuchaytiriladi; 2-operator; rus tili; ichki chat; iCal sinxronlash | Oyiga 300+ bron; mavsumda o'zini oqlash |
-| **3. Mavsumdan tashqari** | sentabr–dekabr | Zomin va Bo'stonliq; korporativ bronlar; Yangi yil kampaniyasi; Telegram bot; mobil ilova | 200+ faol dacha; qayta bronlar 25%+ |
-| **4. Kengayish** | 2028-yil | Samarqand va boshqa viloyatlar, keyin Markaziy Osiyo (Qozog'iston, Qirg'iziston); qo'shimcha daromad oqimlari | Bir nechta hududda foyda |
+| | 2028 (taxmin) |
+|---|---:|
+| Faol dachalar | 150 |
+| Bronlar | ~900 (qayta keladigan mijozlar ~30%) |
+| Escape'da qoladi | 900 × 157 000 ≈ **141 mln** (operator vaqti hisobga olingan) |
+| Xarajatlar | ~8 mln/oy (4 mln + yarim stavka operator 4 mln) ≈ **96 mln** |
+| **Natija** | **≈ +45 mln so'm** |
+
+Operatorni oyiga **~100 ta bron** bo'lganda yollash kerak (taxminan 2028-yil yozi). 2027-yilda bronlar oyiga 75 tadan oshmaydi, shuning uchun asoschi bir o'zi ulgura oladi. Yozgi cho'qqida mavsumiy yordamchi kerak bo'lsa, u yozgi foydadan to'lanadi: bu xarajat yuqoridagi jadvalga kirmagan.
+
+---
+
+## 8. Xavflar va ularga javob
+
+| Xavf | Belgisi | Javob |
+|---|---|---|
+| Dachalar kam jalb qilinadi | Martda 20 tadan kam | Pilotni bitta hududda boshlash; uy egalariga 7% emas, 5% taklif qilish |
+| Mehmon kam keladi | Iyunda 30 tadan kam bron | Marketingni Telegram guruhlariga ko'chirish; uy egasi havolasini ko'proq targ'ib qilish |
+| To'lov tashkiloti qimmat yoki bo'lib o'tkazish yo'q | Shartnomada 2% dan yuqori yoki "split" yo'q | Boshqa tashkilot (Click, Uzum, bank ekvayringi); UzQR 0,65% |
+| Yurist qimmatroq | > 10 mln | Avval faqat asosiy savollar; to'liq tekshiruv mavsumdan keyin |
+| Asoschi charchaydi | Javob vaqti > 2 soat | Yozgi mavsumga yordamchi; tez-tez beriladigan savollarga tayyor javoblar |
 
 ---
 
 ## 9. Kuzatiladigan ko'rsatkichlar
 
-| Ko'rsatkich | Maqsad (1-yil) | Nega muhim |
-|---|---|---|
-| Faol (tekshirilgan) dachalar | 200 | Taklif: mehmon tanlov ko'rsa keladi |
-| Qidiruvdan bronga konversiya | 2–3% | Mahsulot va narx sifati |
-| Escape'ning sof ulushi (hissa / GMV) | ≥ 5% | Keshbek va baraban iqtisodni yemayaptimi |
-| Mehmon jalb qilish narxi (CAC) | < 100 000 so'm | Birinchi bron hissasidan (~153 000) kam bo'lishi kerak |
-| Uy egasi jalb qilish narxi | < 500 000 so'm | Fotosessiya va agent bonusi bilan birga |
-| Qayta bronlar ulushi | 25%+ | Keshbek ishlayaptimi |
-| "Muammo bor" murojaatlari | < 3% | E'lon sifati, uy egasi intizomi |
-| Uy egasi bekor qilishlari | < 3% | Ishonch (R17) |
-| Platformadan tashqari kelishuv belgilari | kamayib boradi | Chetlab o'tish (R1) |
+| Ko'rsatkich | 2027 maqsad |
+|---|---|
+| Faol dachalar | 90 |
+| Bronlar oyiga (iyul–avgust) | 65–75 |
+| Escape'ning sof ulushi | ≥ 6% |
+| Bitta mijozni jalb qilish narxi | < 100 000 so'm |
+| Qayta bronlar | 20%+ |
+| "Muammo bor" murojaatlari | < 3% |
+| Uy egasi bekor qilishlari | < 3% |
 
 ---
 
-## 10. Keyingi qadamlar (sizning qarorlaringiz)
+## 10. Keyingi qadamlar
 
-1. Brend nomini tanlash (domen bilan birga).
-2. MChJ ochish va yuristni tanlash.
-3. To'lov tashkilotini tanlash: bo'lib o'tkazish va kechiktirib o'tkazish (split, hold) imkoniyati borligi asosiy shart.
-4. ~~Keshbek darajalarini qisqartirish~~: bajarildi, darajalar 1–2–3%.
-5. Pilot hududi: Chorvoq yoki Chimyon.
+1. Brend nomini va domenni tanlash.
+2. MChJ ochish (yanvar).
+3. To'lov tashkilotini tanlash: bo'lib va kechiktirib o'tkazish (split, hold) imkoniyati asosiy shart.
+4. 20 ta uy egasi bilan kelishish (fevral–mart).
+5. Serverni ishga tushirish (`deploy/`), haqiqiy to'lov va SMS'ni ulash (mart).
+6. Pilot: aprel, Chorvoq yoki Chimyon.
 
 ---
 
 ## Manbalar
 
-- [OLX: Chorvoq va Chimyon dacha ijarasi e'lonlari](https://www.olx.uz/nedvizhimost/q-dacha-ijara/)
+- [OLX: dacha ijarasi e'lonlari](https://www.olx.uz/nedvizhimost/q-dacha-ijara/)
 - [Kun.uz: O'zbekistonda to'lovlar va bozor yetakchilari (2026)](https://kun.uz/en/news/2026/05/19/how-do-people-in-uzbekistan-pay-and-who-leads-the-market)
 - [UzDaily: UzQR va 0,65% komissiya](https://www.uzdaily.uz/en/central-bank-uzqr-to-unify-payment-systems-and-reduce-business-commissions-to-065/)
 - [Kun.uz: majburiy QR to'lov tizimi (2026)](https://kun.uz/en/news/2026/06/23/uzbekistan-rolls-out-mandatory-qr-payment-system-charging-merchants-on-each-transaction-a21a28)
 - [Zamin.uz: Payme komissiyasi nega oshdi](https://zamin.uz/en/uzbekistan/174916-why-has-the-payme-commission-increased.html)
 - [Markaziy bank: to'lov xizmatlari tariflari](https://cbu.uz/en/payment-systems/tariffs-for-payment-services)
-- [KPMG: to'lov tashkilotlari sharhi (2026)](https://kpmg.com/uz/en/insights/2026/09/overview-of-payment-organizations.html)
 - [Eskiz SMS: tariflar eskiz.uz saytida (Bitrix24 ilova sahifasi)](https://www.bitrix24.ru/apps/app/vebpult.eskiz_sms_shlyuz_uzbekistan/)
