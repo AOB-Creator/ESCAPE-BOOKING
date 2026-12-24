@@ -46,12 +46,13 @@ export function matches(dacha: Dacha, c: SearchCriteria): boolean {
   return dacha.pricePerNight >= c.minPrice && dacha.pricePerNight <= c.maxPrice;
 }
 
-export const SORTS: { id: SortId; label: string }[] = [
-  { id: 'recommended', label: 'Tavsiya etilgan' },
-  { id: 'cheap', label: 'Avval arzonlari' },
-  { id: 'expensive', label: 'Avval qimmatlari' },
-  { id: 'rating', label: 'Reyting bo‘yicha' },
-];
+/** Icons are names from shared/icon. */
+export const SORTS = [
+  { id: 'recommended', label: 'Tavsiya etilgan', icon: 'sparkles' },
+  { id: 'cheap', label: 'Avval arzonlari', icon: 'trending-down' },
+  { id: 'expensive', label: 'Avval qimmatlari', icon: 'trending-up' },
+  { id: 'rating', label: 'Reyting bo‘yicha', icon: 'star' },
+] as const satisfies readonly { id: SortId; label: string; icon: string }[];
 
 /** Recommended: verified first, then rating weighted by the number of reviews. Prices are for the chosen dates. */
 export function sortDachas(list: Dacha[], sort: SortId, c: SearchCriteria): Dacha[] {

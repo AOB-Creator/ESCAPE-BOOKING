@@ -1,5 +1,8 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
+  DestroyRef,
+  inject,
   Component,
   ElementRef,
   effect,
@@ -65,6 +68,12 @@ export class BottomSheet {
   private returnFocus: HTMLElement | null = null;
 
   constructor() {
+    // Live at the end of <body>: a sheet opened from inside a stacking
+    // context (the home hero) must still cover the header, and must not
+    // inherit that section's colours.
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    afterNextRender(() => document.body.appendChild(host));
+    inject(DestroyRef).onDestroy(() => host.remove());
     effect(() => {
       const isOpen = this.open();
       untracked(() => {

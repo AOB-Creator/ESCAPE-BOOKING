@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { Location } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { Dacha, RegionId, SearchCriteria } from '../core/models';
+import { Dacha, RegionId, SearchCriteria, SortId } from '../core/models';
 import { SeoStore } from '../core/state/seo.store';
 import { regionJsonLd, regionMeta, regionPage } from '../core/region-guides';
 import { RegionIntro, RegionMore } from './region-guide';
@@ -115,14 +115,28 @@ import { SearchSheet } from './search-sheet';
             <p class="res-bar__count"><strong>{{ store.results().length }} ta dacha</strong> bo‘sh
               @if (store.taken().length) { <span class="muted">· {{ store.taken().length }} tasi band</span> }
             </p>
-            <label class="res-sort">
-              <app-icon name="sliders" [size]="16" />
-              <span class="visually-hidden">Saralash</span>
-              <select [ngModel]="store.sort()" (ngModelChange)="store.sort.set($event)" name="sort" aria-label="Saralash">
-                @for (s of sorts; track s.id) { <option [value]="s.id">{{ s.label }}</option> }
-              </select>
-              <app-icon name="chevron-down" [size]="16" />
-            </label>
+            <div class="res-sort" (focusout)="onSortBlur($event)">
+              <button type="button" class="res-sort__btn" [class.is-open]="sortOpen()" aria-haspopup="listbox"
+                [attr.aria-expanded]="sortOpen()" (click)="sortOpen.set(!sortOpen())">
+                <app-icon name="sliders" [size]="16" />
+                <span class="res-sort__label"><span class="muted">Saralash:</span> {{ sortLabel() }}</span>
+                <app-icon name="chevron-down" [size]="16" class="res-sort__chev" />
+              </button>
+              @if (sortOpen()) {
+                <ul class="res-sort__menu" role="listbox" aria-label="Saralash">
+                  @for (s of sorts; track s.id) {
+                    <li>
+                      <button type="button" role="option" class="res-sort__opt" [class.is-on]="store.sort() === s.id"
+                        [attr.aria-selected]="store.sort() === s.id" (click)="pickSort(s.id)">
+                        <app-icon [name]="s.icon" [size]="17" />
+                        <span>{{ s.label }}</span>
+                        @if (store.sort() === s.id) { <app-icon name="check" [size]="16" class="res-sort__check" /> }
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
           </div>
           @if (store.results().length) {
             <ul class="v-list v-list--grid">
@@ -189,6 +203,15 @@ export class Results {
   protected cardDacha = computed(() => this.mapDachas().find((d) => d.id === this.card()) ?? null);
   protected readonly amenityLabels = AMENITY_LABELS;
   protected readonly sorts = SORTS;
+  protected sortOpen = signal(false);
+  protected sortLabel = computed(() => SORTS.find((s) => s.id === this.store.sort())?.label ?? '');
+  protected pickSort(id: SortId) {
+    this.store.sort.set(id);
+    this.sortOpen.set(false);
+  }
+  protected onSortBlur(e: FocusEvent) {
+    if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) this.sortOpen.set(false);
+  }
   protected placeOf(d: Dacha) {
     const region = REGION_NAMES[d.region];
     return d.village === region ? region : `${d.village}, ${region}`;

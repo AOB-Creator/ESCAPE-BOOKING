@@ -874,44 +874,88 @@ input[type='date']::-webkit-calendar-picker-indicator {
 }
 .res-sort {
   position: relative;
+  flex-shrink: 0;
+}
+.res-sort__btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 12px;
+  gap: 8px;
+  height: 42px;
+  padding: 0 14px 0 16px;
   border: 1px solid var(--border);
   border-radius: var(--r-pill);
   background: var(--surface);
-  font-size: 14px;
-  flex-shrink: 0;
-}
-.res-sort select {
-  appearance: none;
-  border: 0;
-  background: none;
-  color: inherit;
+  color: var(--text);
   font: inherit;
-  padding-right: 2px;
-  cursor: pointer;
+  font-size: 14px;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
-.res-sort select:focus-visible {
-  outline: none;
+.res-sort__btn:hover,
+.res-sort__btn.is-open {
+  border-color: var(--text);
 }
-@media (max-width: 599.98px) {
-  .res-bar__count {
-    font-size: 14px;
-  }
-  .res-bar__count .muted {
-    display: none;
-  }
-  .res-sort {
-    height: 36px;
-    font-size: 13.5px;
-  }
-}
-.res-sort:focus-within {
+.res-sort__btn:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+.res-sort__chev {
+  transition: transform 0.2s;
+}
+.res-sort__btn.is-open .res-sort__chev {
+  transform: rotate(180deg);
+}
+.res-sort__menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  min-width: 240px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: 0 16px 40px rgb(20 20 20 / 0.14);
+  animation: sort-in 0.14s ease-out;
+}
+@keyframes sort-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.res-sort__opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14.5px;
+  text-align: left;
+}
+.res-sort__opt:hover,
+.res-sort__opt:focus-visible {
+  background: var(--soft);
+  outline: none;
+}
+.res-sort__opt app-icon {
+  color: var(--muted);
+}
+.res-sort__opt.is-on {
+  font-weight: 600;
+}
+.res-sort__opt.is-on app-icon {
+  color: var(--text);
+}
+.res-sort__check {
+  margin-left: auto;
 }
 .dacha-card .fav-btn {
   position: absolute;
@@ -982,6 +1026,9 @@ input[type='date']::-webkit-calendar-picker-indicator {
   background: var(--surface);
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   z-index: 41;
+  /* Sheets can open inside the dark hero: never inherit its white text. */
+  color: var(--text);
+  text-shadow: none;
   outline: none;
 }
 .sheet--tall {
@@ -1647,6 +1694,8 @@ $desktop: 960px;
   color: var(--muted);
 }
 .chip.fav-btn.is-active {
+  background: var(--surface);
+  border-color: var(--border);
   color: var(--text);
 }
 .chip.fav-btn.is-active app-icon {
