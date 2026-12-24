@@ -746,21 +746,21 @@ input[type='date']::-webkit-calendar-picker-indicator {
   position: relative;
   display: flex;
   flex-direction: column;
-  width: 266px;
+  width: 280px;
+  height: 100%;
   background: var(--surface);
   border-radius: var(--r-card);
   overflow: hidden;
+  box-shadow: 0 1px 2px rgb(20 20 20 / 0.04), 0 0 0 1px rgb(20 20 20 / 0.04);
 }
 .dacha-card--wide {
   width: 100%;
 }
 .dacha-card__media {
   position: relative;
-  height: 170px;
+  aspect-ratio: 4 / 3;
   background: var(--soft);
-}
-.dacha-card--wide .dacha-card__media {
-  height: 200px;
+  overflow: hidden;
 }
 .dacha-card__img {
   width: 100%;
@@ -882,46 +882,6 @@ input[type='date']::-webkit-calendar-picker-indicator {
 .rows__row.is-deal {
   color: #e5372b;
 }
-.deal-tag {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  overflow: hidden;
-  border-radius: 9px;
-  background: #e5372b;
-  color: #fff;
-  font-size: 12px;
-  line-height: 1;
-  box-shadow: 0 2px 8px rgb(229 55 43 / 0.35);
-  pointer-events: none;
-}
-.deal-tag strong {
-  padding: 6px 7px;
-  font-weight: 700;
-}
-.deal-tag span {
-  padding: 6px 8px 6px 7px;
-  border-left: 1px solid rgb(255 255 255 / 0.35);
-}
-.dacha-card__total s {
-  margin-right: 2px;
-}
-.dacha-card__total strong.is-deal {
-  color: #e5372b;
-}
-.dacha-card__total {
-  display: block;
-  margin-top: 2px;
-  font-size: 13px;
-  color: var(--muted);
-}
-.dacha-card__total strong {
-  color: var(--text);
-  font-weight: 500;
-}
 .res-bar {
   display: flex;
   align-items: center;
@@ -932,6 +892,13 @@ input[type='date']::-webkit-calendar-picker-indicator {
 .res-bar__count {
   margin: 0;
   font-size: 15px;
+  white-space: nowrap;
+}
+@media (max-width: 599.98px) {
+  .res-sort__label .muted,
+  .res-bar__count .muted {
+    display: none;
+  }
 }
 .res-sort {
   position: relative;
@@ -1018,15 +985,6 @@ input[type='date']::-webkit-calendar-picker-indicator {
 .res-sort__check {
   margin-left: auto;
 }
-.dacha-card .fav-btn {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 3;
-}
-.dacha-card__media .photo-tag {
-  z-index: 3;
-}
 .dacha-card__body {
   display: flex;
   flex-direction: column;
@@ -1060,12 +1018,6 @@ input[type='date']::-webkit-calendar-picker-indicator {
 }
 .star {
   color: var(--star);
-}
-.dacha-card .tag-list {
-  margin-top: 4px;
-}
-.dacha-card__price {
-  margin-top: 6px;
 }
 
 /* ───────────── Bottom sheet ───────────── */
@@ -2738,9 +2690,6 @@ li.is-hl > .dacha-card {
 .dacha-card__img {
   transition: transform 0.5s ease;
 }
-.dacha-card__price .price {
-  font-weight: 600;
-}
 .city-card img {
   transition: transform 0.5s ease;
 }
@@ -3442,4 +3391,220 @@ li.is-hl > .dacha-card {
   height: 38px;
   padding: 0 16px;
   font-size: 14px;
+}
+
+/* ── Dacha card: badges, body, price ── */
+.similar__list .dacha-card {
+  width: 100%;
+}
+.h-scroll > li > .dacha-card {
+  width: min(280px, 78vw);
+}
+@media (min-width: 960px) {
+  .h-scroll--grid > li > .dacha-card {
+    width: 100%;
+  }
+}
+.dacha-card__media::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  height: 46px;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.28), transparent);
+  pointer-events: none;
+}
+.dc-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1;
+  pointer-events: none;
+}
+.dc-badge--dark {
+  padding: 7px 10px;
+  background: rgb(20 20 20 / 0.88);
+  color: #fff;
+}
+.dc-badge--deal {
+  background: #fff;
+  color: #141414;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.16);
+}
+.dc-badge--deal strong {
+  padding: 7px 8px;
+  background: #e5372b;
+  color: #fff;
+  font-weight: 700;
+}
+.dc-badge--deal span {
+  padding: 7px 9px 7px 8px;
+}
+.dc-fav {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.92);
+  color: #141414;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.14);
+  backdrop-filter: blur(6px);
+  transition: transform 0.15s;
+}
+.dc-fav:hover {
+  transform: scale(1.08);
+}
+.dc-fav:active {
+  transform: scale(0.94);
+}
+.dc-fav.is-active {
+  color: #e5372b;
+}
+.dc-fav:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.dacha-card__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px 16px;
+  color: var(--text);
+}
+.dc-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.dacha-card__name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dc-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  font-size: 14px;
+  font-weight: 500;
+}
+.dc-rating .star {
+  align-self: center;
+}
+.dc-rating__n {
+  margin-left: 2px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.dc-new {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--soft);
+  font-size: 12px;
+}
+.dc-place {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.dc-place > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dc-verified {
+  flex: none;
+  color: #16a34a;
+}
+.dc-km {
+  flex: none;
+}
+.dc-specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--text);
+  height: 18px;
+  overflow: hidden;
+}
+.dc-specs li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.dc-specs app-icon {
+  color: var(--muted);
+}
+.dc-price {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dc-price p {
+  margin: 0;
+}
+.dc-price__now {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.dc-price__unit {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.dacha-card__total {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dacha-card__total s {
+  margin-right: 3px;
+}
+.dacha-card__total strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.dacha-card__total strong.is-deal {
+  color: #e5372b;
+}
+@media (hover: hover) {
+  .dacha-card:hover .dacha-card__img {
+    transform: scale(1.04);
+  }
 }
