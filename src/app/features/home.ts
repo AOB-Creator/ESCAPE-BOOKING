@@ -1,4 +1,8 @@
-import { upcomingDeal } from '../core/pricing';
+import { basePrice, nightPrice, upcomingDeal } from '../core/pricing';
+import { parseIso } from '../core/util/format';
+
+const MONTHS_UZ = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+const WEEKDAYS_UZ = ['yakshanba', 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba'];
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AMENITY_LABELS, DACHA_TYPES, PHOTOS, REGIONS } from '../core/data/mock-data';
@@ -11,7 +15,7 @@ import { DachaStore } from '../core/state/dacha.store';
 import { LoyaltyStore } from '../core/state/loyalty.store';
 import { AMENITY_ICONS, Icon } from '../shared/icon';
 import { DachaCard } from '../shared/dacha-card';
-import { RangePipe, SumPipe } from '../shared/pipes';
+import { PhotoPipe, RangePipe, SumPipe } from '../shared/pipes';
 import { NotificationsSheet } from './notifications-sheet';
 import { SearchSheet } from './search-sheet';
 import { WebSearch } from './web-search';
@@ -20,7 +24,7 @@ type Sort = 'location' | 'price' | 'rating' | 'reviews';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, Icon, DachaCard, DachaMap, RangePipe, SumPipe, SearchSheet, NotificationsSheet, WebSearch],
+  imports: [RouterLink, Icon, DachaCard, DachaMap, RangePipe, SumPipe, PhotoPipe, SearchSheet, NotificationsSheet, WebSearch],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs home">
@@ -143,18 +147,52 @@ type Sort = 'location' | 'price' | 'rating' | 'reviews';
 
       @if (deals().length) {
         <section class="section home__deals" aria-labelledby="deals-h">
-          <div class="section__head">
-            <div>
-              <h2 class="section__title" id="deals-h"><span class="deals-badge">%</span> Chegirmali kunlar</h2>
-              <p class="meta section__sub">Uy egalari bo‘sh kunlariga narxni tushirgan</p>
+          <div class="dl-head">
+            <span class="dl-head__badge" aria-hidden="true"><app-icon name="percent" [size]="20" /></span>
+            <div class="dl-head__text">
+              <h2 class="dl-head__title" id="deals-h">Chegirmali kunlar</h2>
+              <p class="dl-head__sub">Uy egalari bo‘sh kunlariga narxni tushirgan · {{ deals().length }} ta dacha</p>
             </div>
-            <button type="button" class="btn btn--outline btn--sm" (click)="openDeals()">Barchasi</button>
+            <div class="dl-head__tools">
+              <div class="view-toggle" role="radiogroup" aria-label="Ko‘rinish">
+                <button type="button" role="radio" class="view-toggle__btn" [class.is-on]="dealsView() === 'cards'" [attr.aria-checked]="dealsView() === 'cards'"
+                  (click)="setDealsView('cards')" title="Kartalar"><app-icon name="grid" [size]="17" /><span>Karta</span></button>
+                <button type="button" role="radio" class="view-toggle__btn" [class.is-on]="dealsView() === 'list'" [attr.aria-checked]="dealsView() === 'list'"
+                  (click)="setDealsView('list')" title="Ro‘yxat"><app-icon name="list" [size]="17" /><span>Ro‘yxat</span></button>
+              </div>
+              <button type="button" class="dl-all" (click)="openDeals()">Barchasi <span class="dl-all__n">{{ deals().length }}</span><app-icon name="chevron-right" [size]="16" /></button>
+            </div>
           </div>
-          <ul class="h-scroll h-scroll--grid">
-            @for (h of deals(); track h.id) {
-              <li><app-dacha-card [dacha]="h" /></li>
-            }
-          </ul>
+          @if (dealsView() === 'cards') {
+            <ul class="h-scroll h-scroll--grid dl-cards">
+              @for (x of deals(); track x.d.id) {
+                <li><app-dacha-card [dacha]="x.d" /></li>
+              }
+            </ul>
+          } @else {
+            <ul class="dl-list">
+              @for (x of deals(); track x.d.id) {
+                <li>
+                  <a class="dl-row" [routerLink]="['/dacha', x.d.id]">
+                    <span class="dl-row__media">
+                      <img [src]="x.d.photos[0] | photo: 240" alt="" loading="lazy" />
+                      <span class="dl-row__pct">−{{ x.deal.best }}%</span>
+                    </span>
+                    <span class="dl-row__main">
+                      <span class="dl-row__name">{{ x.d.name }}</span>
+                      <span class="dl-row__meta">{{ placeOf(x.d) }} · ★ {{ x.d.rating.toFixed(1) }} · {{ x.d.maxGuests }} kishi</span>
+                      <span class="dl-row__when"><app-icon name="calendar" [size]="13" /> {{ x.day }}{{ x.deal.count > 1 ? ' va yana ' + (x.deal.count - 1) + ' kun' : '' }}</span>
+                    </span>
+                    <span class="dl-row__price">
+                      <s>{{ x.was | sum }}</s>
+                      <strong>{{ x.now | sum }}</strong>
+                      <span>/ kecha</span>
+                    </span>
+                  </a>
+                </li>
+              }
+            </ul>
+          }
         </section>
       }
 
@@ -256,12 +294,24 @@ export class Home {
     const busy = this.dachas.busy();
     return this.dachas
       .dachas()
-      .map((d) => ({ d, deal: upcomingDeal(d, busy[d.id]) }))
-      .filter((x) => x.deal)
-      .sort((a, b) => a.deal!.day.localeCompare(b.deal!.day) || b.deal!.best - a.deal!.best)
-      .slice(0, 8)
-      .map((x) => x.d);
+      .flatMap((d) => {
+        const deal = upcomingDeal(d, busy[d.id]);
+        if (!deal) return [];
+        const p = parseIso(deal.day);
+        return [{ d, deal, was: basePrice(d, deal.day), now: nightPrice(d, deal.day), day: `${p.getDate()}-${MONTHS_UZ[p.getMonth()]}, ${WEEKDAYS_UZ[p.getDay()]}` }];
+      })
+      .sort((a, b) => a.deal.day.localeCompare(b.deal.day) || b.deal.best - a.deal.best)
+      .slice(0, 8);
   });
+  protected dealsView = signal<'cards' | 'list'>(localStorage.getItem('escape.dealsView') === 'list' ? 'list' : 'cards');
+  setDealsView(v: 'cards' | 'list') {
+    this.dealsView.set(v);
+    try { localStorage.setItem('escape.dealsView', v); } catch { /* storage off */ }
+  }
+  placeOf(d: Dacha) {
+    const r = REGIONS.find((x) => x.id === d.region)?.name ?? '';
+    return d.village === r ? r : `${d.village}, ${r}`;
+  }
 
   openDeals() {
     this.dachas.search({ ...this.c(), query: '', dealsOnly: true });
