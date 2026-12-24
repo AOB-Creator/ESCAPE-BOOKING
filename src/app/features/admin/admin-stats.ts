@@ -73,14 +73,17 @@ function niceMax(v: number): number {
           <li class="kpi" [class.kpi--dark]="$first">
             <span class="kpi__label">{{ k.label }}</span>
             <strong>{{ k.value }}</strong>
-            @if (k.delta !== null) {
-              <span class="kpi__delta" [class.is-good]="k.good" [class.is-bad]="k.good === false">
-                <app-icon [name]="k.delta >= 0 ? 'trending-up' : 'trending-down'" [size]="15" />
-                {{ k.delta > 0 ? '+' : '' }}{{ k.delta }}% <span class="kpi__vs">oldingi davrga</span>
-              </span>
-            } @else {
-              <span class="kpi__delta"><span class="kpi__vs">oldingi davrda yo‘q edi</span></span>
-            }
+            <span class="kpi__foot">
+              @if (k.delta !== null) {
+                <span class="kpi__delta" [class.is-good]="k.good && k.delta !== 0" [class.is-bad]="k.good === false && k.delta !== 0">
+                  @if (k.delta !== 0) { <app-icon [name]="k.delta > 0 ? 'trending-up' : 'trending-down'" [size]="14" /> }
+                  {{ k.delta > 0 ? '+' : '' }}{{ k.delta }}%</span>
+                <span class="kpi__vs">oldingi davrga</span>
+              } @else {
+                <span class="kpi__delta">yangi</span>
+                <span class="kpi__vs">oldin yo‘q edi</span>
+              }
+            </span>
           </li>
         }
       </ul>
@@ -228,7 +231,7 @@ function niceMax(v: number): number {
                     <td>{{ t.bookings }}</td>
                     <td>{{ t.nights }}</td>
                     <td><strong>{{ t.turnover | sum }}</strong></td>
-                    <td>{{ share(t.turnover) }}%</td>
+                    <td><span class="share"><span class="share__track"><span [style.width.%]="share(t.turnover)"></span></span>{{ share(t.turnover) }}%</span></td>
                   </tr>
                 }
               </tbody>
@@ -252,20 +255,23 @@ function niceMax(v: number): number {
     .st-sample strong { font-weight: 600; }
 
     .st-kpis { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .kpi { background: var(--surface); border-radius: var(--r-card); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .kpi { background: var(--surface); border-radius: 22px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
     .kpi__label { font-size: 13px; color: var(--muted); }
     .kpi strong { font-size: 19px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .kpi__delta { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; flex-wrap: wrap; }
-    .kpi__delta.is-good { color: #1b7f3b; }
-    .kpi__delta.is-bad { color: #b3261e; }
-    .kpi__vs { color: var(--muted); font-weight: 400; }
+    .kpi__foot { display: flex; align-items: center; gap: 4px 8px; margin-top: auto; flex-wrap: wrap; white-space: nowrap; }
+    .kpi__delta { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; font-weight: 600; padding: 3px 8px; border-radius: 99px;
+      background: var(--soft); color: var(--muted); }
+    .kpi__delta.is-good { color: #137a3a; background: #dcf5e3; }
+    .kpi__delta.is-bad { color: #b3261e; background: #fdecea; }
+    .kpi__vs { color: var(--muted); font-weight: 400; font-size: 12.5px; }
     .kpi--dark { background: #141414; color: #fff; grid-column: 1 / -1; }
     .kpi--dark strong { color: #ffd21f; font-size: 26px; }
     .kpi--dark .kpi__label, .kpi--dark .kpi__vs { color: rgb(255 255 255 / 0.65); }
-    .kpi--dark .kpi__delta.is-good { color: #7ee2a0; }
-    .kpi--dark .kpi__delta.is-bad { color: #ff9b93; }
+    .kpi--dark .kpi__delta { background: rgb(255 255 255 / 0.12); color: #fff; }
+    .kpi--dark .kpi__delta.is-good { color: #7ee2a0; background: rgb(126 226 160 / 0.14); }
+    .kpi--dark .kpi__delta.is-bad { color: #ff9b93; background: rgb(255 155 147 / 0.14); }
 
-    .st-card { background: var(--surface); border-radius: var(--r-card); padding: 18px; min-width: 0; }
+    .st-card { background: var(--surface); border-radius: 22px; padding: 18px; min-width: 0; }
     .st-card p { margin: 0; }
     .st-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
     .st-card__tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -296,7 +302,10 @@ function niceMax(v: number): number {
     .hbars__name { font-size: 14px; }
     .hbars__track { height: 12px; border-radius: 99px; background: var(--soft); overflow: hidden; }
     .hbars__fill { display: block; height: 100%; background: #141414; border-radius: 99px; min-width: 4px; }
-    .hbars__val { grid-column: 2; font-size: 13px; display: flex; gap: 6px; }
+    .hbars__val { grid-column: 2; font-size: 13px; display: flex; gap: 6px; white-space: nowrap; }
+    .share { display: inline-flex; align-items: center; gap: 10px; }
+    .share__track { width: 70px; height: 6px; border-radius: 99px; background: var(--soft); overflow: hidden; }
+    .share__track span { display: block; height: 100%; background: #141414; border-radius: inherit; }
     .hbars__val b { font-weight: 600; }
 
     .wd { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 16px; height: 190px; }
@@ -333,6 +342,8 @@ function niceMax(v: number): number {
 
     @media (min-width: 760px) {
       .st-grid { grid-template-columns: 1fr 1fr; }
+      .hbars li { grid-template-columns: 92px minmax(0, 1fr) 150px; }
+      .hbars__val { grid-column: 3; justify-content: flex-end; }
       .st-card { padding: 22px 24px; }
     }
     @media (min-width: 1100px) {

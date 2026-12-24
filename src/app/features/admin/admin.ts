@@ -10,10 +10,11 @@ import { ToastStore } from '../../core/state/toast.store';
 import { formatPhone } from '../../core/util/format';
 import { BottomSheet } from '../../shared/bottom-sheet';
 import { Icon, IconName } from '../../shared/icon';
-import { LongDatePipe, RangePipe, SumPipe, PhotoPipe } from '../../shared/pipes';
+import { LongDatePipe, SumPipe, PhotoPipe } from '../../shared/pipes';
 import { Toggle } from '../../shared/toggle';
 import { AdminAnalyticsPanel } from './admin-stats';
 import { AdminOverview } from './admin-overview';
+import { AdminBookings } from './admin-bookings';
 
 const TABS: { id: AdminTab; label: string; title: string; icon: IconName }[] = [
   { id: 'overview', label: 'Umumiy', title: 'Umumiy ko‘rinish', icon: 'grid' },
@@ -32,14 +33,6 @@ const NAV: { label: string; tabs: AdminTab[] }[] = [
   { label: 'Pul', tabs: ['bookings'] },
 ];
 
-const BOOKING_FILTERS = [
-  { id: 'all', label: 'Hammasi' },
-  { id: 'pending', label: 'Kutilmoqda' },
-  { id: 'awaiting_payment', label: 'To‘lov kutilmoqda' },
-  { id: 'completed', label: 'Yakunlangan' },
-  { id: 'cancelled', label: 'Bekor' },
-] as const;
-
 const REASONS = [
   'Rasmlar sifatsiz yoki dachaga tegishli emas',
   'Narx noto‘g‘ri ko‘rsatilgan',
@@ -48,17 +41,9 @@ const REASONS = [
   'Mehmonlardan shikoyat tushdi',
 ];
 
-const BOOKING_STATUS: Record<string, string> = {
-  awaiting_payment: 'To‘lov kutilmoqda',
-  pending: 'Kutilmoqda',
-  completed: 'Yakunlangan',
-  expired: 'To‘lanmagan',
-  cancelled: 'Bekor qilingan',
-};
-
 @Component({
   selector: 'app-admin',
-  imports: [PhotoPipe, FormsModule, RouterLink, Icon, Toggle, AdminAnalyticsPanel, AdminOverview, BottomSheet, SumPipe, RangePipe, LongDatePipe],
+  imports: [PhotoPipe, FormsModule, RouterLink, Icon, Toggle, AdminAnalyticsPanel, AdminOverview, AdminBookings, BottomSheet, SumPipe, LongDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs adm">
@@ -96,14 +81,6 @@ const BOOKING_STATUS: Record<string, string> = {
         <section class="adm__body" role="tabpanel" [attr.aria-busy]="store.loading()">
           <div class="adm__bar">
             <h2 class="section__title">{{ tabTitle() }}</h2>
-            @if (store.tab() === 'bookings') {
-              <div class="seg" role="radiogroup" aria-label="Holat">
-                @for (f of bookingFilters; track f.id) {
-                  <button type="button" role="radio" [attr.aria-checked]="bFilter() === f.id" [class.is-active]="bFilter() === f.id"
-                    (click)="bFilter.set(f.id)">{{ f.label }}</button>
-                }
-              </div>
-            }
           </div>
 
           @if (store.error()) {
@@ -115,47 +92,7 @@ const BOOKING_STATUS: Record<string, string> = {
           } @else if (store.tab() === 'stats') {
             <app-admin-stats />
           } @else if (store.tab() === 'bookings') {
-            @if (shownBookings().length) {
-              <div class="adm-table" role="table" aria-label="Bronlar">
-                <div class="adm-table__row adm-table__head" role="row">
-                  <span role="columnheader">Dacha va sana</span>
-                  <span role="columnheader">Mehmon</span>
-                  <span role="columnheader">Narx</span>
-                  <span role="columnheader">Uy egasiga</span>
-                  <span role="columnheader">Holat</span>
-                </div>
-                @for (b of shownBookings(); track b.booking.id) {
-                  <div class="adm-table__row" role="row">
-                    <span role="cell" class="adm-table__main">
-                      <strong>{{ b.dachaName }}</strong>
-                      <span class="meta">{{ b.booking.checkIn | range: b.booking.checkOut }} · {{ b.booking.nights }} kecha · {{ b.booking.guests }} mehmon</span>
-                    </span>
-                    <span role="cell" class="adm-table__guest">
-                      <span>{{ b.guestName }}</span>
-                      @if (b.guestPhone) { <a class="meta" [href]="'tel:' + b.guestPhone">{{ phone(b.guestPhone) }}</a> }
-                    </span>
-                    <span role="cell" class="adm-table__money">
-                      <strong>{{ b.booking.subtotal | sum }}</strong>
-                      <span class="meta">to‘landi {{ b.booking.paid | sum }}</span>
-                    </span>
-                    <span role="cell" class="adm-table__money">
-                      @if (b.payout; as p) {
-                        <strong>{{ p.amount | sum }}</strong>
-                        <span class="meta" [class.ab__err]="p.error" [attr.title]="p.error || null">
-                          {{ p.status === 'released' ? 'o‘tkazildi' : p.error ? 'xato, qayta urinadi' : 'kelgach o‘tkaziladi' }}</span>
-                      } @else { <span class="meta">—</span> }
-                    </span>
-                    <span role="cell"><span class="st" [class]="'st st--' + b.booking.status">{{ bookingStatus[b.booking.status] }}</span></span>
-                  </div>
-                }
-              </div>
-            } @else if (!store.loading()) {
-              <div class="adm-empty">
-                <span class="adm-empty__icon"><app-icon name="luggage" [size]="24" /></span>
-                <p class="adm-empty__title">{{ store.bookings().length ? 'Bu holatda bron yo‘q' : 'Hali bron yo‘q' }}</p>
-                @if (store.bookings().length) { <button type="button" class="btn btn--outline btn--sm" (click)="bFilter.set('all')">Hammasini ko‘rsatish</button> }
-              </div>
-            }
+            <app-admin-bookings />
           } @else if (store.tab() === 'review') {
             @if (store.listings().length) {
               <ul class="adm-review">
@@ -369,17 +306,6 @@ const BOOKING_STATUS: Record<string, string> = {
     .al__reason app-icon { flex: none; margin-top: 2px; }
 
     /* Bookings table */
-    .adm-table { background: var(--surface); border-radius: var(--r-card); overflow: hidden; }
-    .adm-table__row { display: grid; gap: 6px 14px; padding: 14px 16px; border-top: 1px solid var(--border); align-items: center; }
-    .adm-table__row:first-child { border-top: 0; }
-    .adm-table__head { display: none; }
-    .adm-table__main, .adm-table__guest, .adm-table__money { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .adm-table__main strong, .adm-table__money strong { font-weight: 500; }
-    .ab__err { color: #b3261e; }
-    .st { display: inline-block; padding: 4px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 500; background: var(--soft); white-space: nowrap; }
-    .st--pending { background: #ffd21f; color: #141414; }
-    .st--completed { background: #141414; color: #fff; }
-    .st--cancelled, .st--expired { background: #fdecea; color: #b3261e; }
 
     .adm__field { margin-top: 16px; }
     .adm__reason { height: auto; min-height: 88px; padding: 12px 16px; resize: vertical; }
@@ -389,9 +315,6 @@ const BOOKING_STATUS: Record<string, string> = {
       .adm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .rv__prices { grid-template-columns: repeat(4, 1fr); }
       .rv__side { grid-template-columns: 1fr 1fr; align-items: start; }
-      .adm-table__row { grid-template-columns: minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.1fr) 130px; }
-      .adm-table__head { display: grid; padding: 12px 16px; background: var(--soft); font-size: 12.5px; color: var(--muted); font-weight: 500;
-        text-transform: uppercase; letter-spacing: 0.04em; }
     }
     @media (min-width: 960px) {
       .rv { grid-template-columns: minmax(300px, 0.9fr) minmax(0, 1.4fr); }
@@ -430,15 +353,8 @@ export class Admin {
     return s.listings[id];
   }
   protected readonly reasons = REASONS;
-  protected readonly bookingStatus = BOOKING_STATUS;
   protected readonly pct = COMMISSION * 100;
-  protected readonly bookingFilters = BOOKING_FILTERS;
   protected readonly amenityLabels = AMENITY_LABELS;
-  protected bFilter = signal<(typeof BOOKING_FILTERS)[number]['id']>('all');
-  protected shownBookings = computed(() => {
-    const f = this.bFilter();
-    return f === 'all' ? this.store.bookings() : this.store.bookings().filter((b) => b.booking.status === f);
-  });
   protected tabTitle = computed(() => TABS.find((t) => t.id === this.store.tab())?.title ?? '');
 
   /** What a moderator checks first; flagged items are worth a call to the owner. */
