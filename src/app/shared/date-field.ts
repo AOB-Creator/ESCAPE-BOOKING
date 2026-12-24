@@ -85,7 +85,7 @@ import { RangeCalendar, StayRange } from './range-calendar';
     .df__pop--inline .df__foot { padding: 12px 8px 0; }
     .df__legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
     .df__dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #c2410c; }
-    .df__dot--deal { background: #e5372b; border-radius: 2px; }
+    .df__dot--deal { background: var(--deal); border-radius: 2px; }
     .df__done { height: 42px; padding: 0 22px; }
     @media (max-width: 719.98px) {
       .df__pop:not(.df__pop--inline) { position: fixed; inset: auto 0 0; z-index: 6001; width: auto; max-height: 88dvh; overflow-y: auto;

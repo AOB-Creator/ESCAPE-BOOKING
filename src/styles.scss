@@ -1,5 +1,9 @@
 /* ───────────── Tokens ───────────── */
 :root {
+  --deal: #ffd21f;
+  --deal-ink: #141414;
+  --deal-text: #8a5a00;
+  --deal-soft: #fff5c7;
   --page: #e8e8eb;
   --bg: #f4f4f6;
   --surface: #ffffff;
@@ -49,6 +53,8 @@
   }
 }
 :root[data-theme='dark'] {
+  --deal-text: #ffd21f;
+  --deal-soft: rgb(255 210 31 / 0.14);
   @include dark-tokens;
 }
 
@@ -858,14 +864,14 @@ input[type='date']::-webkit-calendar-picker-indicator {
   margin: 0;
   padding: 9px 12px;
   border-radius: 12px;
-  background: #fff1f0;
-  color: #c3261c;
+  background: var(--deal-soft);
+  color: var(--deal-text);
   font-size: 13px;
 }
 .is-deal dt,
 .is-deal dd,
 .rows__row.is-deal {
-  color: #e5372b;
+  color: var(--deal-text);
 }
 .res-bar {
   display: flex;
@@ -3433,8 +3439,8 @@ li.is-hl > .dacha-card {
 }
 .dc-badge--deal strong {
   padding: 7px 8px;
-  background: #e5372b;
-  color: #fff;
+  background: var(--deal);
+  color: var(--deal-ink);
   font-weight: 700;
 }
 .dc-badge--deal span {
@@ -3595,7 +3601,7 @@ li.is-hl > .dacha-card {
   font-weight: 600;
 }
 .dacha-card__total strong.is-deal {
-  color: #e5372b;
+  color: var(--deal-text);
 }
 @media (hover: hover) {
   .dacha-card:hover .dacha-card__img {
@@ -3617,9 +3623,9 @@ li.is-hl > .dacha-card {
   height: 44px;
   flex: none;
   border-radius: 14px;
-  background: #e5372b;
-  color: #fff;
-  box-shadow: 0 6px 16px rgb(229 55 43 / 0.28);
+  background: var(--deal);
+  color: var(--deal-ink);
+  box-shadow: 0 6px 16px rgb(255 196 0 / 0.35);
 }
 .dl-head__text {
   flex: 1;
@@ -3697,8 +3703,8 @@ li.is-hl > .dacha-card {
   min-width: 22px;
   padding: 1px 7px;
   border-radius: 99px;
-  background: #e5372b;
-  color: #fff;
+  background: var(--deal);
+  color: var(--deal-ink);
   font-size: 12px;
   font-weight: 600;
   text-align: center;
@@ -3768,8 +3774,8 @@ li.is-hl > .dacha-card {
   left: 6px;
   padding: 3px 6px;
   border-radius: 7px;
-  background: #e5372b;
-  color: #fff;
+  background: var(--deal);
+  color: var(--deal-ink);
   font-size: 11.5px;
   font-weight: 700;
   line-height: 1.2;
@@ -3803,8 +3809,8 @@ li.is-hl > .dacha-card {
   margin-top: 3px;
   padding: 3px 9px;
   border-radius: 99px;
-  background: #fff1f0;
-  color: #c3261c;
+  background: var(--deal-soft);
+  color: var(--deal-text);
   font-size: 12.5px;
 }
 .dl-row__price {
@@ -3820,7 +3826,7 @@ li.is-hl > .dacha-card {
   font-size: 12.5px;
 }
 .dl-row__price strong {
-  color: #e5372b;
+  color: var(--deal-text);
   font-size: 16px;
   font-weight: 700;
   white-space: nowrap;

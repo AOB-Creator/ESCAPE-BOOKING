@@ -6,8 +6,10 @@ import { BookingStore } from '../core/state/booking.store';
 import { Icon } from './icon';
 
 const SEG = 360 / WHEEL.length;
-const COLORS = ['#e5372b', '#fff4e6', '#141414', '#ffd34d', '#e5372b', '#fff4e6', '#141414', '#ffd34d'];
-const INK = ['#fff', '#141414', '#fff', '#141414', '#fff', '#141414', '#fff', '#141414'];
+/** Segment look by position: brand yellow, black and white; "no prize" stays plain white. */
+const FILL = ['url(#pw-y)', 'url(#pw-k)', 'url(#pw-y)', 'url(#pw-w)', 'url(#pw-y)', 'url(#pw-k)', 'url(#pw-y)', 'url(#pw-w)'];
+const INK = ['#141414', '#ffd21f', '#141414', '#141414', '#141414', '#ffd21f', '#141414', '#141414'];
+const BULBS = 24;
 
 /** Point on the wheel (centre 150,150), angle clockwise from the top. */
 function at(r: number, deg: number) {
@@ -24,23 +26,49 @@ function at(r: number, deg: number) {
   imports: [Icon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="pw" [class.is-done]="result()">
+    <div class="pw" [class.is-done]="result()" [class.is-spinning]="busy()">
       <div class="pw__stage">
-        <svg class="pw__pointer" viewBox="0 0 40 46" aria-hidden="true"><path d="M20 44 L4 10 A17 17 0 1 1 36 10 Z" fill="#141414" /><circle cx="20" cy="17" r="6" fill="#fff" /></svg>
+        <div class="pw__halo" aria-hidden="true"></div>
+        <svg class="pw__pointer" viewBox="0 0 44 54" aria-hidden="true">
+          <defs><linearGradient id="pw-pt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a" /><stop offset="1" stop-color="#f2b600" /></linearGradient></defs>
+          <path d="M22 52 L5 16 A18 18 0 1 1 39 16 Z" fill="url(#pw-pt)" stroke="#141414" stroke-width="3" stroke-linejoin="round" />
+          <circle cx="22" cy="19" r="6.5" fill="#141414" />
+        </svg>
+        <svg class="pw__ring" viewBox="0 0 300 300" aria-hidden="true">
+          <defs>
+            <linearGradient id="pw-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b2b2b" /><stop offset="1" stop-color="#0a0a0a" /></linearGradient>
+          </defs>
+          <circle cx="150" cy="150" r="149" fill="url(#pw-rim)" />
+          @for (b of bulbs; track $index) {
+            <circle class="pw__bulb" [class.is-alt]="$index % 2" [attr.cx]="b.x" [attr.cy]="b.y" r="3.6" />
+          }
+        </svg>
         <svg class="pw__wheel" viewBox="0 0 300 300" role="img" [attr.aria-label]="'Sovg‘alar: ' + labels"
           [style.transform]="'rotate(' + angle() + 'deg)'" [style.transition-duration.ms]="duration()" (transitionend)="landed()">
-          <circle cx="150" cy="150" r="148" fill="#141414" />
+          <defs>
+            <radialGradient id="pw-y" cx="150" cy="150" r="132" gradientUnits="userSpaceOnUse"><stop offset="0.25" stop-color="#ffe680" /><stop offset="1" stop-color="#ffc800" /></radialGradient>
+            <radialGradient id="pw-k" cx="150" cy="150" r="132" gradientUnits="userSpaceOnUse"><stop offset="0.25" stop-color="#3a3a3a" /><stop offset="1" stop-color="#111" /></radialGradient>
+            <radialGradient id="pw-w" cx="150" cy="150" r="132" gradientUnits="userSpaceOnUse"><stop offset="0.25" stop-color="#fff" /><stop offset="1" stop-color="#f1ede4" /></radialGradient>
+            <radialGradient id="pw-hub" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#ffe680" /><stop offset="1" stop-color="#e0a800" /></radialGradient>
+          </defs>
           @for (s of segments; track $index) {
-            <path [attr.d]="s.path" [attr.fill]="s.fill" stroke="#141414" stroke-width="1.5" />
+            <path [attr.d]="s.path" [attr.fill]="s.fill" />
             <g [attr.transform]="'rotate(' + s.mid + ' 150 150)'">
-              <text x="150" y="44" text-anchor="middle" font-size="24">{{ s.emoji }}</text>
-              <text x="150" y="68" text-anchor="middle" font-size="11.5" font-weight="700" [attr.fill]="s.ink">{{ s.line1 }}</text>
-              @if (s.line2) { <text x="150" y="82" text-anchor="middle" font-size="11.5" font-weight="700" [attr.fill]="s.ink">{{ s.line2 }}</text> }
+              <circle cx="150" cy="41" r="16" [attr.fill]="s.badge" />
+              <text x="150" y="47.5" text-anchor="middle" font-size="18">{{ s.emoji }}</text>
+              <g [attr.transform]="'rotate(' + (s.mid > 180 ? 90 : -90) + ' 150 91)'" [attr.fill]="s.ink" font-weight="800" text-anchor="middle" font-size="11">
+                <text x="150" [attr.y]="s.line2 ? 88 : 95">{{ s.line1 }}</text>
+                @if (s.line2) { <text x="150" y="101" font-weight="600" font-size="10" opacity="0.85">{{ s.line2 }}</text> }
+              </g>
             </g>
           }
-          @for (d of dots; track $index) { <circle [attr.cx]="d.x" [attr.cy]="d.y" r="3.2" fill="#ffd34d" /> }
-          <circle cx="150" cy="150" r="30" fill="#141414" stroke="#ffd34d" stroke-width="3" />
-          <text x="150" y="157" text-anchor="middle" font-size="20">🎁</text>
+          @for (s of segments; track $index) {
+            <line x1="150" y1="150" [attr.x2]="s.edge.x" [attr.y2]="s.edge.y" stroke="#141414" stroke-width="2.5" />
+          }
+          <circle cx="150" cy="150" r="132" fill="none" stroke="#141414" stroke-width="3" />
+          <circle cx="150" cy="150" r="27" fill="#141414" />
+          <circle cx="150" cy="150" r="22" fill="url(#pw-hub)" />
+          <text x="150" y="157" text-anchor="middle" font-size="19">🎁</text>
         </svg>
         @if (result()?.kind && result()!.kind !== 'none') {
           <div class="pw__confetti" aria-hidden="true">@for (c of confetti; track $index) {<i [style.left.%]="c.x" [style.background]="c.c" [style.animation-delay.ms]="c.d"></i>}</div>
@@ -83,11 +111,21 @@ function at(r: number, deg: number) {
   styles: `
     :host { display: block; }
     .pw { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
-    .pw__stage { position: relative; width: min(320px, 82vw); aspect-ratio: 1; margin-top: 18px; }
-    .pw__wheel { width: 100%; height: 100%; display: block; border-radius: 50%; box-shadow: 0 16px 40px rgb(0 0 0 / 0.25);
+    .pw__stage { position: relative; width: min(330px, 84vw); aspect-ratio: 1; margin-top: 22px; }
+    .pw__halo { position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 210 31 / 0.35), transparent); filter: blur(6px); }
+    .pw__ring { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 18px 30px rgb(0 0 0 / 0.28)); }
+    .pw__bulb { fill: #ffd21f; animation: pw-blink 1.2s steps(1) infinite; }
+    .pw__bulb.is-alt { animation-delay: 0.6s; }
+    .pw.is-spinning .pw__bulb { animation-duration: 0.3s; }
+    .pw.is-spinning .pw__bulb.is-alt { animation-delay: 0.15s; }
+    @keyframes pw-blink { 0% { fill: #ffd21f; filter: drop-shadow(0 0 3px #ffd21f); } 50% { fill: #6b5a1a; filter: none; } }
+    .pw__wheel { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
       transition-property: transform; transition-timing-function: cubic-bezier(0.12, 0.7, 0.1, 1); will-change: transform; }
     .pw__wheel text { font-family: inherit; user-select: none; }
-    .pw__pointer { position: absolute; top: -20px; left: 50%; z-index: 2; width: 38px; transform: translateX(-50%); filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.3)); }
+    .pw__pointer { position: absolute; top: -18px; left: 50%; z-index: 2; width: 40px; transform: translateX(-50%); filter: drop-shadow(0 4px 5px rgb(0 0 0 / 0.35)); }
+    .pw.is-spinning .pw__pointer { animation: pw-tick 0.12s ease-in-out infinite alternate; }
+    @keyframes pw-tick { to { transform: translateX(-50%) rotate(-7deg); } }
+    @media (prefers-reduced-motion: reduce) { .pw__bulb, .pw.is-spinning .pw__pointer { animation: none; } }
     .pw__cta, .pw__result { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; }
     .pw__lead { margin: 0; color: var(--muted); font-size: 14px; }
     .pw__go { height: 54px; font-size: 17px; }
@@ -119,24 +157,26 @@ export class PrizeWheel {
     const from = i * SEG;
     const to = from + SEG;
     return {
-      path: `M150 150 L${at(146, from)} A146 146 0 0 1 ${at(146, to)} Z`,
+      path: `M150 150 L${at(132, from)} A132 132 0 0 1 ${at(132, to)} Z`,
       mid: from + SEG / 2,
-      fill: COLORS[i],
+      fill: FILL[i],
       ink: INK[i],
+      badge: INK[i] === '#ffd21f' ? 'rgb(255 255 255 / 0.12)' : 'rgb(255 255 255 / 0.7)',
+      edge: (([x, y]) => ({ x, y }))(at(132, from).split(' ')),
       emoji: p.emoji,
       line1,
       line2: rest.join(' '),
     };
   });
-  protected readonly dots = WHEEL.map((_, i) => {
-    const [x, y] = at(146, i * SEG).split(' ');
+  protected readonly bulbs = Array.from({ length: BULBS }, (_, i) => {
+    const [x, y] = at(141, (i * 360) / BULBS).split(' ');
     return { x, y };
   });
   protected readonly labels = [...new Set(WHEEL.map((id) => prizeById(id).short))].join(', ');
   protected readonly odds = prizeOdds();
   protected readonly confetti = Array.from({ length: 28 }, (_, i) => ({
     x: 10 + ((i * 37) % 80),
-    c: ['#e5372b', '#ffd34d', '#16a34a', '#2563eb', '#141414'][i % 5],
+    c: ['#ffd21f', '#ff9f1c', '#22c55e', '#3b82f6', '#f2b600'][i % 5],
     d: (i % 7) * 60,
   }));
 

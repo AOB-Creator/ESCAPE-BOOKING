@@ -97,8 +97,8 @@ interface Day {
     .rc__day.is-we:not(:disabled) .rc__n { font-weight: 500; }
     .rc__p { font-size: 10.5px; line-height: 1; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
     .rc__day.is-we .rc__p { color: #c2410c; }
-    .rc__day.is-deal .rc__p { color: #e5372b; font-weight: 700; }
-    .rc__deal { position: absolute; top: -3px; right: -2px; z-index: 1; padding: 0 3px; border-radius: 5px; background: #e5372b; color: #fff;
+    .rc__day.is-deal .rc__p { color: var(--deal-text); font-weight: 700; }
+    .rc__deal { position: absolute; top: -3px; right: -2px; z-index: 1; padding: 0 3px; border-radius: 5px; background: var(--deal); color: var(--deal-ink);
       font-size: 8.5px; font-weight: 700; line-height: 13px; pointer-events: none; }
     .rc__day:disabled { color: var(--muted); opacity: 0.45; cursor: default; }
     .rc__day.is-busy .rc__n { text-decoration: line-through; }

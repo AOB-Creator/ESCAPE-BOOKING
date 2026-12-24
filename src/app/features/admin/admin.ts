@@ -172,10 +172,14 @@ const REASONS = [
                       @if (l.dacha.verified) { <span class="photo-tag"><app-icon name="shield-check" [size]="13" /> Tekshirilgan</span> }
                     </div>
                     <div class="ac__body">
-                      <p class="ac__name">{{ l.dacha.name }}</p>
-                      <p class="meta">{{ l.dacha.village }}, {{ regionName(l.dacha) }} · {{ l.dacha.pricePerNight | sum }}</p>
+                      <div class="ac__top">
+                        <p class="ac__name">{{ l.dacha.name }}</p>
+                        @if (l.dacha.reviewsCount) { <span class="ac__rate">★ {{ l.dacha.rating.toFixed(1) }} <span class="meta">({{ l.dacha.reviewsCount }})</span></span> }
+                      </div>
+                      <p class="meta">{{ l.dacha.village }}, {{ regionName(l.dacha) }} · {{ l.dacha.maxGuests }} kishi · {{ l.dacha.bedrooms }} xona</p>
                       <p class="meta ac__owner"><app-icon name="user" [size]="14" /> {{ l.ownerName || 'Uy egasi' }}
                         @if (l.ownerPhone) { · <a [href]="'tel:' + l.ownerPhone">{{ phone(l.ownerPhone) }}</a> }</p>
+                      <p class="ac__price"><strong>{{ l.dacha.pricePerNight | sum }}</strong><span class="meta">&nbsp;/ kecha</span></p>
                       @if (l.dacha.rejectReason) {
                         <p class="al__reason"><app-icon name="info" [size]="15" /> {{ l.dacha.rejectReason }}</p>
                       }
@@ -295,13 +299,19 @@ const REASONS = [
     .adm-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
     .ac { background: var(--surface); border-radius: var(--r-card); overflow: hidden; display: flex; flex-direction: column; }
     .ac p { margin: 0; }
-    .ac__media { position: relative; aspect-ratio: 16 / 10; background: var(--soft); }
-    .ac__media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .ac__media { position: relative; aspect-ratio: 16 / 10; background: var(--soft); overflow: hidden; flex: none; }
+    .ac__media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
     .ac__media .photo-tag { top: 10px; left: 10px; }
     .ac__body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
-    .ac__name { font-weight: 500; font-size: 16px; }
+    .ac__top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .ac__name { font-weight: 600; font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ac__rate { flex: none; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+    .ac__rate::first-letter { color: #f5b800; }
+    .ac__price { padding-top: 8px; margin-top: 2px !important; border-top: 1px solid var(--border); }
+    .ac__price strong { font-size: 16px; font-weight: 650; }
     .ac__owner { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-    .ac__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 8px; }
+    .ac__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
+    .ac__actions .btn { flex: 1; justify-content: center; }
     .al__reason { display: flex; gap: 6px; align-items: flex-start; background: #fdecea; border-radius: 14px; padding: 10px 12px; font-size: 13.5px; }
     .al__reason app-icon { flex: none; margin-top: 2px; }
 

@@ -134,13 +134,13 @@ const BINS = 26;
     .sf__places { margin-top: 8px; padding: 6px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); max-height: 420px; overflow-y: auto; }
     .deals-toggle { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; margin-bottom: 18px; border: 1px solid var(--border);
       border-radius: 18px; background: var(--surface); color: var(--text); font: inherit; text-align: left; }
-    .deals-toggle.is-on { border-color: #e5372b; background: #fff6f5; }
-    .deals-toggle__icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #e5372b; color: #fff; flex: none; }
+    .deals-toggle.is-on { border-color: #e0b400; background: var(--deal-soft); }
+    .deals-toggle__icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--deal); color: var(--deal-ink); flex: none; }
     .deals-toggle__text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     .deals-toggle__text strong { font-weight: 500; font-size: 14.5px; }
     .deals-toggle__sw { width: 40px; height: 24px; border-radius: 99px; background: var(--border); position: relative; flex: none; transition: background 0.15s; }
     .deals-toggle__sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.15s; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
-    .deals-toggle.is-on .deals-toggle__sw { background: #e5372b; }
+    .deals-toggle.is-on .deals-toggle__sw { background: #141414; }
     .deals-toggle.is-on .deals-toggle__sw::after { transform: translateX(16px); }
     .chip__count { min-width: 20px; padding: 1px 6px; border-radius: 99px; background: var(--soft); color: var(--muted); font-size: 12px; text-align: center; }
     .chip.is-active .chip__count { background: rgb(255 255 255 / 0.2); color: inherit; }
