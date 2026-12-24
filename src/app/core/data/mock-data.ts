@@ -5,7 +5,7 @@ import { addDays, todayIso } from '../util/format';
 const img = (id: string, w = 900) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
 
 export const PHOTOS = {
-  hero: img('photo-1439066615861-d1af74d74000', 2000),
+  hero: img('photo-1470770841072-f978cf4d019e', 2000),
   chimyon: img('photo-1464822759023-fed622ff2c3b'),
   chorvoq: img('photo-1439066615861-d1af74d74000'),
   bostonliq: img('photo-1501785888041-af3ef285b470'),
