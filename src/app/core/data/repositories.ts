@@ -14,8 +14,7 @@ import {
   Review,
   ReviewInput,
   User,
-  BookingPrize,
-} from '../models';
+  BookingPrize, HostTerms } from '../models';
 
 /**
  * Data-access contracts. UI and stores depend only on these abstract
@@ -63,6 +62,8 @@ export abstract class HostRepository {
   /** Replaces the listing's discounts (ISO date → percent off). */
   abstract setDeals(dachaId: string, deals: Record<string, number>): Promise<Dacha>;
   abstract bookings(dachaIds: string[]): Promise<HostBooking[]>;
+  /** The host's fee rate ("Asoschi uy egasi" or standard). */
+  abstract terms(ownerId: string): Promise<HostTerms>;
   /** Host confirms the guest arrived with the guest's arrival code: this releases the payout and points. */
   abstract confirmArrival(bookingId: string, code: string): Promise<void>;
   /** Host cancels a paid booking: the guest gets everything back. */

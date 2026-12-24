@@ -194,6 +194,8 @@ export interface Booking {
   guests: number;
   /** Sum of nightly prices (weekend nights cost more). */
   subtotal: number;
+  /** Our fee rate on this booking (0.1, or 0.07 for a founder host); absent on old bookings = 0.1. */
+  commission?: number;
   /** Wallet money used, so'm. */
   pointsUsed: number;
   /** subtotal − pointsUsed */
@@ -279,6 +281,12 @@ export interface AdminListing {
   dacha: Dacha;
   ownerName: string;
   ownerPhone: string;
+}
+
+/** The host's fee rate; `founderUntil` while the "Asoschi uy egasi" rate applies. */
+export interface HostTerms {
+  commission: number;
+  founderUntil?: string;
 }
 
 export interface AdminBooking {

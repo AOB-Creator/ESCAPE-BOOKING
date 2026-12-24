@@ -50,6 +50,13 @@
       "when": 1798107557610,
       "tag": "0006_medical_whirlwind",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798113541860,
+      "tag": "0007_chemical_living_lightning",
+      "breakpoints": true
     }
   ]
 }

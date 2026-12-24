@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { AdminStats, ListingStatus } from '../../core/models';
-import { COMMISSION } from '../../core/pricing';
 import { PRIZES } from '../../core/prize-wheel';
 import { AdminStore, AdminTab } from '../../core/state/admin.store';
 import { addDays, todayIso } from '../../core/util/format';
@@ -42,7 +41,7 @@ interface Task {
           <span class="kpi__icon"><app-icon name="coins" [size]="18" /></span>
           <span class="kpi__label">Aylanma</span>
           <strong class="kpi__value">{{ s.turnover | sum }}</strong>
-          <span class="kpi__sub">Xizmat haqi {{ pct }}%: <b>{{ s.commission | sum }}</b></span>
+          <span class="kpi__sub">Xizmat haqi: <b>{{ s.commission | sum }}</b></span>
         </li>
         <li class="kpi">
           <span class="kpi__icon kpi__icon--yellow"><app-icon name="luggage" [size]="18" /></span>
@@ -275,7 +274,6 @@ interface Task {
 })
 export class AdminOverview {
   protected store = inject(AdminStore);
-  protected readonly pct = COMMISSION * 100;
   protected readonly parts = LISTING_PARTS;
   protected readonly status = STATUS_LABEL;
   protected readonly round = Math.round;

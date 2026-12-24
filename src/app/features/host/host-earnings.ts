@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { HostBooking } from '../../core/models';
-import { COMMISSION, HostStore, hostShareOf } from '../../core/state/host.store';
+import { HostStore, hostShareOf } from '../../core/state/host.store';
 import { todayIso } from '../../core/util/format';
 import { Icon } from '../../shared/icon';
 import { RangePipe, SumPipe } from '../../shared/pipes';
@@ -17,7 +17,7 @@ const MON = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt
       <li class="is-dark"><span>Ishlab topilgan</span><strong>{{ host.earned() | sum }}</strong><small>kartangizga o‘tkazilgan yoki o‘tkazilmoqda</small></li>
       <li><span>Kutilmoqda</span><strong>{{ host.expected() | sum }}</strong><small>mehmonlar kelgach o‘tkaziladi</small></li>
       <li><span>Mehmonlar to‘lagan</span><strong>{{ gross() | sum }}</strong><small>{{ all().length }} ta bron</small></li>
-      <li><span>Xizmat haqi, {{ pct }}%</span><strong>{{ fee() | sum }}</strong><small>faqat bron bo‘lganda</small></li>
+      <li><span>Xizmat haqi</span><strong>{{ fee() | sum }}</strong><small>faqat bron bo‘lganda</small></li>
     </ul>
 
     <section class="card" aria-labelledby="he-m">
@@ -155,7 +155,6 @@ const MON = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt
 })
 export class HostEarnings {
   protected host = inject(HostStore);
-  protected readonly pct = COMMISSION * 100;
 
   protected all = computed(() => [...this.host.bookings()].sort((a, b) => b.booking.checkIn.localeCompare(a.booking.checkIn)));
   protected gross = computed(() => this.all().reduce((s, b) => s + b.booking.subtotal, 0));

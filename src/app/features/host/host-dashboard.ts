@@ -7,6 +7,7 @@ import { DEMO } from '../../core/config';
 import { Dacha, HostBooking, ListingStatus } from '../../core/models';
 import { AuthStore } from '../../core/state/auth.store';
 import { COMMISSION, HostStore, hostPayout, hostShareOf } from '../../core/state/host.store';
+import { FOUNDER_COMMISSION, FOUNDER_HOSTS, FOUNDER_MONTHS } from '../../core/pricing';
 import { ToastStore } from '../../core/state/toast.store';
 import { formatPhone } from '../../core/util/format';
 import { BottomSheet } from '../../shared/bottom-sheet';
@@ -96,6 +97,7 @@ const STATUS: Record<ListingStatus, string> = {
                       <p class="muted">E’lon joylash bepul. Mehmonlar onlayn bron qiladi va oldindan to‘laydi.</p>
                       <ul class="host-hero__list">
                         <li><app-icon name="check" [size]="18" /> Faqat brondan {{ pct }}% xizmat haqi, oylik to‘lov yo‘q</li>
+                        <li class="host-hero__founder"><app-icon name="gift" [size]="18" /> <span><b>Asoschi uy egasi:</b> birinchi {{ founderHosts }} ta uy egasiga {{ founderMonths }} oy davomida atigi {{ founderPct }}%</span></li>
                         <li><app-icon name="check" [size]="18" /> Pul mehmon kelganidan keyin kartangizga o‘tkaziladi</li>
                         <li><app-icon name="check" [size]="18" /> Band kunlarni kalendarda o‘zingiz boshqarasiz</li>
                         <li><app-icon name="check" [size]="18" /> Depozit va qoidalarni o‘zingiz belgilaysiz</li>
@@ -443,7 +445,10 @@ export class HostDashboard {
   private toast = inject(ToastStore);
   protected readonly status = STATUS;
   protected readonly demo = DEMO;
-  protected readonly pct = COMMISSION * 100;
+  protected readonly pct = Math.round(COMMISSION * 100);
+  protected readonly founderPct = Math.round(FOUNDER_COMMISSION * 100);
+  protected readonly founderHosts = FOUNDER_HOSTS;
+  protected readonly founderMonths = FOUNDER_MONTHS;
   protected toRemove = signal<Dacha | null>(null);
   protected toCancel = signal<HostBooking | null>(null);
   protected cancelReason = signal('');

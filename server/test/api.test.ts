@@ -92,7 +92,7 @@ describe('demo mode', () => {
   let app: FastifyInstance;
   let database: Database;
   let payments: FakePayments;
-  before(async () => ({ app, database, payments } = await start({ demo: true })));
+  before(async () => ({ app, database, payments } = await start({ demo: true, founderHosts: 0 })));
   after(async () => {
     await app.close();
     await database.close();
@@ -682,7 +682,7 @@ describe('rate limits', () => {
 describe('production mode', () => {
   let app: FastifyInstance;
   let database: Database;
-  before(async () => ({ app, database } = await start({ demo: false, adminPhones: ['+998909999999'] })));
+  before(async () => ({ app, database } = await start({ demo: false, adminPhones: ['+998909999999'], founderHosts: 0 })));
   after(async () => {
     await app.close();
     await database.close();
@@ -838,5 +838,57 @@ describe('search engines and link previews', () => {
     assert.equal(missing.statusCode, 404);
     assert.match(missing.body, /noindex/);
     assert.equal((await app.inject('/api/seo/dacha/' + encodeURIComponent('<x>'))).statusCode, 404);
+  });
+});
+
+describe('“Asoschi uy egasi”', () => {
+  let app: FastifyInstance;
+  let payments: FakePayments;
+  before(async () => ({ app, payments } = await start({ demo: true, founderHosts: 1 })));
+  after(async () => app.close());
+
+  it('the first hosts pay 7% for three months; later hosts pay 10%; the rate stays on each booking', async () => {
+    const first = await login(app, '907070701', 'Birinchi');
+    const second = await login(app, '907070702', 'Ikkinchi');
+    const guest = await login(app, '907070703', 'Mehmon');
+    assert.deepEqual((await app.inject({ url: '/api/host/terms', headers: first })).json(), { commission: 0.1 });
+
+    const live = async (host: Record<string, string>) => {
+      const d = (await app.inject({ method: 'POST', url: '/api/host/listings', headers: host, payload: listing(PH) })).json();
+      await app.inject({ method: 'PATCH', url: `/api/host/listings/${d.id}/status`, headers: host, payload: { status: 'published' } });
+      return d as { id: string };
+    };
+    const a = await live(first);
+    const b = await live(second);
+    const t1 = (await app.inject({ url: '/api/host/terms', headers: first })).json();
+    assert.equal(t1.commission, 0.07);
+    const months = (new Date(t1.founderUntil).getTime() - Date.now()) / (30 * 86_400_000);
+    assert.ok(months > 2.9 && months < 3.1, String(months));
+    assert.deepEqual((await app.inject({ url: '/api/host/terms', headers: second })).json(), { commission: 0.1 }, 'only one founder slot here');
+
+    const book = async (dachaId: string) => {
+      const r = await app.inject({
+        method: 'POST', url: '/api/bookings', headers: guest,
+        payload: { dachaId, checkIn: addDays(todayIso(), 12), checkOut: addDays(todayIso(), 14), guests: 2, paymentMethod: 'card', usePoints: false },
+      });
+      assert.equal(r.statusCode, 201, r.body);
+      await pay(app, r.json());
+      return r.json() as { id: string; subtotal: number; commission: number; checkoutUrl: string };
+    };
+    const ba = await book(a.id);
+    const bb = await book(b.id);
+    assert.equal(ba.commission, 0.07);
+    assert.equal(bb.commission, 0.1);
+
+    const arrive = async (host: Record<string, string>, id: string) => {
+      const code = (await app.inject({ url: '/api/bookings', headers: guest })).json().find((x: { id: string }) => x.id === id).arrivalCode;
+      assert.equal((await app.inject({ method: 'POST', url: `/api/host/bookings/${id}/arrived`, headers: host, payload: { code } })).statusCode, 200);
+    };
+    await arrive(first, ba.id);
+    await arrive(second, bb.id);
+    const parts = (bk: { checkoutUrl: string }) =>
+      payments.released.find((x) => x.paymentId === new URL(bk.checkoutUrl).pathname.split('/').pop())!.parts.map((p) => [p.recipient, p.amount]);
+    assert.deepEqual(parts(ba), [['host', Math.round(ba.subtotal * 0.93)], ['platform', ba.subtotal - Math.round(ba.subtotal * 0.93)]]);
+    assert.deepEqual(parts(bb), [['host', Math.round(bb.subtotal * 0.9)], ['platform', bb.subtotal - Math.round(bb.subtotal * 0.9)]]);
   });
 });

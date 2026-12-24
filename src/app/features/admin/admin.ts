@@ -4,7 +4,6 @@ import { RouterLink } from '@angular/router';
 import { DEMO } from '../../core/config';
 import { AMENITY_LABELS, DACHA_TYPES, REGION_NAMES } from '../../core/data/mock-data';
 import { AdminListing, Dacha } from '../../core/models';
-import { COMMISSION } from '../../core/pricing';
 import { AdminStore, AdminTab } from '../../core/state/admin.store';
 import { ToastStore } from '../../core/state/toast.store';
 import { formatPhone } from '../../core/util/format';
@@ -343,7 +342,6 @@ export class Admin {
     return s.listings[id];
   }
   protected readonly reasons = REASONS;
-  protected readonly pct = COMMISSION * 100;
   protected readonly amenityLabels = AMENITY_LABELS;
   protected tabTitle = computed(() => TABS.find((t) => t.id === this.store.tab())?.title ?? '');
 

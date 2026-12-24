@@ -4,15 +4,15 @@ import { randomUUID } from 'node:crypto';
 import { and, asc, eq, gte, inArray, ne, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { Dacha, HostBooking } from '../../../src/app/core/models';
+import type { Dacha, HostBooking, HostTerms } from '../../../src/app/core/models';
 import { todayIso } from '../../../src/app/core/util/format';
 import { withPrizes } from '../services/prizes';
-import { DEAL_DAYS_AHEAD, DEAL_MAX, DEAL_MIN, cleanDeals } from '../../../src/app/core/pricing';
+import { DEAL_DAYS_AHEAD, DEAL_MAX, DEAL_MIN, cleanDeals, commissionFor } from '../../../src/app/core/pricing';
 import { blocks, bookings, dachas, users } from '../db/schema';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { ARRIVAL_CODE_TRIES } from '../../../src/app/core/arrival';
 import { toBooking, toDacha, toRow } from '../lib/mappers';
-import { cancelBooking, completeBooking, completeFinishedStays } from '../services/bookings';
+import { cancelBooking, completeBooking, completeFinishedStays, grantFounder } from '../services/bookings';
 
 const AMENITIES = AMENITY_IDS;
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -119,7 +119,15 @@ export async function hostRoutes(app: FastifyInstance) {
     if (row.status === 'rejected') throw forbidden('E’lon rad etilgan. Tahrirlab, qayta yuboring');
     if (status === 'published' && row.status === 'review' && !config.demo) throw forbidden('E’lon hali tekshiruvda');
     const [saved] = await db.update(dachas).set({ status, updatedAt: new Date() }).where(eq(dachas.id, row.id)).returning();
+    if (status === 'published') await grantFounder(db, saved.ownerId, config.founderHosts);
     return toDacha(saved);
+  });
+
+  /** The host's fee: standard, or the founder rate and until when. */
+  app.get('/terms', async (req): Promise<HostTerms> => {
+    const [u] = await db.select({ until: users.founderUntil }).from(users).where(eq(users.id, req.session!.userId));
+    const until = u?.until && u.until > new Date() ? u.until.toISOString() : undefined;
+    return { commission: commissionFor(until), ...(until ? { founderUntil: until } : {}) };
   });
 
   app.delete<{ Params: { id: string } }>('/listings/:id', async (req) => {

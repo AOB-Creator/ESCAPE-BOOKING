@@ -21,10 +21,9 @@ import {
   PrizeStatus,
   Review,
   ReviewInput,
-  User,
-} from '../models';
+  User, HostTerms } from '../models';
 import { guestCancelQuote, hostCancelQuote } from '../cancellation';
-import { COMMISSION, hostPayout, cleanDeals } from '../pricing';
+import { FOUNDER_HOSTS, commissionFor, feeOf, founderUntilFrom, hostPayout, cleanDeals, rateOf } from '../pricing';
 import { isFree, stayQuote } from '../pricing';
 import { addDays, parseIso, todayIso, uid } from '../util/format';
 import { ARRIVAL_CODE_TRIES, PROBLEM_TEXT_MIN, type ProblemKind } from '../arrival';
@@ -108,6 +107,14 @@ export class LocalAuthRepository extends AuthRepository {
 
 /** Listings created in the host cabinet (all hosts in this browser). */
 const hostListings = () => read<Dacha[]>('host.listings', []);
+
+/** "Asoschi uy egasi" (demo): owner id → end of the lower fee. */
+const founders = () => read<Record<string, string>>('founders', {});
+function grantFounder(ownerId?: string) {
+  const all = founders();
+  if (!ownerId || all[ownerId] || Object.keys(all).length >= FOUNDER_HOSTS) return;
+  write('founders', { ...all, [ownerId]: founderUntilFrom().toISOString() });
+}
 
 /** Moderation changes to the starter dachas (demo admin). */
 type SeedOverride = Pick<Dacha, 'status' | 'rejectReason' | 'verified'>;
@@ -258,8 +265,9 @@ function spinLimits(b: Booking): SpinLimits {
   for (const s of live) if (s.prize.kind === 'item') wonThisMonth[s.prize.id] = (wonThisMonth[s.prize.id] ?? 0) + 1;
   return {
     subtotal: b.subtotal,
-    platformShare: Math.round(b.subtotal * COMMISSION) - b.pointsUsed,
-    poolLeft: DEMO_POOL + paid.reduce((s, x) => s + spinBudget(x.subtotal), 0) - live.reduce((s, x) => s + x.prize.cost, 0),
+    platformShare: feeOf(b) - b.pointsUsed,
+    commission: rateOf(b),
+    poolLeft: DEMO_POOL + paid.reduce((s, x) => s + spinBudget(x.subtotal, rateOf(x)), 0) - live.reduce((s, x) => s + x.prize.cost, 0),
     wonThisMonth,
   };
 }
@@ -359,6 +367,7 @@ export class LocalBookingRepository extends BookingRepository {
       status: 'pending',
       createdAt: new Date().toISOString(),
       arrivalCode: String(Math.floor(Math.random() * 10_000)).padStart(4, '0'),
+      commission: commissionFor(dacha.ownerId ? founders()[dacha.ownerId] : undefined),
     };
     write('bookings.' + userId, [booking, ...read<Booking[]>('bookings.' + userId, [])]);
     addEntry(userId, 'spent', price.pointsUsed, dacha.name, booking.id);
@@ -464,6 +473,7 @@ export class LocalHostRepository extends HostRepository {
     const d = hostListings().find((x) => x.id === id);
     if (!d) throw new Error('E’lon topilmadi');
     if (d.status === 'rejected') throw new Error('E’lon rad etilgan. Tahrirlab, qayta yuboring');
+    if (status === 'published') grantFounder(d.ownerId);
     return this.put({ ...d, status });
   }
 
@@ -522,6 +532,12 @@ export class LocalHostRepository extends HostRepository {
       });
   }
 
+  async terms(ownerId: string): Promise<HostTerms> {
+    const until = founders()[ownerId];
+    const live = until && new Date(until) > new Date() ? until : undefined;
+    return { commission: commissionFor(live), ...(live ? { founderUntil: live } : {}) };
+  }
+
   async cancelBooking(bookingId: string, reason: string) {
     await latency(400);
     const b = allBookings().find((x) => x.id === bookingId);
@@ -573,7 +589,7 @@ function localPrizeStats(): PrizeStats {
   for (const s of live) byPrize[s.prize.id] = (byPrize[s.prize.id] ?? 0) + 1;
   const pool = allBookings()
     .filter((b) => (b.status === 'pending' || b.status === 'completed') && monthOf(b.createdAt) === month)
-    .reduce((sum, b) => sum + spinBudget(b.subtotal), DEMO_POOL);
+    .reduce((sum, b) => sum + spinBudget(b.subtotal, rateOf(b)), DEMO_POOL);
   return { spins: live.length, won: live.filter((s) => s.prize.kind !== 'none').length, cost: live.reduce((x, s) => x + s.prize.cost, 0), pool, byPrize };
 }
 
@@ -591,9 +607,9 @@ export class LocalAdminRepository extends AdminRepository {
       bookings: bookings.length,
       upcoming: bookings.filter((b) => b.status === 'pending' && b.checkOut > todayIso()).length,
       turnover,
-      commission: Math.round(turnover * COMMISSION),
-      payoutHeld: bookings.filter((b) => b.status === 'pending').reduce((s, b) => s + hostPayout(b.subtotal), 0),
-      payoutReleased: bookings.filter((b) => b.status === 'completed').reduce((s, b) => s + hostPayout(b.subtotal), 0),
+      commission: bookings.reduce((s, b) => s + feeOf(b), 0),
+      payoutHeld: bookings.filter((b) => b.status === 'pending').reduce((s, b) => s + hostPayout(b.subtotal, rateOf(b)), 0),
+      payoutReleased: bookings.filter((b) => b.status === 'completed').reduce((s, b) => s + hostPayout(b.subtotal, rateOf(b)), 0),
       prizes: localPrizeStats(),
     };
   }
@@ -610,6 +626,7 @@ export class LocalAdminRepository extends AdminRepository {
   }
 
   async approve(id: string, verified: boolean) {
+    grantFounder(everyListing().find((d) => d.id === id)?.ownerId);
     this.change(id, (d) => ({ ...d, status: 'published', rejectReason: undefined, verified, host: { ...d.host, verified } }));
   }
 
@@ -643,7 +660,7 @@ export class LocalAdminRepository extends AdminRepository {
           guestName: guest?.name ?? 'Mehmon',
           guestPhone: guest?.phone ?? '',
           payout: {
-            amount: hostPayout(booking.subtotal),
+            amount: hostPayout(booking.subtotal, rateOf(booking)),
             status: booking.status === 'completed' ? ('released' as const) : ('held' as const),
           },
         };

@@ -131,7 +131,7 @@ Ilova va server tayyor. Ishga tushirish uchun quyidagilar qoladi:
 - pul mehmon kelgan kuni kartaga o'tadi;
 - OLX va Telegram'da ham sotishda davom eting, faqat Escape kalendarini yangilab turing.
 
-> **Eslatma:** 7% stavkasi ilovada hali yo'q, hozir hamma uchun 10%. Fevralgacha uy egasiga alohida stavka qo'shish kerak (C bosqichiga qo'shimcha vazifa).
+> **Ilovada tayyor:** birinchi 100 ta uy egasi birinchi e'loni faol bo'lgan kundan 3 oy davomida avtomatik 7% to'laydi. Stavka har bir bronga yozib qo'yiladi va keyin o'zgarmaydi. Uy egasi kabinetida muddat ko'rsatiladi, ofertada 6.1-1-band. Sonini serverda `FOUNDER_HOSTS` sozlamasi bilan o'zgartirish mumkin.
 
 **Uy egasiga yuboriladigan xabar (Telegram yoki OLX):**
 
@@ -201,4 +201,4 @@ Ilova va server tayyor. Ishga tushirish uchun quyidagilar qoladi:
 2. 3 ta to'lov tashkilotiga yuqoridagi 7 ta savolni yuborish.
 3. Yurist topish va unga 6 ta savolni yuborish.
 4. Pilot hududini tanlash va OLX'dan 30 ta uy egasining ro'yxatini tuzish.
-5. Fevralgacha ilovaga "asoschi uy egasi" stavkasini (7%) qo'shish (dasturchi).
+5. ~~Ilovaga "asoschi uy egasi" stavkasini (7%) qo'shish~~ — tayyor.

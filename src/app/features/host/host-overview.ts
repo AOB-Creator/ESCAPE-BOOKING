@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, output } from '@a
 import { REGION_NAMES } from '../../core/data/mock-data';
 import { Dacha } from '../../core/models';
 import { AuthStore } from '../../core/state/auth.store';
-import { HostStore, hostShareOf } from '../../core/state/host.store';
-import { addDays, todayIso } from '../../core/util/format';
+import { COMMISSION, HostStore, hostShareOf } from '../../core/state/host.store';
+import { addDays, formatLongDate, toIso, todayIso } from '../../core/util/format';
 import { Icon, IconName } from '../../shared/icon';
 import { PhotoPipe, RangePipe, SumPipe } from '../../shared/pipes';
 
@@ -26,6 +26,12 @@ interface Task {
   imports: [Icon, SumPipe, RangePipe, PhotoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (host.terms().founderUntil; as until) {
+      <aside class="ov-founder">
+        <span class="ov-founder__icon"><app-icon name="gift" [size]="20" /></span>
+        <p><b>Siz — asoschi uy egasisiz.</b> {{ longDate(until) }} gacha har bir brondan xizmat haqi atigi {{ host.pct() }}%, keyin {{ basePct }}%. Bron qilingan paytdagi stavka o‘zgarmaydi.</p>
+      </aside>
+    }
     <ul class="ov-kpis">
       <li class="kpi kpi--dark">
         <span class="kpi__icon"><app-icon name="coins" [size]="18" /></span>
@@ -126,6 +132,9 @@ interface Task {
   `,
   styles: `
     :host { display: flex; flex-direction: column; gap: 16px; }
+    .ov-founder { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--deal-soft); border: 1px solid color-mix(in srgb, var(--deal) 55%, transparent); }
+    .ov-founder p { margin: 0; font-size: 14px; line-height: 1.45; }
+    .ov-founder__icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--deal); color: #3a2c00; }
     .ov-kpis { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .kpi { background: var(--surface); border-radius: 22px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .kpi--dark { background: #141414; color: #fff; }
@@ -203,6 +212,8 @@ interface Task {
   `,
 })
 export class HostOverview {
+  protected readonly basePct = COMMISSION * 100;
+  protected longDate = (iso: string) => formatLongDate(toIso(new Date(iso)));
   protected host = inject(HostStore);
   protected auth = inject(AuthStore);
   readonly go = output<HostTab>();

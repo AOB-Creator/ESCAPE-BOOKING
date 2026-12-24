@@ -6,7 +6,7 @@
 import { CANCEL_TIERS } from './cancellation';
 import { HOST_OFFER_VERSION, TERMS_VERSION } from './legal';
 import { MAX_REDEEM_SHARE, TIERS, WELCOME_BONUS } from './loyalty';
-import { COMMISSION } from './pricing';
+import { COMMISSION, FOUNDER_COMMISSION, FOUNDER_HOSTS, FOUNDER_MONTHS } from './pricing';
 import { ITEM_MIN_SUBTOTAL, PRIZES, prizeOdds } from './prize-wheel';
 
 /** Shows the "draft" notice on every legal page. Set to false once a lawyer has approved the texts. */
@@ -352,9 +352,10 @@ export const LEGAL_DOCS: Record<LegalId, LegalDoc> = {
         title: '6. Agent haqi va hisob-kitoblar',
         body: [
           `6.1. Agent haqi har bir bron summasining ${commission} ni tashkil etadi. Bron bekor qilinganda agent haqi mehmonga qaytarilmagan summadan hisoblanadi. To‘lov tashkilotining komissiyasi agent haqi hisobidan qoplanadi.`,
+          `6.1-1. “Asoschi uy egasi” aksiyasi. Escape’da birinchi bo‘lib e’loni faollashtirilgan ${FOUNDER_HOSTS} ta uy egasi uchun agent haqi birinchi e’loni faollashtirilgan kundan boshlab ${FOUNDER_MONTHS} oy davomida ${pct(FOUNDER_COMMISSION)} ni tashkil etadi. Stavka bron rasmiylashtirilgan paytda belgilanadi va shu bron uchun o‘zgarmaydi; muddat tugagach yangi bronlarga ${commission} qo‘llanadi. Aksiya muddati va stavkasi uy egasi kabinetida ko‘rsatiladi.`,
           '6.2. Agent haqi Escape tomonidan qabul qilingan mablag‘dan ushlab qolinadi. Uy egasi alohida to‘lov qilmaydi.',
           '6.2-1. Mehmon bron summasining bir qismini Escape keshbeki bilan to‘lasa, bu qism Escape hisobidan qoplanadi: uy egasining ulushi bronning to‘liq narxidan hisoblanadi va kamaymaydi.',
-          `6.3. Mehmon to‘lagan summa to‘lov tashkilotida saqlanadi. Uy egasi mehmonning kelish kodi bilan uning kelganini tasdiqlaganda yoki ketish kuni avtomatik ravishda uy egasining ulushi (${hostShare}) u ko‘rsatgan bank kartasi yoki hisob raqamiga o‘tkaziladi. Pul to‘lov tashkiloti va bank reglamentiga ko‘ra, odatda 1–3 bank ish kunida tushadi.`,
+          `6.3. Mehmon to‘lagan summa to‘lov tashkilotida saqlanadi. Uy egasi mehmonning kelish kodi bilan uning kelganini tasdiqlaganda yoki ketish kuni avtomatik ravishda uy egasining ulushi (${hostShare}, 6.1-1-band bo‘yicha bronlarda ${pct(1 - FOUNDER_COMMISSION)}) u ko‘rsatgan bank kartasi yoki hisob raqamiga o‘tkaziladi. Pul to‘lov tashkiloti va bank reglamentiga ko‘ra, odatda 1–3 bank ish kunida tushadi.`,
           '6.3-1. “Omad barabani” aksiyasi. Mehmon aksiyada jismoniy sovg‘a (masalan, ichimlik, go‘sht, mangal to‘plami) yutsa, sovg‘a kabinetda shu bron yonida ko‘rsatiladi. Uy egasi sovg‘ani o‘z hisobidan xarid qilib, mehmon kelganida unga topshiradi. Escape sovg‘aning aksiya qoidalarida ko‘rsatilgan qiymatini uy egasiga qoplaydi: u mehmon kelganini tasdiqlaganda uy egasining ulushiga qo‘shib o‘tkaziladi va Escape’ning agent haqidan ayriladi. Bron bekor qilinsa, sovg‘a ham bekor bo‘ladi va qoplanmaydi.',
           '6.3-2. Uy egasi yutilgan sovg‘ani topshirmasa, mehmon shikoyati asosida Escape sovg‘a qiymatini mehmonga bonus sifatida beradi va uni uy egasining keyingi to‘lovlaridan ushlab qolishga haqli.',
           '6.4. Uy egasi to‘lov rekvizitlarining to‘g‘riligi uchun javob beradi. Noto‘g‘ri rekvizit sababli kechikkan yoki boshqa shaxsga o‘tgan to‘lov uchun Escape javob bermaydi.',

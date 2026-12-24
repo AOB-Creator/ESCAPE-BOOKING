@@ -3,7 +3,6 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AMENITY_GROUPS, AMENITY_LABELS, DACHA_TYPES, REGIONS, REGION_NAMES } from '../../core/data/mock-data';
 import { AmenityId, Dacha, DachaType, LatLng, RegionId } from '../../core/models';
-import { COMMISSION } from '../../core/pricing';
 import { AuthStore } from '../../core/state/auth.store';
 import { HostStore } from '../../core/state/host.store';
 import { ToastStore } from '../../core/state/toast.store';
@@ -231,7 +230,7 @@ function emptyDraft(): Draft {
           </div>
           <div class="lf__payout">
             <div><span class="meta">Mehmon to‘laydi</span><strong>{{ fmt(d.pricePerNight) }}</strong></div>
-            <div><span class="meta">Xizmat haqi {{ pct }}%</span><strong>−{{ fmt(d.pricePerNight - payout()) }}</strong></div>
+            <div><span class="meta">Xizmat haqi {{ host.pct() }}%</span><strong>−{{ fmt(d.pricePerNight - payout()) }}</strong></div>
             <div class="lf__payout-total"><span class="meta">Sizga tushadi</span><strong>{{ fmt(payout()) }}</strong></div>
           </div>
         </section>
@@ -300,7 +299,7 @@ function emptyDraft(): Draft {
             <input type="checkbox" name="offer" [ngModel]="offer()" (ngModelChange)="offer.set($event)" />
             <span>
               <a routerLink="/legal/host-offer" target="_blank">Uy egalari uchun oferta</a>ni qabul qilaman:
-              Escape mehmonlardan to‘lovni mening nomimdan qabul qiladi, {{ pct }}% xizmat haqini ushlab,
+              Escape mehmonlardan to‘lovni mening nomimdan qabul qiladi, {{ host.pct() }}% xizmat haqini ushlab,
               qolganini mehmon kelgach menga o‘tkazadi. Dacha menga tegishli yoki uni ijaraga berishga qonuniy huquqim bor.
             </span>
           </label>
@@ -459,12 +458,11 @@ function emptyDraft(): Draft {
 export class ListingForm {
   /** Route param; absent when creating. */
   readonly id = input<string>();
-  private host = inject(HostStore);
+  protected host = inject(HostStore);
   private auth = inject(AuthStore);
   /** The agency offer is accepted once, with the first listing. */
   protected needsOffer = computed(() => !this.editing() && !this.auth.user()?.hostTermsAccepted);
   protected offer = signal(false);
-  protected readonly pct = COMMISSION * 100;
   private toast = inject(ToastStore);
   private router = inject(Router);
 
@@ -536,7 +534,7 @@ export class ListingForm {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  protected payout = computed(() => (this.rev(), Math.round(this.d.pricePerNight * 0.9)));
+  protected payout = computed(() => (this.rev(), Math.round(this.d.pricePerNight * (1 - this.host.rate()))));
   protected problems = computed(() => {
     this.rev();
     const d = this.d;

@@ -1,5 +1,5 @@
 import { AdminAnalytics, AnalyticsBooking, AnalyticsTotals, BookingStatus, PaymentMethod } from './models';
-import { COMMISSION } from './pricing';
+import { feeOf } from './pricing';
 import { addDays, nightsBetween, parseIso, toIso } from './util/format';
 
 export const ANALYTICS_PERIODS = [7, 30, 90, 365] as const;
@@ -20,7 +20,7 @@ function totals(list: AnalyticsBooking[], newUsers: number): AnalyticsTotals {
   const placed = list.length;
   return {
     turnover,
-    commission: Math.round(turnover * COMMISSION),
+    commission: paid.reduce((s, b) => s + feeOf(b), 0),
     bookings: paid.length,
     nights,
     avgCheck: paid.length ? Math.round(turnover / paid.length) : 0,
@@ -75,7 +75,7 @@ export function buildAnalytics(input: { bookings: AnalyticsBooking[]; userCreate
   const series = buckets(from, today, days).map((k) => {
     const inside = paid.filter((b) => inRange(dayOf(b), k.start, k.end));
     const turnover = inside.reduce((s, b) => s + b.subtotal, 0);
-    return { ...k, turnover, commission: Math.round(turnover * COMMISSION), bookings: inside.length };
+    return { ...k, turnover, commission: inside.reduce((s, b) => s + feeOf(b), 0), bookings: inside.length };
   });
 
   const regionMap = new Map<string, { turnover: number; bookings: number; nights: number }>();

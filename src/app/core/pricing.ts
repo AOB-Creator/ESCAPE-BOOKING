@@ -8,8 +8,39 @@ import { addDays, nightsBetween, parseIso, todayIso } from './util/format';
 /** Platform fee taken from each booking; the rest goes to the host. */
 export const COMMISSION = 0.1;
 
-export function hostPayout(subtotal: number): number {
-  return Math.round(subtotal * (1 - COMMISSION));
+/**
+ * "Asoschi uy egasi": the first FOUNDER_HOSTS hosts pay FOUNDER_COMMISSION for
+ * FOUNDER_MONTHS from the day their first listing goes live. The rate is fixed
+ * on each booking when it is placed, so later changes never touch old bookings.
+ */
+export const FOUNDER_COMMISSION = 0.07;
+export const FOUNDER_MONTHS = 3;
+export const FOUNDER_HOSTS = 100;
+
+/** The booking's fee rate; bookings made before rates were stored pay the standard one. */
+export function rateOf(b: { commission?: number }): number {
+  return b.commission ?? COMMISSION;
+}
+
+/** Fee rate for a booking placed now with a host whose founder period ends at `founderUntil`. */
+export function commissionFor(founderUntil: string | Date | null | undefined, now = new Date()): number {
+  return founderUntil && new Date(founderUntil).getTime() > now.getTime() ? FOUNDER_COMMISSION : COMMISSION;
+}
+
+/** End of the founder period that starts now. */
+export function founderUntilFrom(start = new Date()): Date {
+  const d = new Date(start);
+  d.setMonth(d.getMonth() + FOUNDER_MONTHS);
+  return d;
+}
+
+export function hostPayout(subtotal: number, rate = COMMISSION): number {
+  return Math.round(subtotal * (1 - rate));
+}
+
+/** Our fee on a booking, so'm. */
+export function feeOf(b: { subtotal: number; commission?: number }): number {
+  return Math.round(b.subtotal * rateOf(b));
 }
 
 /** Next Friday (a week ahead if today is Friday) — dachas are mostly booked for weekends. */

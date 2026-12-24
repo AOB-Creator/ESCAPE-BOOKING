@@ -1,19 +1,19 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { HostRepository } from '../data/repositories';
-import { Dacha, HostBooking, ListingStatus } from '../models';
+import { Dacha, HostBooking, ListingStatus, HostTerms } from '../models';
 import { addDays, todayIso } from '../util/format';
 import { AuthStore } from './auth.store';
 import { BookingStore } from './booking.store';
 import { DachaStore } from './dacha.store';
 
-import { hostPayout } from '../pricing';
+import { COMMISSION, hostPayout, rateOf } from '../pricing';
 
 export { COMMISSION, hostPayout } from '../pricing';
 
 /** The host's share, plus a wheel item they hand over (paid back with the payout). */
 export function hostShareOf(b: HostBooking): number {
   const p = b.booking.prize;
-  return hostPayout(b.booking.subtotal) + (p?.kind === 'item' && p.status !== 'cancelled' ? p.cost : 0);
+  return hostPayout(b.booking.subtotal, rateOf(b.booking)) + (p?.kind === 'item' && p.status !== 'cancelled' ? p.cost : 0);
 }
 
 @Injectable({ providedIn: 'root' })
@@ -26,6 +26,10 @@ export class HostStore {
   readonly listings = signal<Dacha[]>([]);
   readonly bookings = signal<HostBooking[]>([]);
   readonly loaded = signal(false);
+  /** Fee rate for new bookings ("Asoschi uy egasi" 7% or the standard 10%). */
+  readonly terms = signal<HostTerms>({ commission: COMMISSION });
+  readonly rate = computed(() => this.terms().commission);
+  readonly pct = computed(() => Math.round(this.terms().commission * 100));
 
   readonly upcoming = computed(() => this.bookings().filter((b) => b.booking.checkOut >= todayIso() && !b.arrived));
   readonly past = computed(() => this.bookings().filter((b) => b.booking.checkOut < todayIso() || b.arrived));
@@ -70,7 +74,14 @@ export class HostStore {
     const listings = await this.repo.listings(user.id);
     this.listings.set(listings);
     this.bookings.set(await this.repo.bookings(listings.map((d) => d.id)));
+    await this.refreshTerms();
     this.loaded.set(true);
+  }
+
+  /** Called after a listing goes live (that can start the founder period). */
+  async refreshTerms() {
+    const user = this.auth.user();
+    if (user) this.terms.set(await this.repo.terms(user.id).catch(() => ({ commission: COMMISSION })));
   }
 
   byId(id: string) {

@@ -1,3 +1,4 @@
+import { FOUNDER_HOSTS } from '../../src/app/core/pricing';
 /** All settings come from environment variables (see .env.example). */
 process.env.TZ ||= 'Asia/Tashkent';
 
@@ -27,6 +28,8 @@ export interface Config {
   sms: { provider: 'console' | 'eskiz'; eskizEmail: string; eskizPassword: string; eskizFrom: string };
   /** Phones that get the admin role on login (+998XXXXXXXXX). */
   adminPhones: string[];
+  /** How many hosts get the "Asoschi uy egasi" rate (FOUNDER_HOSTS in core/pricing). */
+  founderHosts: number;
   /** Behind a reverse proxy (Caddy on the VPS): take the client IP from X-Forwarded-For. */
   trustProxy: boolean;
   /** Per-IP request limits (off in tests). */
@@ -70,6 +73,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
       eskizFrom: env.ESKIZ_FROM ?? '4546',
     },
     adminPhones: list(env.ADMIN_PHONES),
+    founderHosts: Number(env.FOUNDER_HOSTS ?? FOUNDER_HOSTS),
     trustProxy: env.TRUST_PROXY === 'true',
     rateLimit: env.NODE_ENV !== 'test',
     appUrl: (env.APP_URL ?? corsOrigins[0] ?? 'http://localhost:4200').replace(/\/$/, ''),

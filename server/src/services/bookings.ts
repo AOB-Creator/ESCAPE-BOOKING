@@ -1,9 +1,9 @@
 import { randomInt } from 'node:crypto';
-import { and, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, type SQL } from 'drizzle-orm';
+import { and, count, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, type SQL } from 'drizzle-orm';
 import type { Booking, DateRange, PaymentMethod } from '../../../src/app/core/models';
 import { priceBreakdown } from '../../../src/app/core/loyalty';
 import { guestCancelQuote, hostCancelQuote } from '../../../src/app/core/cancellation';
-import { cleanDeals, hostPayout, stayQuote } from '../../../src/app/core/pricing';
+import { cleanDeals, commissionFor, founderUntilFrom, hostPayout, stayQuote } from '../../../src/app/core/pricing';
 import { addDays, todayIso } from '../../../src/app/core/util/format';
 import type { Db } from '../db/client';
 import { blocks, bookings, dachas, paymentSplits, payments, pointsEntries, users } from '../db/schema';
@@ -120,6 +120,9 @@ export async function createBooking(
     if (quote.nights < 1) throw badRequest('Sanalarni tekshiring');
     if (quote.nights > 30) throw badRequest('Ko‘pi bilan 30 kecha bron qilinadi');
     if (quote.tooShort) throw badRequest(`Kamida ${dacha.minNights} kecha bron qilinadi`);
+    const [owner] = dacha.ownerId
+      ? await tx.select({ founderUntil: users.founderUntil }).from(users).where(eq(users.id, dacha.ownerId))
+      : [];
     if (!(await datesFree(tx as unknown as Db, dacha.id, req.checkIn, req.checkOut))) {
       throw conflict('Bu sanalarda dacha band. Boshqa sanani tanlang', 'dates_taken');
     }
@@ -144,6 +147,7 @@ export async function createBooking(
         status: 'awaiting_payment',
         expiresAt: new Date(Date.now() + opts.holdMinutes * 60_000),
         arrivalCode: newArrivalCode(),
+        commissionBp: Math.round(commissionFor(owner?.founderUntil) * 10_000),
       })
       .returning();
     if (price.pointsUsed > 0) {
@@ -232,7 +236,7 @@ export async function handlePaymentEvent(db: Db, provider: PaymentProvider, even
     }
     // Host gets 90% of the full stay price; the rest is our fee (acquiring costs and
     // the wallet money the guest used come out of it).
-    const host = Math.min(p.amount, hostPayout(b.subtotal));
+    const host = Math.min(p.amount, hostPayout(b.subtotal, b.commissionBp / 10_000));
     await tx.insert(paymentSplits).values([
       { paymentId: p.id, recipient: 'host', hostId: d.ownerId, amount: host },
       { paymentId: p.id, recipient: 'platform', amount: p.amount - host },
@@ -307,7 +311,7 @@ export async function cancelBooking(
       return { saved, refund: 0, paymentId: null as string | null };
     }
     if (b.status !== 'pending') throw badRequest('Bu bronni bekor qilib bo‘lmaydi');
-    const quote = by === 'guest' ? guestCancelQuote(b) : hostCancelQuote(b);
+    const quote = by === 'guest' ? guestCancelQuote(toBooking(b)) : hostCancelQuote(b);
     if (!quote) throw badRequest('Kelish kuni keldi: bronni endi bekor qilib bo‘lmaydi. Uy egasi bilan bog‘laning');
 
     const [saved] = await tx
@@ -381,6 +385,21 @@ export async function releaseSplits(db: Db, provider: PaymentProvider, bookingId
 }
 
 /** Guest arrived: booking completes, points are credited, the host is paid. */
+/**
+ * "Asoschi uy egasi": called whenever a listing goes live. The host's first
+ * time starts their founder period, while fewer than FOUNDER_HOSTS have one.
+ */
+export async function grantFounder(db: Db, ownerId: string | null, limit: number) {
+  if (!ownerId) return;
+  await db.transaction(async (tx) => {
+    const [u] = await tx.select({ until: users.founderUntil }).from(users).where(eq(users.id, ownerId)).for('update');
+    if (!u || u.until) return;
+    const [{ n }] = await tx.select({ n: count() }).from(users).where(isNotNull(users.founderUntil));
+    if (n >= limit) return;
+    await tx.update(users).set({ founderUntil: founderUntilFrom() }).where(eq(users.id, ownerId));
+  });
+}
+
 /** No problem reported, or Escape already resolved it. */
 export const openProblemFree = () => or(isNull(bookings.problemAt), isNotNull(bookings.problemResolution))!;
 

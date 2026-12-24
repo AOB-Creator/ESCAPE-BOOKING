@@ -4,12 +4,11 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AdminAnalytics, AdminBooking, AdminListing, AdminStats, BookingStatus, ListingStatus, PaymentMethod } from '../../../src/app/core/models';
 import { ANALYTICS_PERIODS, buildAnalytics } from '../../../src/app/core/analytics';
-import { COMMISSION } from '../../../src/app/core/pricing';
 import { addDays, todayIso } from '../../../src/app/core/util/format';
 import { bookings, dachas, paymentSplits, payments, users } from '../db/schema';
 import { badRequest, notFound } from '../lib/errors';
 import { toBooking, toDacha } from '../lib/mappers';
-import { cancelBooking, completeBooking } from '../services/bookings';
+import { cancelBooking, completeBooking, grantFounder } from '../services/bookings';
 
 const STATUSES = ['review', 'published', 'paused', 'rejected'] as const;
 /** Bookings that were paid for. */
@@ -33,6 +32,7 @@ export async function adminRoutes(app: FastifyInstance) {
       .select({
         n: count(),
         turnover: sql<string>`coalesce(sum(${bookings.subtotal}), 0)`,
+        fee: sql<string>`coalesce(sum(round(${bookings.subtotal}::numeric * ${bookings.commissionBp} / 10000)), 0)`,
         upcoming: sql<string>`count(*) filter (where ${bookings.status} = 'pending' and ${bookings.checkOut} > ${todayIso()})`,
       })
       .from(bookings)
@@ -52,7 +52,7 @@ export async function adminRoutes(app: FastifyInstance) {
       bookings: Number(b.n),
       upcoming: Number(b.upcoming),
       turnover,
-      commission: Math.round(turnover * COMMISSION),
+      commission: Number(b.fee),
       payoutHeld: split('held'),
       payoutReleased: split('released'),
       prizes: await prizeStats(db),
@@ -80,6 +80,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { rejectReason: _, ...rest } = row.content;
     const content = { ...rest, verified, host: { ...rest.host, verified } };
     const [saved] = await db.update(dachas).set({ status: 'published', content, updatedAt: new Date() }).where(eq(dachas.id, row.id)).returning();
+    await grantFounder(db, saved.ownerId, app.deps.config.founderHosts);
     return toDacha(saved);
   });
 

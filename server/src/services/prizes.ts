@@ -20,14 +20,14 @@ export function toPrize(r: SpinRow): BookingPrize {
 }
 
 /** The month's pool: what paid bookings added, minus what prizes have cost. */
-async function limitsFor(db: Db, subtotal: number, platformShare: number): Promise<SpinLimits> {
+async function limitsFor(db: Db, subtotal: number, platformShare: number, commission: number): Promise<SpinLimits> {
   const from = monthStart();
   const paid = await db
-    .select({ subtotal: bookings.subtotal })
+    .select({ subtotal: bookings.subtotal, bp: bookings.commissionBp })
     .from(payments)
     .innerJoin(bookings, eq(bookings.id, payments.bookingId))
     .where(and(gte(payments.paidAt, from), inArray(bookings.status, ['pending', 'completed'])));
-  const added = paid.reduce((s, r) => s + spinBudget(r.subtotal), 0);
+  const added = paid.reduce((s, r) => s + spinBudget(r.subtotal, r.bp / 10_000), 0);
   const won = await db
     .select({ prizeId: prizeSpins.prizeId, kind: prizeSpins.kind, cost: prizeSpins.cost })
     .from(prizeSpins)
@@ -35,7 +35,7 @@ async function limitsFor(db: Db, subtotal: number, platformShare: number): Promi
   const spent = won.reduce((s, r) => s + r.cost, 0);
   const wonThisMonth: Record<string, number> = {};
   for (const w of won) if (w.kind === 'item') wonThisMonth[w.prizeId] = (wonThisMonth[w.prizeId] ?? 0) + 1;
-  return { subtotal, platformShare, poolLeft: added - spent, wonThisMonth };
+  return { subtotal, commission, platformShare, poolLeft: added - spent, wonThisMonth };
 }
 
 /**
@@ -66,7 +66,7 @@ export async function spin(
       .where(and(eq(paymentSplits.paymentId, p.id), eq(paymentSplits.recipient, 'platform')));
     const [d] = await t.select({ ownerId: dachas.ownerId }).from(dachas).where(eq(dachas.id, b.dachaId));
 
-    const limits = await limitsFor(t, b.subtotal, ours?.amount ?? 0);
+    const limits = await limitsFor(t, b.subtotal, ours?.amount ?? 0, b.commissionBp / 10_000);
     const prize = drawPrize(random(), limits);
     const [row] = await t
       .insert(prizeSpins)
@@ -123,11 +123,11 @@ export async function prizeStats(db: Db) {
   const rows = await db.select().from(prizeSpins).where(gte(prizeSpins.createdAt, from));
   const live = rows.filter((r) => r.status !== 'cancelled');
   const paid = await db
-    .select({ subtotal: bookings.subtotal })
+    .select({ subtotal: bookings.subtotal, bp: bookings.commissionBp })
     .from(payments)
     .innerJoin(bookings, eq(bookings.id, payments.bookingId))
     .where(and(gte(payments.paidAt, from), inArray(bookings.status, ['pending', 'completed'])));
-  const pool = paid.reduce((s, r) => s + spinBudget(r.subtotal), 0);
+  const pool = paid.reduce((s, r) => s + spinBudget(r.subtotal, r.bp / 10_000), 0);
   const byPrize: Record<string, number> = {};
   for (const r of live) byPrize[r.prizeId] = (byPrize[r.prizeId] ?? 0) + 1;
   return {

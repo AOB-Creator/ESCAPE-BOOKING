@@ -14,6 +14,8 @@ export const users = pgTable('users', {
   /** Host agency offer, accepted with the first listing. */
   hostTermsAcceptedAt: timestamp('host_terms_accepted_at', { withTimezone: true }),
   hostTermsVersion: text('host_terms_version'),
+  /** "Asoschi uy egasi": lower fee until then (set when the first listing goes live). */
+  founderUntil: timestamp('founder_until', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -93,6 +95,8 @@ export const bookings = pgTable(
     nights: integer('nights').notNull(),
     guests: integer('guests').notNull(),
     subtotal: integer('subtotal').notNull(),
+    /** Our fee in basis points, fixed when the booking is placed (1000 = 10%). */
+    commissionBp: integer('commission_bp').notNull().default(1000),
     pointsUsed: integer('points_used').notNull(),
     paid: integer('paid').notNull(),
     pointsEarned: integer('points_earned').notNull(),

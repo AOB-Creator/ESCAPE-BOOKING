@@ -14,8 +14,7 @@ import {
   LoyaltyAccount,
   Review,
   ReviewInput,
-  User,
-} from '../models';
+  User, HostTerms } from '../models';
 import {
   AdminRepository,
   AuthRepository,
@@ -290,6 +289,9 @@ export class HttpHostRepository extends HostRepository {
   }
   bookings() {
     return this.api.get<HostBooking[]>('/host/bookings');
+  }
+  terms() {
+    return this.api.get<HostTerms>('/host/terms');
   }
   async confirmArrival(bookingId: string, code: string) {
     await this.api.post(`/host/bookings/${bookingId}/arrived`, { code });

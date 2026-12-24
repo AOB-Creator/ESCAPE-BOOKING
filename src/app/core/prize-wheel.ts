@@ -55,13 +55,15 @@ export function prizeById(id: string): Prize {
 }
 
 /** What a booking adds to the month's pool. */
-export function spinBudget(subtotal: number): number {
-  return Math.round(subtotal * COMMISSION * WHEEL_SHARE);
+export function spinBudget(subtotal: number, rate = COMMISSION): number {
+  return Math.round(subtotal * rate * WHEEL_SHARE);
 }
 
 export interface SpinLimits {
   /** Booking's full price. */
   subtotal: number;
+  /** Our fee rate on the booking (founder hosts pay less, so the cap is lower). */
+  commission?: number;
   /** Our share of this payment (after the host's part). */
   platformShare: number;
   /** Money left in this month's pool, this booking's share included. */
@@ -72,7 +74,7 @@ export interface SpinLimits {
 
 /** The most a prize may cost for this booking. */
 export function spinCap(l: SpinLimits): number {
-  return Math.max(0, Math.min(spinBudget(l.subtotal) * SPIN_CAP_X, l.poolLeft, l.platformShare));
+  return Math.max(0, Math.min(spinBudget(l.subtotal, l.commission) * SPIN_CAP_X, l.poolLeft, l.platformShare));
 }
 
 export function affordable(p: Prize, l: SpinLimits): boolean {

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { COMMISSION, HostStore } from '../../core/state/host.store';
+import { HostStore } from '../../core/state/host.store';
 import { ToastStore } from '../../core/state/toast.store';
 import { isWeekendNight } from '../../core/state/dacha.store';
 import { nightPrice } from '../../core/pricing';
@@ -313,7 +313,7 @@ export class HostCalendar {
         if (!day || day.state === 'past') continue;
         if (day.state === 'booked') {
           booked++;
-          if (d) income += Math.round((day.weekend ? d.weekendPrice : d.pricePerNight) * (1 - COMMISSION));
+          if (d) income += Math.round((day.weekend ? d.weekendPrice : d.pricePerNight) * (1 - this.host.rate()));
         } else if (day.state === 'blocked') blocked++;
         else free++;
       }

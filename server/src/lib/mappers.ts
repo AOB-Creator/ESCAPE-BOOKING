@@ -74,6 +74,7 @@ export function toBooking(r: BookingRow): Booking {
     nights: r.nights,
     guests: r.guests,
     subtotal: r.subtotal,
+    commission: r.commissionBp / 10_000,
     pointsUsed: r.pointsUsed,
     paid: r.paid,
     pointsEarned: r.pointsEarned,
