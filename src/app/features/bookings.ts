@@ -41,7 +41,7 @@ import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
       }
 
       @if (store.bookings().length) {
-        <ul class="v-list v-list--grid">
+        <ul class="v-list v-list--grid bk-list">
           @for (b of store.bookings(); track b.id) {
             @let h = dacha(b);
             <li class="booking">
@@ -205,7 +205,8 @@ import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
     .pay-banner p { margin: 0; flex: 1; }
     .pay-banner--bad { background: #fdecea; }
     .booking__foot .pill { white-space: nowrap; }
-    .booking__actions { display: flex; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
+    .booking__actions { display: flex; gap: 6px 16px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+    .booking__actions .link-btn { white-space: nowrap; }
     .booking__reason { margin: 8px 0 0; }
     .spin-cta { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 12px 14px; border: 0; border-radius: 18px;
       background: linear-gradient(100deg, #fff4e6, #ffe9a8); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
