@@ -9,6 +9,7 @@ import { LoyaltyStore } from '../core/state/loyalty.store';
 import { DachaStore, guestsOf, stayQuote } from '../core/state/dacha.store';
 import { addDays, todayIso } from '../core/util/format';
 import { DateField } from '../shared/date-field';
+import { GuestField } from '../shared/guest-picker';
 import { dealPct, nightPrice } from '../core/pricing';
 import { BottomSheet } from '../shared/bottom-sheet';
 import { Icon } from '../shared/icon';
@@ -16,7 +17,7 @@ import { LongDatePipe, SumPipe, PhotoPipe } from '../shared/pipes';
 
 @Component({
   selector: 'app-booking-sheet',
-  imports: [PhotoPipe, DateField, FormsModule, RouterLink, BottomSheet, Icon, SumPipe, LongDatePipe],
+  imports: [GuestField, PhotoPipe, DateField, FormsModule, RouterLink, BottomSheet, Icon, SumPipe, LongDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-bottom-sheet [(open)]="open" [title]="done() ? '' : 'Bronni tasdiqlash'" label="Bron tasdiqlandi">
@@ -32,8 +33,9 @@ import { LongDatePipe, SumPipe, PhotoPipe } from '../shared/pipes';
 
           <app-date-field [inline]="true" [checkIn]="checkIn()" [checkOut]="checkOut()" [busy]="dachas.busy()[dacha().id]"
             [priceOf]="priceOf()" [dealOf]="dealOf()" [minNights]="dacha().minNights" (rangeChange)="dachas.patch($event)" />
+          <app-guest-field [inline]="true" [adults]="dachas.criteria().adults" [children]="dachas.criteria().children" [max]="dacha().maxGuests"
+            (guestsChange)="dachas.patch($event)" />
           <dl class="rows">
-            <div class="rows__row"><dt>Mehmonlar</dt><dd>{{ guests() }} kishi</dd></div>
             @if (quote().weekdayNights) {
               <div class="rows__row"><dt>{{ quote().weekdayNights }} kecha × {{ dacha().pricePerNight | sum }}</dt><dd>{{ quote().weekdayNights * dacha().pricePerNight | sum }}</dd></div>
             }
@@ -104,7 +106,7 @@ import { LongDatePipe, SumPipe, PhotoPipe } from '../shared/pipes';
 
       <div sheet-footer class="sheet__footer">
         @if (!done()) {
-          <button type="button" class="btn btn--primary btn--block" [disabled]="busy() || nights() < 1" (click)="pay()">
+          <button type="button" class="btn btn--primary btn--block" [disabled]="busy() || nights() < 1 || guests() > dacha().maxGuests" (click)="pay()">
             {{ busy() ? 'To‘lov sahifasi ochilmoqda…' : (price().paid | sum) + ' to‘lash' }}
           </button>
         } @else {

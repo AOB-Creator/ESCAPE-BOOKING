@@ -6,7 +6,7 @@ import { Region } from '../core/models';
 import { DachaStore, PRICE_MAX, PRICE_MIN, guestsOf } from '../core/state/dacha.store';
 import { addDays, formatDayDate, nightsBetween, todayIso } from '../core/util/format';
 import { Icon } from '../shared/icon';
-import { Stepper } from '../shared/stepper';
+import { GuestPicker, guestsLabel } from '../shared/guest-picker';
 import { SearchSheet } from './search-sheet';
 import { RangeCalendar } from '../shared/range-calendar';
 import { nextFriday } from '../core/pricing';
@@ -16,7 +16,7 @@ type Popover = 'where' | 'dates' | 'guests' | null;
 /** Desktop inline search: location suggestions, date pickers, guests popover, filters dialog. */
 @Component({
   selector: 'app-web-search',
-  imports: [FormsModule, Icon, Stepper, SearchSheet, RangeCalendar],
+  imports: [FormsModule, Icon, SearchSheet, RangeCalendar, GuestPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:pointerdown)': 'onOutside($event)',
@@ -109,15 +109,12 @@ type Popover = 'where' | 'dates' | 'guests' | null;
         </button>
         @if (pop() === 'guests') {
           <div class="ws__pop ws__pop--guests" role="dialog" aria-label="Mehmonlar soni">
-            <div class="ws__row">
-              <span><span class="ws__row-title">Kattalar</span><span class="meta">13 yoshdan katta</span></span>
-              <app-stepper label="Kattalar" [min]="1" [max]="30" [value]="c().adults" (valueChange)="store.patch({ adults: $event })" />
+            <p class="ws__dates-title">Kim boradi?</p>
+            <app-guest-picker [adults]="c().adults" [children]="c().children" (guestsChange)="store.patch($event)" />
+            <div class="ws__guests-foot">
+              <button type="button" class="link-btn" (click)="store.patch({ adults: 2, children: 0 })">Tozalash</button>
+              <button type="button" class="btn btn--primary ws__done" (click)="pop.set(null)">Tayyor</button>
             </div>
-            <div class="ws__row">
-              <span><span class="ws__row-title">Bolalar</span><span class="meta">2–12 yosh</span></span>
-              <app-stepper label="Bolalar" [min]="0" [max]="20" [value]="c().children" (valueChange)="store.patch({ children: $event })" />
-            </div>
-            <button type="button" class="btn btn--primary btn--block ws__done" (click)="pop.set(null)">Tayyor</button>
           </div>
         }
       </div>
@@ -186,7 +183,8 @@ type Popover = 'where' | 'dates' | 'guests' | null;
       border: 1px solid var(--border); border-radius: var(--r-card); padding: 10px;
       box-shadow: 0 12px 32px rgba(20, 20, 20, 0.08); animation: pop-in 0.16s ease-out; }
     .ws__pop--where { left: -8px; width: 360px; }
-    .ws__pop--guests { right: 0; width: 340px; padding: 18px; display: grid; gap: 16px; }
+    .ws__pop--guests { right: 0; width: 390px; padding: 20px 22px 16px; display: grid; gap: 6px; }
+    .ws__guests-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
     .ws__pop-title { font-size: 13px; color: var(--muted); padding: 6px 10px 8px; }
     .ws__city { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0;
       background: none; border-radius: 16px; text-align: left; }
@@ -218,8 +216,7 @@ export class WebSearch {
   protected readonly today = todayIso();
   protected nights = computed(() => nightsBetween(this.c().checkIn, this.c().checkOut));
   protected guestsText = computed(() => {
-    const { adults, children } = this.c();
-    return `${adults + children} mehmon`;
+    return guestsLabel(this.c(), false);
   });
   protected activeFilters = computed(() => {
     const c = this.c();

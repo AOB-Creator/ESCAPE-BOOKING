@@ -3,17 +3,17 @@ import { FormsModule } from '@angular/forms';
 import { AMENITY_LABELS, DACHA_TYPES, FILTER_AMENITIES } from '../core/data/mock-data';
 import { AmenityId, SearchCriteria } from '../core/models';
 import { DateField } from '../shared/date-field';
+import { GuestField } from '../shared/guest-picker';
 import { DachaStore, PRICE_MAX, PRICE_MIN, PRICE_STEP } from '../core/state/dacha.store';
 import { addDays, formatSum, todayIso } from '../core/util/format';
 import { AMENITY_ICONS, Icon } from '../shared/icon';
-import { Stepper } from '../shared/stepper';
 
 const BINS = 26;
 
 /** Search form fields; used inside the mobile sheet and the desktop sidebar. */
 @Component({
   selector: 'app-search-filters',
-  imports: [FormsModule, Icon, Stepper, DateField],
+  imports: [FormsModule, Icon, DateField, GuestField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'stack' },
   template: `
@@ -38,15 +38,9 @@ const BINS = 26;
       <app-date-field [inline]="true" [checkIn]="c().checkIn" [checkOut]="c().checkOut" (rangeChange)="patch($event)" />
     </div>
 
-    <div class="grid-2">
-      <div class="field">
-        <span class="field__label">Kattalar</span>
-        <app-stepper label="Kattalar" [min]="1" [max]="30" [value]="c().adults" (valueChange)="patch({ adults: $event })" />
-      </div>
-      <div class="field">
-        <span class="field__label">Bolalar</span>
-        <app-stepper label="Bolalar" [min]="0" [max]="20" [value]="c().children" (valueChange)="patch({ children: $event })" />
-      </div>
+    <div class="field">
+      <span class="field__label">Mehmonlar</span>
+      <app-guest-field [inline]="true" [adults]="c().adults" [children]="c().children" (guestsChange)="patch($event)" />
     </div>
 
     <fieldset class="field">

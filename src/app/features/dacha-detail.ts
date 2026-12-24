@@ -3,6 +3,7 @@ import { Location, NgTemplateOutlet } from '@angular/common';
 import { DachaCard } from '../shared/dacha-card';
 import { GalleryView, PhotoGallery } from '../shared/photo-gallery';
 import { DateField } from '../shared/date-field';
+import { GuestField } from '../shared/guest-picker';
 import { dealPct, nightPrice, upcomingDeal } from '../core/pricing';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -23,12 +24,11 @@ import { policyTimeline } from '../core/cancellation';
 import { SiteHeader } from '../shared/site-header';
 import { DachaMap } from '../shared/dacha-map';
 import { dachaPoint } from '../core/geo';
-import { Stepper } from '../shared/stepper';
 import { BookingSheet } from './booking-sheet';
 
 @Component({
   selector: 'app-dacha-detail',
-  imports: [PhotoPipe, PhotoGallery, DateField, FormsModule, NgTemplateOutlet, RouterLink, DachaCard, Icon, SumPipe, LongDatePipe, ShortDatePipe, BookingSheet, SiteHeader, Stepper, DachaMap],
+  imports: [PhotoPipe, PhotoGallery, DateField, GuestField, FormsModule, NgTemplateOutlet, RouterLink, DachaCard, Icon, SumPipe, LongDatePipe, ShortDatePipe, BookingSheet, SiteHeader, DachaMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-site-header />
@@ -307,16 +307,8 @@ import { BookingSheet } from './booking-sheet';
           }
           <app-date-field class="book-card__dates" align="end" [checkIn]="store.criteria().checkIn" [checkOut]="store.criteria().checkOut"
             [busy]="store.busy()[h.id]" [priceOf]="priceOf()" [dealOf]="dealOf()" [minNights]="h.minNights" (rangeChange)="store.patch($event)" />
-          <div class="grid-2">
-            <div class="field">
-              <span class="field__label field__label--sm">Kattalar</span>
-              <app-stepper label="Kattalar" [min]="1" [max]="30" [value]="store.criteria().adults" (valueChange)="store.patch({ adults: $event })" />
-            </div>
-            <div class="field">
-              <span class="field__label field__label--sm">Bolalar</span>
-              <app-stepper label="Bolalar" [min]="0" [max]="20" [value]="store.criteria().children" (valueChange)="store.patch({ children: $event })" />
-            </div>
-          </div>
+          <app-guest-field align="end" [adults]="store.criteria().adults" [children]="store.criteria().children" [max]="h.maxGuests"
+            (guestsChange)="store.patch($event)" />
           <dl class="book-card__rows">
             @if (quote().weekdayNights) {
               <div><dt>{{ quote().weekdayNights }} kecha × {{ h.pricePerNight | sum }}</dt><dd>{{ quote().weekdayNights * h.pricePerNight | sum }}</dd></div>
