@@ -3933,3 +3933,9 @@ li.is-hl > .dacha-card {
   .adm-nav__item span:nth-of-type(1) { flex: 1; text-align: left; }
   .adm-nav__item:hover:not(.is-active) { background: var(--soft); }
 }
+
+/* Guest: the host cancelled a paid stay */
+.host-cancel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 12px 14px;
+  border-radius: 16px; background: var(--soft); }
+.host-cancel p { margin: 0; display: flex; gap: 6px; align-items: center; font-size: 13.5px; }
+.host-cancel strong { font-weight: 600; }

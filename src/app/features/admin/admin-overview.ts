@@ -292,6 +292,21 @@ export class AdminOverview {
     if (s?.listings.review) {
       out.push({ icon: 'clock', tone: 'hot', tab: 'review', title: `${s.listings.review} ta e’lon tekshiruvni kutmoqda`, sub: 'Tasdiqlang yoki sababini yozib rad eting' });
     }
+    // Hosts who cancel paid stays leave guests stranded (offer 7.5): flag them.
+    const since = addDays(this.today, -90);
+    const byHost = list.filter((b) => b.booking.status === 'cancelled' && b.booking.cancelledBy === 'host' && b.booking.checkIn >= since);
+    if (byHost.length) {
+      const per = new Map<string, number>();
+      for (const b of byHost) per.set(b.dachaName, (per.get(b.dachaName) ?? 0) + 1);
+      const repeat = [...per].filter(([, n]) => n >= 2).map(([name]) => name);
+      out.push({
+        icon: 'info',
+        tone: repeat.length ? 'warn' : 'info',
+        tab: 'bookings',
+        title: `Uy egalari ${byHost.length} ta to‘langan bronni bekor qildi`,
+        sub: repeat.length ? `Takroriy: ${repeat.join(', ')} — e’lonni to‘xtatishni ko‘rib chiqing` : 'Oxirgi 90 kun. Mehmonga muqobil dacha taklif qiling',
+      });
+    }
     const failed = list.filter((b) => b.payout?.error).length;
     if (failed) out.push({ icon: 'credit-card', tone: 'warn', tab: 'bookings', title: `${failed} ta o‘tkazmada xato`, sub: 'Uy egasining karta rekvizitlarini tekshiring' });
     const week = addDays(this.today, 7);

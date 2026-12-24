@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
+import type { RegionId } from '../../../src/app/core/models';
 import { z } from 'zod';
 import { MAX_REVIEW_TEXT, REVIEW_WINDOW_DAYS, addToAggregate } from '../../../src/app/core/reviews';
 import { addDays, todayIso } from '../../../src/app/core/util/format';
@@ -45,13 +46,16 @@ export async function guestRoutes(app: FastifyInstance) {
       .where(and(eq(bookings.userId, req.session!.userId), ne(bookings.status, 'expired')))
       .orderBy(desc(bookings.createdAt));
     const links = await checkoutLinks(db, rows.filter((r) => r.status === 'awaiting_payment').map((r) => r.id));
-    // Paid bookings get the exact point, for directions.
-    const paidIds = [...new Set(rows.filter((r) => r.status === 'pending' || r.status === 'completed').map((r) => r.dachaId))];
-    const places = new Map(
-      paidIds.length
-        ? (await db.select({ id: dachas.id, content: dachas.content }).from(dachas).where(inArray(dachas.id, paidIds))).map((d) => [d.id, d.content.location])
-        : [],
+    // Every booked dacha, whatever its status now (the host may have paused or removed it).
+    const ids = [...new Set(rows.map((r) => r.dachaId))];
+    const booked = ids.length
+      ? await db.select({ id: dachas.id, region: dachas.region, content: dachas.content }).from(dachas).where(inArray(dachas.id, ids))
+      : [];
+    const stays = new Map(
+      booked.map((d) => [d.id, { name: d.content.name, photo: d.content.photos[0], village: d.content.village, region: d.region as RegionId }]),
     );
+    // Paid bookings get the exact point, for directions.
+    const places = new Map(booked.map((d) => [d.id, d.content.location]));
     const doneIds = rows.filter((r) => r.status === 'completed').map((r) => r.id);
     const reviewed = new Set(
       doneIds.length ? (await db.select({ id: reviews.bookingId }).from(reviews).where(inArray(reviews.bookingId, doneIds))).map((r) => r.id) : [],
@@ -60,6 +64,7 @@ export async function guestRoutes(app: FastifyInstance) {
       const location = r.status === 'pending' || r.status === 'completed' ? places.get(r.dachaId) : undefined;
       return {
         ...toBooking(r),
+        ...(stays.has(r.dachaId) ? { stay: stays.get(r.dachaId) } : {}),
         ...(links.has(r.id) ? { checkoutUrl: links.get(r.id) } : {}),
         ...(location ? { location } : {}),
         ...(r.status === 'completed' ? { reviewed: reviewed.has(r.id) } : {}),

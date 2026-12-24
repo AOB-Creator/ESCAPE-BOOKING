@@ -9,7 +9,7 @@ import { todayIso } from '../../../src/app/core/util/format';
 import { withPrizes } from '../services/prizes';
 import { DEAL_DAYS_AHEAD, DEAL_MAX, DEAL_MIN, cleanDeals } from '../../../src/app/core/pricing';
 import { blocks, bookings, dachas, users } from '../db/schema';
-import { badRequest, forbidden, notFound } from '../lib/errors';
+import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { toBooking, toDacha, toRow } from '../lib/mappers';
 import { cancelBooking, completeBooking, completeFinishedStays } from '../services/bookings';
 
@@ -123,6 +123,17 @@ export async function hostRoutes(app: FastifyInstance) {
 
   app.delete<{ Params: { id: string } }>('/listings/:id', async (req) => {
     const row = await own(req.params.id, req.session!.userId);
+    // Guests who already paid must not lose their stay: such a listing can be
+    // paused (hidden from search) but not deleted until those stays are over.
+    const paid = await db
+      .select({ id: bookings.id })
+      .from(bookings)
+      .where(and(eq(bookings.dachaId, row.id), eq(bookings.status, 'pending'), gte(bookings.checkOut, todayIso())));
+    if (paid.length)
+      throw conflict(
+        `Bu dachada ${paid.length} ta to‘langan bron bor. Mehmonlarni qabul qilganingizdan keyin o‘chira olasiz; hozircha e’lonni to‘xtatib qo‘yishingiz mumkin.`,
+        'has_paid_bookings',
+      );
     // Soft delete: past bookings still point at it.
     await db.update(dachas).set({ status: 'deleted', updatedAt: new Date() }).where(eq(dachas.id, row.id));
     await db.delete(blocks).where(eq(blocks.dachaId, row.id));

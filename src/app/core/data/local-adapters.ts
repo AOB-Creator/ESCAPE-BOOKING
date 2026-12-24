@@ -281,13 +281,16 @@ export class LocalBookingRepository extends BookingRepository {
       return { ...b, status: 'completed' as const };
     });
     if (changed) write('bookings.' + userId, next);
-    const places = new Map(everyListing().map((d) => [d.id, d.location]));
+    const all = everyListing();
+    const places = new Map(all.map((d) => [d.id, d.location]));
+    const stays = new Map(all.map((d) => [d.id, { name: d.name, photo: d.photos[0], village: d.village, region: d.region }]));
     const reviewed = new Set(storedReviews().map((r) => r.bookingId));
     return next.map((b) => {
       const location = b.status === 'pending' || b.status === 'completed' ? places.get(b.dachaId) : undefined;
       if (b.status === 'completed') setPrizeStatus(b.id, 'delivered');
       return {
         ...withPrize(b),
+        ...(stays.has(b.dachaId) ? { stay: stays.get(b.dachaId) } : {}),
         ...(location ? { location } : {}),
         ...(b.status === 'completed' ? { reviewed: reviewed.has(b.id) } : {}),
       };
@@ -452,6 +455,9 @@ export class LocalHostRepository extends HostRepository {
   }
 
   async remove(id: string) {
+    const paid = allBookings().filter((b) => b.dachaId === id && b.status === 'pending' && b.checkOut >= todayIso()).length;
+    if (paid)
+      throw new Error(`Bu dachada ${paid} ta to‘langan bron bor. Mehmonlarni qabul qilganingizdan keyin o‘chira olasiz; hozircha e’lonni to‘xtatib qo‘yishingiz mumkin.`);
     write('host.listings', hostListings().filter((d) => d.id !== id));
     write('host.blocks.' + id, []);
   }

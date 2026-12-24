@@ -441,6 +441,14 @@ describe('demo mode', () => {
     assert.equal(seen.cancelledBy, 'host');
     assert.equal(seen.cancelReason, 'Uyda suv quvuri yorildi');
     assert.equal(payments.released.some((x) => x.paymentId === pid(now)), false);
+
+    // A paid stay is still ahead (booked again for day 10): the listing can be paused, not deleted.
+    const del = await app.inject({ method: 'DELETE', url: `/api/host/listings/${d.id}`, headers: host });
+    assert.equal(del.statusCode, 409, del.body);
+    assert.equal(del.json().error, 'has_paid_bookings');
+    const pause = await app.inject({ method: 'PATCH', url: `/api/host/listings/${d.id}/status`, headers: host, payload: { status: 'paused' } });
+    assert.equal(pause.statusCode, 200);
+    assert.equal((await app.inject({ url: '/api/host/bookings', headers: host })).json().filter((b: { booking: { status: string } }) => b.booking.status === 'pending').length, 1);
   });
 
   it('host discounts: only the owner sets them, bad ones are refused, bookings pay the discounted price', async () => {

@@ -93,11 +93,12 @@ Shu muammolarni yechishga da'vo qilayotgan bir nechta maxsus sayt va ilova paydo
 ### Tahdidlar (Threats)
 1. **Bronla va boshqalar** to'liq to'lov, kafolat va keshbekni nusxalashi yoki narx urushi boshlashi mumkin.
 2. **Platformani chetlab o'tish.** Birinchi bron platformada bo'ladi, keyingilari to'g'ridan-to'g'ri telefonda kelishiladi.
-3. **Qonunchilik.** To'lovlarni ushlab turish, shaxsiy ma'lumotlarni saqlash, aksiya o'yinlari va soliqlar bo'yicha talablar.
-4. **Hodisalar.** Basseyndagi baxtsiz hodisa, mulkka zarar yoki janjal brendga zarar yetkazadi.
-5. **Uy egalarining soliqdan qochishi.** Ba'zilari rasmiy iz qoldiradigan platformadan qochadi.
-6. **Mavsumiylik va iqtisodiy tushish** pul oqimini beqaror qiladi.
-7. **Xalqaro o'yinchilar** (Booking, Airbnb) yoki katta mahalliy ekotizimlar (Uzum, Yandex) bozorga jiddiy kirishi.
+3. **Uy egasining bosimi.** Uyning kaliti uy egasida: u to'langan bronni bekor qilishi, kelganda qo'shimcha pul so'rashi yoki platformadan chiqib ketishi mumkin (R17).
+4. **Qonunchilik.** To'lovlarni ushlab turish, shaxsiy ma'lumotlarni saqlash, aksiya o'yinlari va soliqlar bo'yicha talablar.
+5. **Hodisalar.** Basseyndagi baxtsiz hodisa, mulkka zarar yoki janjal brendga zarar yetkazadi.
+6. **Uy egalarining soliqdan qochishi.** Ba'zilari rasmiy iz qoldiradigan platformadan qochadi.
+7. **Mavsumiylik va iqtisodiy tushish** pul oqimini beqaror qiladi.
+8. **Xalqaro o'yinchilar** (Booking, Airbnb) yoki katta mahalliy ekotizimlar (Uzum, Yandex) bozorga jiddiy kirishi.
 
 ### SWOT'dan kelib chiqadigan strategiyalar
 
@@ -134,6 +135,7 @@ Shu muammolarni yechishga da'vo qilayotgan bir nechta maxsus sayt va ilova paydo
 | R13 | **Soxta sharhlar** | 2 | 3 | 🟢 6 | Faqat yakunlangan bronga sharh; moderatsiya | Faqat mehmonlar sharh yozadi | Bir kunda bitta dachaga ko'p 5★ |
 | R14 | **Mavsumiylik**: qish va ish kunlari bo'sh | 5 | 2 | 🟠 10 | Ish kunlari chegirmalari; qishki Chimyon; korporativ va tadbir paketlari; xarajatlarni mavsumga moslash | Chegirmali kunlar, uy egasiga bo'sh kunlar eslatmasi | Oyma-oy aylanma 40% dan ko'p tushadi |
 | R15 | **Baraban xarajati** kutilgandan oshadi | 2 | 2 | 🟢 4 | Byudjet xizmat haqining 15% i; oylik limit; sovg'a arzon bo'lmasa "omad kelmadi"ga o'tadi | Hammasi kodda va testlarda | Fond oy oxiridan oldin tugaydi |
+| R17 | **Uy egasi to'langan bronlarga tahdid soladi** (batafsil 4.4-bo'limda): e'lonni o'chirib chiqib ketadi, oxirgi daqiqada bekor qiladi, kelganda qo'shimcha pul so'raydi yoki mehmonni tashqarida to'lashga undaydi | 4 | 5 | 🔴 20 | Pul mehmon kelgach o'tadi; to'langan bron bor dachani o'chirib bo'lmaydi; uy egasi bekor qilsa mehmonga 100% qaytadi, uy egasiga hech narsa o'tmaydi; takroriy bekor qilishlar adminga chiqadi; mehmonga "boshqa dacha topish" tugmasi. Rejada: kelish kodi, jarima, qayta joylash kafolati | O'chirish bloki, 100% qaytarish, admin ogohlantiruvi, "boshqa dacha topish" | Uy egasi bekor qilishlari 3% dan oshadi; bitta dachada 90 kunda 2 ta bekor qilish |
 | R16 | **Jamoa sig'imi:** "24 soatda qo'ng'iroq qilamiz" va'dasini bajara olmaslik | 3 | 3 | 🟠 9 | Moderatsiya navbatini kuzatish; va'dani realga moslash; operator ish soatlari | Admin panelda tekshiruv navbati va "Diqqat talab qiladi" ro'yxati | Navbatda 24 soatdan eski e'lon |
 
 ### 4.3. Risk xaritasi
@@ -141,34 +143,51 @@ Shu muammolarni yechishga da'vo qilayotgan bir nechta maxsus sayt va ilova paydo
 ```
 Ta'sir →     1        2        3            4          5
 E 5                   R14               R1
-h 4                   R11   R7 R8 R10                R2
+h 4                   R11   R7 R8 R10                R2 R17
 t 3                         R16         R4 R12      R3 R6
 i 2                   R15   R13         R5          R9
 m 1
 ```
 
-### 4.4. Eng muhim 5 ta chora (keyingi 90 kun)
+### 4.4. R17 batafsil: uy egasi bronlarga tahdid solsa
+
+Uy egasi mehmonning pulini platformadan olgan bo'lsa ham, uyning kaliti uning qo'lida. Shuning uchun u mehmonni ham, Escape'ni ham "garovga" olishi mumkin.
+
+| Ssenariy | Nima bo'ladi | Hozir nima himoya qiladi | Qo'shimcha chora |
+|---|---|---|---|
+| **E'lonni o'chirib chiqib ketish** | Mehmonlar to'lagan, uy esa saytdan yo'qoladi | ✅ To'langan bron bor dachani o'chirib bo'lmaydi (server ham, ilova ham rad etadi). Uy egasiga bronlar ro'yxati va "To'xtatish" taklifi chiqadi. Oferta 13.2: to'langan bronlar bajarilishi shart | — |
+| **Oxirgi daqiqada bekor qilish** (boshqa mijoz ko'proq to'ladi, OLXda ham sotgan) | Mehmon sanasiz qoladi | ✅ Mehmonga 100% qaytadi, uy egasiga hech narsa o'tmaydi, sabab yozish majburiy. ✅ Mehmonga "Shu sanalarga boshqa dacha topish" tugmasi. ✅ Admin panelda: 90 kunda uy egalari bekor qilgan bronlar, takroriy dachalar alohida | **Jarima:** kelishdan 7 kun ichida bekor qilsa, keyingi to'lovidan bron summasining 10–20% i ushlanadi. **Avtomatik to'xtatish:** 90 kunda 2 marta bekor qilsa. **Qayta joylash kafolati:** jarima fondidan mehmonga boshqa dachadagi narx farqini qoplash |
+| **Kelganda qo'shimcha pul so'rash, boshqa uy berish yoki kirgizmaslik** | Mehmon joyida bosim ostida qoladi | ✅ Uy egasining ulushi mehmon kelganini tasdiqlagandan keyingina o'tadi | **Kelish kodi:** mehmon kodni uy egasiga faqat uyga kirib, hammasi to'g'ri bo'lsa aytadi; kodsiz pul o'tmaydi. **"Muammo bor" tugmasi:** kelish kuni to'lovni muzlatib, operatorni chaqiradi |
+| **Mehmonni tashqarida to'lashga undash** ("bekor qiling, menga to'g'ridan-to'g'ri to'lang, arzon qilaman") | Platforma daromadi va kafolati yo'qoladi | ✅ Oferta 9.1–9.2: 12 oy taqiq va jarima. ✅ Telefon va aniq manzil faqat to'lovdan keyin | Ichki chat (raqam almashishni kamaytiradi); mehmonga "tashqarida to'lasangiz, kafolat yo'qoladi" eslatmasi; shikoyat qilgan mehmonga bonus |
+| **Uy egasi o'zi "mehmon keldi" deb bosadi**, mehmon esa kelmagan yoki kirgizilmagan | Pul noto'g'ri o'tkaziladi | Hozir faqat uy egasi tasdiqlaydi | Kelish kodi shu muammoni ham yopadi; tasdiqlangach mehmonga SMS: "Kelmagan bo'lsangiz, 24 soat ichida xabar bering" |
+| **Katta uy egasi Escape'ga bosim qiladi** ("komissiyani kamaytiring yoki hamma uylarimni olib tashlayman") | Taklifning bir qismi yo'qoladi | Mavjud bronlar baribir bajariladi (o'chirish bloklangan) | Bitta egaga bog'liqlikni kamaytirish (bir egadan taklifning 15% idan ko'p bo'lmasin); faol egalar uchun ochiq va bir xil chegirma shkalasi (ko'p bron, past komissiya) |
+
+**Asosiy tamoyil:** uy egasi pulni faqat mehmon haqiqatan joylashgandan keyin oladi. Shu tamoyil saqlansa, uy egasida bronlarni buzish uchun iqtisodiy sabab kam qoladi.
+
+### 4.5. Eng muhim 6 ta chora (keyingi 90 kun)
 
 1. **Chetlab o'tishga qarshi (R1).** Ichki chatni qo'shish. Telefon raqamini to'lovdan keyin ham faqat kelish kuniga yaqin ko'rsatish. Qaytgan mehmon uchun "yana bron qiling" chegirmasi.
 2. **Taklif (R2).** Bitta klaster (Chimyon–Chorvoq–Bo'stonliq) va dala jamoasi: 90 kunda 100 ta tekshirilgan e'lon. Birinchi 50 egaga 3 oy past komissiya.
 3. **To'lov va huquq (R3, R4, R5).** Payme yoki Click bilan marketpleys shartnomasi. Yuristdan to'lovlar, shaxsiy ma'lumotlar, aksiya va oferta bo'yicha bitta umumiy xulosa. Server O'zbekistonda.
 4. **Ishonch (R6, R9).** Ochiq "Kafolat" sahifasi: kelmagan uy egasi, rasmga mos kelmaslik yoki bekor qilinish hollarida mehmonga nima bo'lishi. Inqiroz bo'yicha qisqa reja.
 5. **Ikki marta sotish (R7).** iCal import/eksport, shunda OLX va boshqa kalendarlar bilan sinxron bo'ladi.
+6. **Uy egasining bosimi (R17).** Kelish kodi va "Muammo bor" tugmasi. Kelishdan 7 kun ichida bekor qilgan uy egasiga jarima. 90 kunda 2 marta bekor qilgan e'lon avtomatik to'xtatiladi.
 
-### 4.5. Kuzatiladigan ko'rsatkichlar
+### 4.6. Kuzatiladigan ko'rsatkichlar
 
 | Ko'rsatkich | Maqsad | Qaysi riskni ko'rsatadi |
 |---|---|---|
 | Klasterdagi faol e'lonlar | 3 oyda 100+ | R2 |
 | Qidiruvdan bronga o'tish | 2–3% | R2, R8 |
 | Qayta bron qilgan mehmonlar ulushi | 25%+ | R1 |
-| Uy egasi bekor qilgan bronlar | < 3% | R6, R7 |
+| Uy egasi bekor qilgan bronlar | < 3% | R6, R7, R17 |
+| Kelish kuni "muammo" xabarlari / bronlar | < 1% | R17 |
 | Shikoyatlar / bronlar | < 2% | R6, R9 |
 | Moderatsiya vaqti | < 24 soat | R16 |
 | Baraban xarajati / xizmat haqi | ≤ 15% | R15 |
 | Ishlash vaqti (uptime) | 99,5%+ | R12 |
 
-### 4.6. Risklarni ko'rib chiqish tartibi
+### 4.7. Risklarni ko'rib chiqish tartibi
 - **Har hafta:** ko'rsatkichlar va 🔴 risklar.
 - **Har oy:** butun reyestr: ballarni yangilash, yangi risklarni qo'shish.
 - **Har chorak:** raqobatchilarni qayta ko'rib chiqish va SWOT'ni yangilash.

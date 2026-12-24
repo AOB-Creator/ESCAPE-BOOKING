@@ -46,9 +46,9 @@ import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
             @let h = dacha(b);
             <li class="booking">
               <a class="booking__link" [routerLink]="['/dacha', b.dachaId]">
-                <img class="booking__img" [src]="h?.photos?.[0]" alt="" loading="lazy" />
+                <img class="booking__img" [src]="h?.photos?.[0] ?? b.stay?.photo" alt="" loading="lazy" />
                 <span class="booking__main">
-                  <span class="booking__name">{{ h?.name }}</span>
+                  <span class="booking__name">{{ h?.name ?? b.stay?.name }}</span>
                   <span class="meta">{{ place(b) }} · {{ b.checkIn | range: b.checkOut }} · {{ b.guests }} mehmon</span>
                   <span class="booking__total">{{ b.paid | sum }}</span>
                 </span>
@@ -112,6 +112,12 @@ import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
               @if (b.status === 'cancelled' && b.cancelReason) {
                 <p class="meta booking__reason">Sabab: {{ b.cancelReason }}</p>
               }
+              @if (b.status === 'cancelled' && b.cancelledBy === 'host' && b.checkIn >= today) {
+                <div class="host-cancel">
+                  <p><app-icon name="shield-check" [size]="16" /><span>Uy egasi bekor qilgani uchun pulingiz <strong>to‘liq qaytariladi</strong>{{ b.refund ? ': ' + (b.refund | sum) : '' }}.</span></p>
+                  <button type="button" class="btn btn--primary btn--sm" (click)="findOther(b)">Shu sanalarga boshqa dacha topish</button>
+                </div>
+              }
             </li>
           }
         </ul>
@@ -134,7 +140,7 @@ import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
     <app-bottom-sheet [(open)]="reviewOpen" title="Sharh yozish" label="Sharh yozish">
       @if (reviewing(); as b) {
         <div class="stack">
-          <p>{{ dacha(b)?.name }} · {{ b.checkIn | range: b.checkOut }}</p>
+          <p>{{ dacha(b)?.name ?? b.stay?.name }} · {{ b.checkIn | range: b.checkOut }}</p>
           @for (k of ratingKeys; track k) {
             <div class="rate-row" role="radiogroup" [attr.aria-label]="ratingLabels[k]">
               <span>{{ ratingLabels[k] }}</span>
@@ -168,7 +174,7 @@ import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
     <app-bottom-sheet [(open)]="cancelOpen" title="Bronni bekor qilish" label="Bronni bekor qilish">
       @if (cancelling(); as b) {
         <div class="stack">
-          <p>{{ dacha(b)?.name }} · {{ b.checkIn | range: b.checkOut }}</p>
+          <p>{{ dacha(b)?.name ?? b.stay?.name }} · {{ b.checkIn | range: b.checkOut }}</p>
           <ul class="policy" aria-label="Bekor qilish qoidasi">
             @for (step of timeline(); track $index) {
               <li class="policy__row" [class.is-current]="step.refundShare === quote()?.refundShare">
@@ -377,6 +383,12 @@ export class Bookings {
     return new Date(iso).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit', hour12: false });
   }
   private dachas = inject(DachaStore);
+
+  /** The host let the guest down: same dates, same party, other dachas. */
+  findOther(b: Booking) {
+    this.dachas.patch({ checkIn: b.checkIn, checkOut: b.checkOut, adults: b.guests, children: 0 });
+    this.router.navigate(['/results']);
+  }
   private map = computed(() => new Map(this.dachas.dachas().map((h) => [h.id, h])));
 
   dacha(b: Booking) {
@@ -403,7 +415,7 @@ export class Bookings {
   }
 
   place(b: Booking) {
-    const d = this.dacha(b);
+    const d = this.dacha(b) ?? b.stay;
     return d ? `${d.village}, ${REGION_NAMES[d.region]}` : '';
   }
 }

@@ -269,10 +269,37 @@ const STATUS: Record<ListingStatus, string> = {
     </app-bottom-sheet>
 
     <app-bottom-sheet [open]="!!toRemove()" (openChange)="!$event && toRemove.set(null)" title="E’lonni o‘chirish">
-      <p>“{{ toRemove()?.name }}” e’loni va uning kalendari o‘chiriladi. Mavjud bronlar saqlanib qoladi.</p>
+      @if (toRemove(); as d) {
+        @if (paidAhead(d); as list) {
+          @if (list.length) {
+            <div class="stack">
+              <p class="hd-block"><app-icon name="info" [size]="18" />
+                <span><strong>Hozir o‘chirib bo‘lmaydi.</strong> “{{ d.name }}”da {{ list.length }} ta to‘langan bron bor. Mehmonlar pul to‘lab, sizga ishonib kelishyapti:
+                  ularni qabul qilish ofertaning 13.2-bandi bo‘yicha majburiyatingiz.</span></p>
+              <ul class="hd-paid">
+                @for (b of list; track b.booking.id) {
+                  <li><b>{{ b.booking.checkIn | range: b.booking.checkOut }}</b> · {{ b.guestName }} · {{ b.booking.paid | sum }}</li>
+                }
+              </ul>
+              <p class="hd-warn">Yangi bron olmaslik uchun e’lonni <strong>to‘xtatib</strong> qo‘ying: u qidiruvdan yo‘qoladi, mavjud bronlar saqlanadi.
+                Oxirgi mehmon ketgach, o‘chira olasiz. Uzrli sabab bo‘lsa (uyda nosozlik), bronni o‘zi bekor qiling: mehmonga pul to‘liq qaytariladi.</p>
+            </div>
+          } @else {
+            <p>“{{ d.name }}” e’loni va uning kalendari o‘chiriladi. O‘tgan bronlar va sharhlar tarixda qoladi.
+              Ofertaga ko‘ra Escape e’lon rasmlaridan yana 6 oy foydalanishi mumkin.</p>
+          }
+        }
+      }
       <div sheet-footer class="sheet__footer">
-        <button type="button" class="btn btn--outline" (click)="toRemove.set(null)">Bekor qilish</button>
-        <button type="button" class="btn btn--primary" (click)="remove()">O‘chirish</button>
+        @if (toRemove() && paidAhead(toRemove()!).length) {
+          <button type="button" class="btn btn--outline" (click)="toRemove.set(null)">Yopish</button>
+          @if (toRemove()!.status === 'published') {
+            <button type="button" class="btn btn--primary" (click)="pauseInstead()">E’lonni to‘xtatish</button>
+          }
+        } @else {
+          <button type="button" class="btn btn--outline" (click)="toRemove.set(null)">Bekor qilish</button>
+          <button type="button" class="btn btn--primary" (click)="remove()">O‘chirish</button>
+        }
       </div>
     </app-bottom-sheet>
   `,
@@ -351,6 +378,11 @@ const STATUS: Record<ListingStatus, string> = {
     .hb__money strong { font-weight: 600; }
     .hb__actions { display: flex; flex-wrap: wrap; gap: 6px; }
     .hd-warn { margin: 0; color: var(--muted); }
+    .hd-block { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 16px; background: #fdecea; color: #7a1c15; }
+    .hd-block app-icon { flex: none; margin-top: 2px; }
+    .hd-paid { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+    .hd-paid li { padding: 10px 12px; border-radius: 12px; background: var(--soft); }
+    .hd-paid b { font-weight: 600; }
     .hd-area { height: auto; min-height: 96px; padding: 12px 18px; border-radius: 22px; resize: vertical; line-height: 1.45; }
     .host-empty { background: var(--surface); border-radius: var(--r-card); padding: 28px 20px; margin: 0; display: flex; flex-direction: column;
       align-items: center; gap: 10px; text-align: center; color: var(--muted); }
@@ -457,6 +489,18 @@ export class HostDashboard {
     this.toCancel.set(null);
     if (!b) return Promise.resolve();
     return this.run(() => this.host.cancelBooking(b.booking.id, reason), 'Bron bekor qilindi. Mehmonga pul to‘liq qaytariladi');
+  }
+
+  /** Paid stays still ahead: the listing cannot be deleted while they exist. */
+  paidAhead(d: Dacha) {
+    return this.host.upcoming().filter((b) => b.booking.dachaId === d.id);
+  }
+
+  pauseInstead() {
+    const d = this.toRemove();
+    this.toRemove.set(null);
+    if (d) return this.setStatus(d, 'paused');
+    return Promise.resolve();
   }
 
   remove() {
