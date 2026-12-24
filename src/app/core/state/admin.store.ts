@@ -4,7 +4,7 @@ import { AdminAnalytics, AdminBooking, AdminListing, AdminStats, ListingStatus }
 import { DachaStore } from './dacha.store';
 import { HostStore } from './host.store';
 
-export type AdminTab = ListingStatus | 'bookings' | 'stats';
+export type AdminTab = ListingStatus | 'bookings' | 'stats' | 'overview';
 
 @Injectable({ providedIn: 'root' })
 export class AdminStore {
@@ -15,7 +15,7 @@ export class AdminStore {
   readonly stats = signal<AdminStats | null>(null);
   readonly listings = signal<AdminListing[]>([]);
   readonly bookings = signal<AdminBooking[]>([]);
-  readonly tab = signal<AdminTab>('review');
+  readonly tab = signal<AdminTab>('overview');
   readonly analytics = signal<AdminAnalytics | null>(null);
   readonly period = signal(30);
   readonly loading = signal(false);
@@ -31,7 +31,7 @@ export class AdminStore {
         this.repo.stats(),
         tab === 'stats'
           ? this.repo.analytics(this.period()).then((a) => this.analytics.set(a))
-          : tab === 'bookings'
+          : tab === 'bookings' || tab === 'overview'
             ? this.repo.bookings().then((b) => this.bookings.set(b))
             : this.repo.listings(tab).then((l) => this.listings.set(l)),
       ]);

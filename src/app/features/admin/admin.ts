@@ -1,4 +1,3 @@
-import type { PrizeStats } from '../../core/models';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -11,17 +10,26 @@ import { ToastStore } from '../../core/state/toast.store';
 import { formatPhone } from '../../core/util/format';
 import { BottomSheet } from '../../shared/bottom-sheet';
 import { Icon, IconName } from '../../shared/icon';
-import { LongDatePipe, NumPipe, RangePipe, SumPipe, PhotoPipe } from '../../shared/pipes';
+import { LongDatePipe, RangePipe, SumPipe, PhotoPipe } from '../../shared/pipes';
 import { Toggle } from '../../shared/toggle';
 import { AdminAnalyticsPanel } from './admin-stats';
+import { AdminOverview } from './admin-overview';
 
 const TABS: { id: AdminTab; label: string; title: string; icon: IconName }[] = [
+  { id: 'overview', label: 'Umumiy', title: 'Umumiy ko‘rinish', icon: 'grid' },
   { id: 'stats', label: 'Statistika', title: 'Sotuvlar statistikasi', icon: 'chart' },
   { id: 'review', label: 'Tekshiruvda', title: 'Tekshiruvni kutayotgan e’lonlar', icon: 'clock' },
   { id: 'published', label: 'Faol', title: 'Faol e’lonlar', icon: 'check' },
   { id: 'rejected', label: 'Rad etilgan', title: 'Rad etilgan e’lonlar', icon: 'x' },
   { id: 'paused', label: 'To‘xtatilgan', title: 'Uy egasi to‘xtatgan e’lonlar', icon: 'info' },
   { id: 'bookings', label: 'Bronlar', title: 'Barcha bronlar', icon: 'luggage' },
+];
+
+/** Sidebar sections. */
+const NAV: { label: string; tabs: AdminTab[] }[] = [
+  { label: 'Asosiy', tabs: ['overview', 'stats'] },
+  { label: 'E’lonlar', tabs: ['review', 'published', 'rejected', 'paused'] },
+  { label: 'Pul', tabs: ['bookings'] },
 ];
 
 const BOOKING_FILTERS = [
@@ -50,75 +58,37 @@ const BOOKING_STATUS: Record<string, string> = {
 
 @Component({
   selector: 'app-admin',
-  imports: [PhotoPipe, FormsModule, RouterLink, Icon, Toggle, AdminAnalyticsPanel, BottomSheet, SumPipe, NumPipe, RangePipe, LongDatePipe],
+  imports: [PhotoPipe, FormsModule, RouterLink, Icon, Toggle, AdminAnalyticsPanel, AdminOverview, BottomSheet, SumPipe, RangePipe, LongDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs adm">
       <header class="page-head adm__head">
-        <div>
-          <p class="adm__eyebrow">Boshqaruv paneli</p>
-          <h1 class="h1">Escape boshqaruvi</h1>
-          <p class="muted">E’lonlarni tekshirish, bronlar va pul oqimi.</p>
-        </div>
-        @if (demo) {
-          <p class="adm__demo meta"><app-icon name="info" [size]="16" /> Demo rejim: panel hamma uchun ochiq. Serverda faqat administratorlar kiradi.</p>
-        }
+        <p class="adm__eyebrow">Boshqaruv paneli
+          @if (demo) {
+            <span class="adm__demo" title="Demo rejim: panel hamma uchun ochiq. Serverda faqat administratorlar kiradi.">
+              <app-icon name="info" [size]="13" /> Demo</span>
+          }
+        </p>
+        <h1 class="h1">Escape boshqaruvi</h1>
+        <p class="muted">E’lonlarni tekshirish, bronlar va pul oqimi — bir joyda.</p>
       </header>
-
-      @if (store.tab() !== 'stats' && store.stats(); as s) {
-        <ul class="adm-stats" aria-label="Ko‘rsatkichlar">
-          <li class="adm-stat adm-stat--dark">
-            <span class="adm-stat__label"><app-icon name="coins" [size]="16" /> Aylanma</span>
-            <strong>{{ s.turnover | sum }}</strong>
-            <span class="adm-stat__sub">Xizmat haqi ({{ pct }}%): <b>{{ s.commission | sum }}</b></span>
-          </li>
-          <li class="adm-stat" [class.adm-stat--alert]="s.listings.review > 0">
-            <span class="adm-stat__label"><app-icon name="clock" [size]="16" /> Tekshiruvni kutmoqda</span>
-            <strong>{{ s.listings.review }} ta e’lon</strong>
-            @if (s.listings.review) {
-              <button type="button" class="link-btn adm-stat__sub" (click)="store.load('review')">Ko‘rib chiqish →</button>
-            } @else {
-              <span class="adm-stat__sub">Hammasi ko‘rib chiqilgan</span>
-            }
-          </li>
-          <li class="adm-stat">
-            <span class="adm-stat__label"><app-icon name="luggage" [size]="16" /> Bronlar</span>
-            <strong>{{ s.bookings | num }}</strong>
-            <span class="adm-stat__sub">{{ s.upcoming }} tasi oldinda · {{ s.users | num }} foydalanuvchi</span>
-          </li>
-          <li class="adm-stat">
-            <span class="adm-stat__label"><app-icon name="credit-card" [size]="16" /> Uy egalariga</span>
-            <strong>{{ s.payoutReleased ?? 0 | sum }}</strong>
-            <span class="adm-stat__sub">o‘tkazildi · {{ s.payoutHeld ?? 0 | sum }} kutilmoqda</span>
-          </li>
-        </ul>
-        @if (s.prizes; as w) {
-          <div class="adm-wheel" aria-label="Omad barabani, shu oy">
-            <span class="adm-wheel__title">🎡 Omad barabani · shu oy</span>
-            <span>Aylantirish: <b>{{ w.spins | num }}</b></span>
-            <span>Yutuq: <b>{{ w.won | num }}</b></span>
-            <span>Xarajat: <b>{{ w.cost | sum }}</b> / fond {{ w.pool | sum }}</span>
-            <span class="adm-wheel__bar" role="img" [attr.aria-label]="'Fonddan ' + wheelPct(w) + '% ishlatildi'"><i [style.width.%]="wheelPct(w)"></i></span>
-          </div>
-        }
-      }
 
       <div class="adm-layout">
         <nav class="adm-nav" aria-label="Bo‘limlar">
           <div class="adm-nav__list" role="tablist">
-            @for (t of tabs; track t.id) {
-              <button type="button" role="tab" class="adm-nav__item" [class.is-active]="store.tab() === t.id"
-                [attr.aria-selected]="store.tab() === t.id" (click)="store.load(t.id)">
-                <app-icon [name]="t.icon" [size]="18" />
-                <span>{{ t.label }}</span>
-                @if (store.stats(); as s) {
-                  @if (t.id === 'bookings') {
-                    <span class="adm-nav__count">{{ s.bookings }}</span>
-                  } @else if (t.id !== 'stats') {
-                    <span class="adm-nav__count" [class.is-hot]="t.id === 'review' && s.listings.review">{{ s.listings[t.id] }}</span>
+            @for (g of nav; track g.label) {
+              <p class="adm-nav__group" aria-hidden="true">{{ g.label }}</p>
+              @for (id of g.tabs; track id) {
+                @let t = tabOf(id);
+                <button type="button" role="tab" class="adm-nav__item" [class.is-active]="store.tab() === id"
+                  [attr.aria-selected]="store.tab() === id" (click)="store.load(id)">
+                  <app-icon [name]="t.icon" [size]="18" />
+                  <span>{{ t.label }}</span>
+                  @if (count(id); as n) {
+                    <span class="adm-nav__count" [class.is-hot]="id === 'review'">{{ n }}</span>
                   }
-                }
-              </button>
+                </button>
+              }
             }
           </div>
         </nav>
@@ -140,7 +110,9 @@ const BOOKING_STATUS: Record<string, string> = {
             <p class="error" role="alert">{{ store.error() }}</p>
           }
 
-          @if (store.tab() === 'stats') {
+          @if (store.tab() === 'overview') {
+            <app-admin-overview />
+          } @else if (store.tab() === 'stats') {
             <app-admin-stats />
           } @else if (store.tab() === 'bookings') {
             @if (shownBookings().length) {
@@ -178,7 +150,11 @@ const BOOKING_STATUS: Record<string, string> = {
                 }
               </div>
             } @else if (!store.loading()) {
-              <div class="adm-empty"><app-icon name="luggage" [size]="26" /><p>{{ store.bookings().length ? 'Bu holatda bron yo‘q.' : 'Hali bron yo‘q.' }}</p></div>
+              <div class="adm-empty">
+                <span class="adm-empty__icon"><app-icon name="luggage" [size]="24" /></span>
+                <p class="adm-empty__title">{{ store.bookings().length ? 'Bu holatda bron yo‘q' : 'Hali bron yo‘q' }}</p>
+                @if (store.bookings().length) { <button type="button" class="btn btn--outline btn--sm" (click)="bFilter.set('all')">Hammasini ko‘rsatish</button> }
+              </div>
             }
           } @else if (store.tab() === 'review') {
             @if (store.listings().length) {
@@ -242,7 +218,12 @@ const BOOKING_STATUS: Record<string, string> = {
                 }
               </ul>
             } @else if (!store.loading()) {
-              <div class="adm-empty"><app-icon name="check" [size]="26" /><p>{{ emptyText() }}</p></div>
+              <div class="adm-empty">
+                <span class="adm-empty__icon adm-empty__icon--ok"><app-icon name="check" [size]="24" [stroke]="2.2" /></span>
+                <p class="adm-empty__title">Navbat bo‘sh</p>
+                <p>Yangi e’lon kelganda shu yerda paydo bo‘ladi va menyuda sariq belgi yonadi.</p>
+                <button type="button" class="btn btn--outline btn--sm" (click)="store.load('published')">Faol e’lonlarni ko‘rish</button>
+              </div>
             }
           } @else {
             @if (store.listings().length) {
@@ -280,7 +261,11 @@ const BOOKING_STATUS: Record<string, string> = {
                 }
               </ul>
             } @else if (!store.loading()) {
-              <div class="adm-empty"><app-icon name="home" [size]="26" /><p>{{ emptyText() }}</p></div>
+              <div class="adm-empty">
+                <span class="adm-empty__icon"><app-icon name="home" [size]="24" /></span>
+                <p class="adm-empty__title">{{ emptyText() }}</p>
+                <button type="button" class="btn btn--outline btn--sm" (click)="store.load('overview')">Umumiy ko‘rinishga qaytish</button>
+              </div>
             }
           }
         </section>
@@ -308,25 +293,15 @@ const BOOKING_STATUS: Record<string, string> = {
     </app-bottom-sheet>
   `,
   styles: `
-    .adm__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
+    .adm__head { display: block; }
     .adm__head .muted { margin: 6px 0 0; }
-    .adm__eyebrow { margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-    .adm__demo { display: flex; gap: 6px; align-items: center; margin: 0; padding: 8px 14px; border-radius: 99px; background: var(--surface); }
+    .adm__eyebrow { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em;
+      display: flex; align-items: center; gap: 10px; }
+    .adm__demo { display: inline-flex; gap: 4px; align-items: center; padding: 3px 9px; border-radius: 99px; background: #fff4c2; color: #6b5300;
+      text-transform: none; letter-spacing: 0; font-size: 12px; cursor: help; }
 
-    .adm-stats { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 20px 0 6px; }
-    .adm-stat { background: var(--surface); border-radius: var(--r-card); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-    .adm-stat__label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
-    .adm-stat strong { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .adm-stat__sub { font-size: 13px; color: var(--muted); text-align: left; padding: 0; }
-    .adm-stat__sub b { font-weight: 600; }
-    .adm-stat--dark, .adm-stat:last-child { grid-column: 1 / -1; }
-    .adm-stat--dark { background: #141414; color: #fff; }
-    .adm-stat--dark strong { color: #ffd21f; font-size: 24px; }
-    .adm-stat--dark .adm-stat__label, .adm-stat--dark .adm-stat__sub { color: rgb(255 255 255 / 0.7); }
-    .adm-stat--alert { background: #ffd21f; color: #141414; }
-    .adm-stat--alert .adm-stat__label, .adm-stat--alert .adm-stat__sub { color: #141414; }
-
-    .adm-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 18px; align-items: start; }
+    .adm-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 22px; align-items: start; }
+    .adm-nav__group { display: none; }
     .adm-nav__list { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
     .adm-nav__item { display: inline-flex; align-items: center; gap: 8px; flex: none; height: 44px; padding: 0 14px; border-radius: 99px;
       border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 14.5px; cursor: pointer; }
@@ -344,9 +319,13 @@ const BOOKING_STATUS: Record<string, string> = {
     .seg button { border: 0; background: none; font: inherit; font-size: 13.5px; padding: 7px 14px; border-radius: 99px; color: var(--muted);
       cursor: pointer; white-space: nowrap; }
     .seg button.is-active { background: #141414; color: #fff; }
-    .adm-empty { background: var(--surface); border-radius: var(--r-card); padding: 36px 20px; display: flex; flex-direction: column; align-items: center;
-      gap: 10px; color: var(--muted); text-align: center; }
-    .adm-empty p { margin: 0; }
+    .adm-empty { background: var(--surface); border-radius: 22px; padding: 44px 24px; display: flex; flex-direction: column; align-items: center;
+      gap: 8px; color: var(--muted); text-align: center; }
+    .adm-empty p { margin: 0; max-width: 380px; font-size: 14px; }
+    .adm-empty .adm-empty__title { color: var(--text); font-size: 16.5px; font-weight: 600; }
+    .adm-empty__icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: var(--text); margin-bottom: 6px; }
+    .adm-empty__icon--ok { background: #1f9d55; color: #fff; }
+    .adm-empty .btn { margin-top: 10px; color: var(--text); }
 
     /* Review queue */
     .adm-review { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
@@ -415,34 +394,41 @@ const BOOKING_STATUS: Record<string, string> = {
         text-transform: uppercase; letter-spacing: 0.04em; }
     }
     @media (min-width: 960px) {
-      .adm-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 26px; }
-      .adm-stat { padding: 20px 22px; }
-      .adm-stat--dark, .adm-stat:last-child { grid-column: auto; }
-      .adm-stat strong { font-size: 22px; }
       .rv { grid-template-columns: minmax(300px, 0.9fr) minmax(0, 1.4fr); }
       .rv__gallery { align-content: start; padding: 8px; gap: 6px; }
       .rv__main { padding: 22px 24px 24px; }
     }
     @media (min-width: 1180px) {
-      .adm-layout { grid-template-columns: 230px minmax(0, 1fr); gap: 28px; }
-      .adm-nav { position: sticky; top: 96px; }
-      .adm-nav__list { flex-direction: column; gap: 4px; overflow: visible; }
-      .adm-nav__item { height: 48px; border: 0; background: none; border-radius: 14px; width: 100%; }
+      .adm-layout { grid-template-columns: 236px minmax(0, 1fr); gap: 28px; }
+      .adm-nav { position: sticky; top: 96px; background: var(--surface); border-radius: 22px; padding: 10px; }
+      .adm-nav__list { flex-direction: column; gap: 2px; overflow: visible; }
+      .adm-nav__group { display: block; margin: 12px 12px 4px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+      .adm-nav__group:first-child { margin-top: 6px; }
+      .adm-nav__item { height: 44px; border: 0; background: none; border-radius: 14px; width: 100%; }
+      .adm-nav__item:not(.is-active) .adm-nav__count:not(.is-hot) { background: none; color: var(--muted); font-weight: 500; }
       .adm-nav__item span:nth-of-type(1) { flex: 1; text-align: left; }
-      .adm-nav__item:hover:not(.is-active) { background: var(--surface); }
+      .adm-nav__item:hover:not(.is-active) { background: var(--soft); }
       .adm-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
   `,
 })
 export class Admin {
-  protected wheelPct(w: PrizeStats) {
-    return w.pool ? Math.min(100, Math.round((w.cost / w.pool) * 100)) : 0;
-  }
-
   protected store = inject(AdminStore);
   private toast = inject(ToastStore);
   protected readonly demo = DEMO;
   protected readonly tabs = TABS;
+  protected readonly nav = NAV;
+  protected tabOf(id: AdminTab) {
+    return TABS.find((t) => t.id === id)!;
+  }
+  /** Sidebar badge; zero shows nothing. */
+  protected count(id: AdminTab): number {
+    const s = this.store.stats();
+    if (!s) return 0;
+    if (id === 'bookings') return s.bookings;
+    if (id === 'overview' || id === 'stats') return 0;
+    return s.listings[id];
+  }
   protected readonly reasons = REASONS;
   protected readonly bookingStatus = BOOKING_STATUS;
   protected readonly pct = COMMISSION * 100;
@@ -478,6 +464,7 @@ export class Admin {
       paused: 'To‘xtatilgan e’lon yo‘q.',
       bookings: '',
       stats: '',
+      overview: '',
     })[this.store.tab()],
   );
 
