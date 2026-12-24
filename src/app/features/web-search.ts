@@ -8,13 +8,15 @@ import { addDays, formatDayDate, nightsBetween, todayIso } from '../core/util/fo
 import { Icon } from '../shared/icon';
 import { Stepper } from '../shared/stepper';
 import { SearchSheet } from './search-sheet';
+import { RangeCalendar } from '../shared/range-calendar';
+import { nextFriday } from '../core/pricing';
 
-type Popover = 'where' | 'guests' | null;
+type Popover = 'where' | 'dates' | 'guests' | null;
 
 /** Desktop inline search: location suggestions, date pickers, guests popover, filters dialog. */
 @Component({
   selector: 'app-web-search',
-  imports: [FormsModule, Icon, Stepper, SearchSheet],
+  imports: [FormsModule, Icon, Stepper, SearchSheet, RangeCalendar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:pointerdown)': 'onOutside($event)',
@@ -58,24 +60,40 @@ type Popover = 'where' | 'guests' | null;
 
       <!-- Dates -->
       <div class="ws__dates">
-        <div class="ws__seg ws__seg--date" (click)="openPicker(inEl)">
+        <button type="button" class="ws__seg ws__seg--date" [class.is-open]="pop() === 'dates' && picking() === 'in'"
+          aria-haspopup="dialog" [attr.aria-expanded]="pop() === 'dates'" (click)="openDates('in')">
           <span class="ws__icon" aria-hidden="true"><app-icon name="calendar" [size]="18" /></span>
           <span class="ws__text">
             <span class="ws__label">Kelish</span>
             <span class="ws__value">{{ day(c().checkIn) }}</span>
           </span>
-          <input #inEl type="date" class="ws__native" name="in" aria-label="Kelish sanasi" [min]="today"
-            [ngModel]="c().checkIn" (ngModelChange)="setCheckIn($event)" />
-        </div>
+        </button>
         <span class="ws__nights" aria-hidden="true">{{ nights() }} kecha</span>
-        <div class="ws__seg ws__seg--date" (click)="openPicker(outEl)">
+        <button type="button" class="ws__seg ws__seg--date" [class.is-open]="pop() === 'dates' && picking() === 'out'"
+          aria-haspopup="dialog" [attr.aria-expanded]="pop() === 'dates'" (click)="openDates('out')">
           <span class="ws__text">
             <span class="ws__label">Ketish</span>
             <span class="ws__value">{{ day(c().checkOut) }}</span>
           </span>
-          <input #outEl type="date" class="ws__native" name="out" aria-label="Ketish sanasi" [min]="minOut()"
-            [ngModel]="c().checkOut" (ngModelChange)="$event && store.patch({ checkOut: $event })" />
-        </div>
+        </button>
+        @if (pop() === 'dates') {
+          <div class="ws__pop ws__pop--dates" role="dialog" aria-label="Sanalarni tanlash">
+            <div class="ws__dates-head">
+              <p class="ws__dates-title">{{ picking() === 'out' ? 'Ketish sanasini tanlang' : 'Kelish sanasini tanlang' }}</p>
+              <p class="meta">{{ day(c().checkIn) }} — {{ day(c().checkOut) }} · {{ nights() }} kecha</p>
+            </div>
+            <app-range-calendar [checkIn]="c().checkIn" [checkOut]="c().checkOut" [months]="2" [(picking)]="picking"
+              (rangeChange)="store.patch($event)" />
+            <div class="ws__dates-foot">
+              <div class="ws__quick" role="group" aria-label="Tezkor tanlov">
+                @for (q of quick; track q.label) {
+                  <button type="button" class="chip chip--quick" (click)="quickPick(q.days, q.nights)">{{ q.label }}</button>
+                }
+              </div>
+              <button type="button" class="btn btn--primary ws__done" (click)="pop.set(null)">Tayyor</button>
+            </div>
+          </div>
+        }
       </div>
 
       <!-- Guests -->
@@ -120,7 +138,7 @@ type Popover = 'where' | 'guests' | null;
     <app-search-sheet [(open)]="filtersOpen" />
   `,
   styles: `
-    :host { display: block; }
+    :host { display: block; position: relative; z-index: 40; }
     .ws { position: relative; display: flex; align-items: center; gap: 4px; padding: 8px;
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-pill); }
     .ws__seg { position: relative; display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 18px 0 10px;
@@ -145,9 +163,14 @@ type Popover = 'where' | 'guests' | null;
     .ws__dates { position: relative; display: flex; flex: 1.8; min-width: 0; }
     .ws__seg--date { flex: 1; }
     .ws__dates .ws__seg--date ~ .ws__seg--date { padding-left: 62px; }
-    .ws__native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0;
-      cursor: pointer; }
-    .ws__native::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; cursor: pointer; }
+    .ws__seg--date { font: inherit; color: inherit; }
+    .ws__seg--date.is-open { background: var(--soft); box-shadow: inset 0 0 0 2px var(--text); }
+    .ws__pop--dates { left: 50%; transform: translateX(-50%); padding: 22px 26px 18px; width: max-content; animation: none; }
+    .ws__dates-head { margin-bottom: 12px; }
+    .ws__dates-title { margin: 0; font-size: 17px; font-weight: 600; }
+    .ws__dates-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+    .ws__quick { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip--quick { height: 36px; padding: 0 14px; font-size: 13.5px; }
     .ws__nights { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1;
       padding: 3px 9px; border-radius: var(--r-pill); background: var(--surface); border: 1px solid var(--border);
       font-size: 12px; white-space: nowrap; pointer-events: none; }
@@ -186,8 +209,13 @@ export class WebSearch {
   protected c = this.store.criteria;
   protected pop = signal<Popover>(null);
   protected filtersOpen = signal(false);
+  protected picking = signal<'in' | 'out'>('in');
+  protected readonly quick = [
+    { label: 'Shu dam olish kunlari', days: -1, nights: 2 },
+    { label: 'Keyingi dam olish', days: -2, nights: 2 },
+    { label: 'Ertaga, 1 kecha', days: 1, nights: 1 },
+  ];
   protected readonly today = todayIso();
-  protected minOut = computed(() => addDays(this.c().checkIn, 1));
   protected nights = computed(() => nightsBetween(this.c().checkIn, this.c().checkOut));
   protected guestsText = computed(() => {
     const { adults, children } = this.c();
@@ -209,13 +237,17 @@ export class WebSearch {
     this.pop.set(this.pop() === p ? null : p);
   }
 
-  openPicker(input: HTMLInputElement) {
-    this.pop.set(null);
-    try {
-      input.showPicker?.();
-    } catch {
-      /* showPicker needs a user gesture; ignore otherwise */
-    }
+  openDates(p: 'in' | 'out') {
+    this.picking.set(p);
+    this.pop.set('dates');
+  }
+
+  /** days ≥ 0: that many days from today; -1 this weekend (next Friday), -2 the one after. */
+  quickPick(days: number, nights: number) {
+    const fri = nextFriday();
+    const checkIn = days >= 0 ? addDays(this.today, days) : addDays(fri, days === -1 ? 0 : 7);
+    this.store.patch({ checkIn, checkOut: addDays(checkIn, nights) });
+    this.picking.set('in');
   }
 
   pickCity(city: Region) {
@@ -223,11 +255,6 @@ export class WebSearch {
     this.pop.set(null);
   }
 
-  setCheckIn(v: string) {
-    if (!v) return;
-    const out = this.c().checkOut > v ? this.c().checkOut : addDays(v, 1);
-    this.store.patch({ checkIn: v, checkOut: out });
-  }
 
   onWhereBlur(e: FocusEvent) {
     const next = e.relatedTarget as Node | null;

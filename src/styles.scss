@@ -2651,6 +2651,8 @@ li.is-hl > .dacha-card {
   }
   .home-hero {
     position: relative;
+    /* Above the cards below, so the search popovers (calendar) are not covered. */
+    z-index: 5;
     border-radius: 32px;
     overflow: visible;
     min-height: 440px;

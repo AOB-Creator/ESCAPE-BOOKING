@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, re
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { DachaCard } from '../shared/dacha-card';
 import { GalleryView, PhotoGallery } from '../shared/photo-gallery';
+import { DateField } from '../shared/date-field';
+import { isWeekendNight } from '../core/pricing';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AMENITY_GROUPS, AMENITY_LABELS, REGIONS, REGION_NAMES } from '../core/data/mock-data';
@@ -26,7 +28,7 @@ import { BookingSheet } from './booking-sheet';
 
 @Component({
   selector: 'app-dacha-detail',
-  imports: [PhotoPipe, PhotoGallery, FormsModule, NgTemplateOutlet, RouterLink, DachaCard, Icon, SumPipe, LongDatePipe, ShortDatePipe, BookingSheet, SiteHeader, Stepper, DachaMap],
+  imports: [PhotoPipe, PhotoGallery, DateField, FormsModule, NgTemplateOutlet, RouterLink, DachaCard, Icon, SumPipe, LongDatePipe, ShortDatePipe, BookingSheet, SiteHeader, Stepper, DachaMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-site-header />
@@ -300,16 +302,8 @@ import { BookingSheet } from './booking-sheet';
             }
           </div>
           <p class="meta">Dam olish kunlari {{ h.weekendPrice | sum }} · kamida {{ h.minNights }} kecha</p>
-          <div class="split book-card__dates">
-            <label class="split__half split__half--labeled">
-              <span class="websearch__label">Kelish</span>
-              <input type="date" name="d-in" [min]="today" [ngModel]="store.criteria().checkIn" (ngModelChange)="setCheckIn($event)" />
-            </label>
-            <label class="split__half split__half--labeled">
-              <span class="websearch__label">Ketish</span>
-              <input type="date" name="d-out" [min]="minOut()" [ngModel]="store.criteria().checkOut" (ngModelChange)="setCheckOut($event)" />
-            </label>
-          </div>
+          <app-date-field class="book-card__dates" align="end" [checkIn]="store.criteria().checkIn" [checkOut]="store.criteria().checkOut"
+            [busy]="store.busy()[h.id]" [priceOf]="priceOf()" [minNights]="h.minNights" (rangeChange)="store.patch($event)" />
           <div class="grid-2">
             <div class="field">
               <span class="field__label field__label--sm">Kattalar</span>
@@ -521,24 +515,20 @@ export class DachaDetail {
   }
   protected round = Math.round;
   protected readonly today = todayIso();
-  protected minOut = computed(() => addDays(this.store.criteria().checkIn, 1));
   protected expanded = signal(false);
   protected bookOpen = signal(false);
+  /** Nightly price per date for the calendar. */
+  protected priceOf = computed(() => {
+    const d = this.dacha();
+    return d ? (iso: string) => (isWeekendNight(iso) ? d.weekendPrice : d.pricePerNight) : null;
+  });
 
   book() {
     if (this.auth.isSignedIn()) this.bookOpen.set(true);
     else this.router.navigate(['/login'], { queryParams: { redirect: this.router.url } });
   }
 
-  setCheckIn(v: string) {
-    if (!v) return;
-    const out = this.store.criteria().checkOut > v ? this.store.criteria().checkOut : addDays(v, 1);
-    this.store.patch({ checkIn: v, checkOut: out });
-  }
 
-  setCheckOut(v: string) {
-    if (v && v > this.store.criteria().checkIn) this.store.patch({ checkOut: v });
-  }
 
   back() {
     if (history.length > 1) this.location.back();

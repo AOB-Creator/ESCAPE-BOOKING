@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, model } fr
 import { FormsModule } from '@angular/forms';
 import { AMENITY_LABELS, DACHA_TYPES, FILTER_AMENITIES } from '../core/data/mock-data';
 import { AmenityId, SearchCriteria } from '../core/models';
+import { DateField } from '../shared/date-field';
 import { DachaStore, PRICE_MAX, PRICE_MIN, PRICE_STEP } from '../core/state/dacha.store';
 import { addDays, formatSum, todayIso } from '../core/util/format';
 import { AMENITY_ICONS, Icon } from '../shared/icon';
@@ -12,7 +13,7 @@ const BINS = 26;
 /** Search form fields; used inside the mobile sheet and the desktop sidebar. */
 @Component({
   selector: 'app-search-filters',
-  imports: [FormsModule, Icon, Stepper],
+  imports: [FormsModule, Icon, Stepper, DateField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'stack' },
   template: `
@@ -32,20 +33,10 @@ const BINS = 26;
       </span>
     </label>
 
-    <fieldset class="field">
-      <legend class="field__label">Sanalar</legend>
-      <div class="split">
-        <label class="split__half">
-          <span class="visually-hidden">Kelish sanasi</span>
-          <input type="date" [name]="prefix() + 'in'" [min]="today" [ngModel]="c().checkIn" (ngModelChange)="setCheckIn($event)" />
-        </label>
-        <label class="split__half">
-          <span class="visually-hidden">Ketish sanasi</span>
-          <input type="date" [name]="prefix() + 'out'" [min]="minCheckOut()" [ngModel]="c().checkOut"
-            (ngModelChange)="patch({ checkOut: $event })" />
-        </label>
-      </div>
-    </fieldset>
+    <div class="field">
+      <span class="field__label">Sanalar</span>
+      <app-date-field [inline]="true" [checkIn]="c().checkIn" [checkOut]="c().checkOut" (rangeChange)="patch($event)" />
+    </div>
 
     <div class="grid-2">
       <div class="field">
@@ -170,7 +161,6 @@ export class SearchFilters {
     for (const d of this.store.dachas()) for (const a of d.amenities) if (a in counts) counts[a]++;
     return counts;
   });
-  protected minCheckOut = computed(() => addDays(this.c().checkIn, 1));
 
   /** Price distribution of all dachas, smoothed — bars inside the range are dark. */
   protected bars = computed(() => {
@@ -198,11 +188,6 @@ export class SearchFilters {
     this.patch({ amenities: list.includes(a) ? list.filter((x) => x !== a) : [...list, a] });
   }
 
-  setCheckIn(checkIn: string) {
-    if (!checkIn) return;
-    const checkOut = this.c().checkOut > checkIn ? this.c().checkOut : addDays(checkIn, 1);
-    this.patch({ checkIn, checkOut });
-  }
 
   setMin(v: number) {
     this.patch({ minPrice: this.clamp(Math.min(v, this.c().maxPrice - PRICE_STEP)) });
