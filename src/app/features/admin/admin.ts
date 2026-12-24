@@ -1,3 +1,4 @@
+import type { PrizeStats } from '../../core/models';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -91,6 +92,15 @@ const BOOKING_STATUS: Record<string, string> = {
             <span class="adm-stat__sub">o‘tkazildi · {{ s.payoutHeld ?? 0 | sum }} kutilmoqda</span>
           </li>
         </ul>
+        @if (s.prizes; as w) {
+          <div class="adm-wheel" aria-label="Omad barabani, shu oy">
+            <span class="adm-wheel__title">🎡 Omad barabani · shu oy</span>
+            <span>Aylantirish: <b>{{ w.spins | num }}</b></span>
+            <span>Yutuq: <b>{{ w.won | num }}</b></span>
+            <span>Xarajat: <b>{{ w.cost | sum }}</b> / fond {{ w.pool | sum }}</span>
+            <span class="adm-wheel__bar" role="img" [attr.aria-label]="'Fonddan ' + wheelPct(w) + '% ishlatildi'"><i [style.width.%]="wheelPct(w)"></i></span>
+          </div>
+        }
       }
 
       <div class="adm-layout">
@@ -425,6 +435,10 @@ const BOOKING_STATUS: Record<string, string> = {
   `,
 })
 export class Admin {
+  protected wheelPct(w: PrizeStats) {
+    return w.pool ? Math.min(100, Math.round((w.cost / w.pool) * 100)) : 0;
+  }
+
   protected store = inject(AdminStore);
   private toast = inject(ToastStore);
   protected readonly demo = DEMO;

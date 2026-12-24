@@ -10,12 +10,15 @@ import {
   AdminListing,
   AdminStats,
   Booking,
+  BookingPrize,
   Dacha,
   DateRange,
   HostBooking,
   ListingStatus,
   LoyaltyAccount,
   PointsEntry,
+  PrizeStats,
+  PrizeStatus,
   Review,
   ReviewInput,
   User,
@@ -25,6 +28,7 @@ import { COMMISSION, hostPayout, cleanDeals } from '../pricing';
 import { isFree, stayQuote } from '../pricing';
 import { addDays, parseIso, todayIso, uid } from '../util/format';
 import { DACHAS } from './mock-data';
+import { SpinLimits, drawPrize, segmentFor, spinBudget } from '../prize-wheel';
 import {
   AdminRepository,
   AuthRepository,
@@ -206,18 +210,57 @@ function addEntry(userId: string, kind: PointsEntry['kind'], points: number, tit
   });
 }
 
-/** Moves a booking's pending points into the balance. */
+/** Moves a booking's pending points (cashback, wheel bonus) into the balance. */
 function creditPoints(userId: string, bookingId: string) {
   const a = loyaltyOf(userId);
-  const entry = a.history.find((e) => e.bookingId === bookingId && e.kind === 'pending');
-  if (!entry) return;
+  const due = a.history.filter((e) => e.bookingId === bookingId && e.kind === 'pending');
+  if (!due.length) return;
+  const sum = due.reduce((s, e) => s + e.points, 0);
   write('wallet.' + userId, {
     ...a,
-    balance: a.balance + entry.points,
-    pending: a.pending - entry.points,
-    lifetime: a.lifetime + entry.points,
-    history: a.history.map((e) => (e === entry ? { ...e, kind: 'earned', date: new Date().toISOString() } : e)),
+    balance: a.balance + sum,
+    pending: a.pending - sum,
+    lifetime: a.lifetime + sum,
+    history: a.history.map((e) => (due.includes(e) ? { ...e, kind: 'earned', date: new Date().toISOString() } : e)),
   });
+}
+
+/* ── Prize wheel (demo): same rules as the server, see core/prize-wheel ── */
+interface StoredSpin {
+  prize: BookingPrize;
+  createdAt: string;
+}
+const spins = () => read<Record<string, StoredSpin>>('prizeSpins', {});
+/** Demo: as if other guests' bookings this month had filled the pool (one browser has too few to show real prizes). */
+const DEMO_POOL = 3_000_000;
+const monthOf = (iso: string) => iso.slice(0, 7);
+
+function setPrizeStatus(bookingId: string, status: PrizeStatus) {
+  const all = spins();
+  const s = all[bookingId];
+  if (!s || s.prize.status !== 'won') return;
+  write('prizeSpins', { ...all, [bookingId]: { ...s, prize: { ...s.prize, status } } });
+}
+
+function withPrize(b: Booking): Booking {
+  const s = spins()[b.id];
+  if (s) return { ...b, canSpin: false, prize: s.prize };
+  return { ...b, canSpin: b.status === 'pending' };
+}
+
+function spinLimits(b: Booking): SpinLimits {
+  const month = monthOf(new Date().toISOString());
+  const all = spins();
+  const paid = allBookings().filter((x) => (x.status === 'pending' || x.status === 'completed') && monthOf(x.createdAt) === month);
+  const live = Object.values(all).filter((s) => monthOf(s.createdAt) === month && s.prize.status !== 'cancelled');
+  const wonThisMonth: Record<string, number> = {};
+  for (const s of live) if (s.prize.kind === 'item') wonThisMonth[s.prize.id] = (wonThisMonth[s.prize.id] ?? 0) + 1;
+  return {
+    subtotal: b.subtotal,
+    platformShare: Math.round(b.subtotal * COMMISSION) - b.pointsUsed,
+    poolLeft: DEMO_POOL + paid.reduce((s, x) => s + spinBudget(x.subtotal), 0) - live.reduce((s, x) => s + x.prize.cost, 0),
+    wonThisMonth,
+  };
 }
 
 const arrivedIds = () => read<string[]>('demoCheckedIn', []);
@@ -242,8 +285,9 @@ export class LocalBookingRepository extends BookingRepository {
     const reviewed = new Set(storedReviews().map((r) => r.bookingId));
     return next.map((b) => {
       const location = b.status === 'pending' || b.status === 'completed' ? places.get(b.dachaId) : undefined;
+      if (b.status === 'completed') setPrizeStatus(b.id, 'delivered');
       return {
-        ...b,
+        ...withPrize(b),
         ...(location ? { location } : {}),
         ...(b.status === 'completed' ? { reviewed: reviewed.has(b.id) } : {}),
       };
@@ -304,7 +348,22 @@ export class LocalBookingRepository extends BookingRepository {
     write('bookings.' + userId, [booking, ...read<Booking[]>('bookings.' + userId, [])]);
     addEntry(userId, 'spent', price.pointsUsed, dacha.name, booking.id);
     addEntry(userId, 'pending', price.pointsEarned, dacha.name, booking.id);
-    return booking;
+    return withPrize(booking);
+  }
+
+  async spin(b: Booking) {
+    await latency(500);
+    const stored = read<Booking[]>('bookings.' + b.userId, []).find((x) => x.id === b.id);
+    if (!stored) throw new Error('Bron topilmadi');
+    const done = spins()[b.id];
+    if (done) return { prize: done.prize, segment: segmentFor(done.prize.id) };
+    if (stored.status !== 'pending') throw new Error('Baraban to‘langan va hali boshlanmagan bron uchun aylantiriladi');
+    const rnd = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+    const p = drawPrize(rnd, spinLimits(stored));
+    const prize: BookingPrize = { id: p.id, kind: p.kind, title: p.title, emoji: p.emoji, cost: p.cost, status: 'won' };
+    write('prizeSpins', { ...spins(), [b.id]: { prize, createdAt: new Date().toISOString() } });
+    if (p.kind === 'points') addEntry(b.userId, 'pending', p.cost, `Baraban: ${p.title}`, b.id);
+    return { prize, segment: segmentFor(p.id) };
   }
 
   async demoArrive(b: Booking) {
@@ -331,14 +390,15 @@ function cancelStored(bookingId: string, by: 'guest' | 'host', refund: number, r
     const booking: Booking = { ...b, status: 'cancelled', cancelledBy: by, refund, ...(reason ? { cancelReason: reason } : {}) };
     write(key, list.map((x) => (x.id === bookingId ? booking : x)));
     const a = loyaltyOf(b.userId);
-    const entry = a.history.find((e) => e.bookingId === bookingId && e.kind === 'pending');
+    const pendingOf = a.history.filter((e) => e.bookingId === bookingId && e.kind === 'pending');
     const spent = a.history.find((e) => e.bookingId === bookingId && e.kind === 'spent');
+    setPrizeStatus(bookingId, 'cancelled');
     // The wallet gets back the same share of what it paid as the card.
     const back = spent && b.paid ? Math.round(spent.points * (refund / b.paid)) : 0;
     const history = a.history
-      .filter((e) => e !== entry && !(e === spent && back >= spent.points))
+      .filter((e) => !pendingOf.includes(e) && !(e === spent && back >= spent.points))
       .map((e) => (e === spent ? { ...e, points: e.points - back } : e));
-    write('wallet.' + b.userId, { ...a, balance: a.balance + back, pending: a.pending - (entry?.points ?? 0), history });
+    write('wallet.' + b.userId, { ...a, balance: a.balance + back, pending: a.pending - pendingOf.reduce((s, e) => s + e.points, 0), history });
     return { booking, refund };
   }
   throw new Error('Bron topilmadi');
@@ -419,7 +479,7 @@ export class LocalHostRepository extends HostRepository {
       .map((booking) => {
         const guest = users.find((u) => u.id === booking.userId);
         return {
-          booking,
+          booking: { ...withPrize(booking), canSpin: undefined },
           guestName: guest?.name ?? 'Mehmon',
           guestPhone: guest?.phone ?? '',
           arrived: booking.status === 'completed' || arrived.includes(booking.id),
@@ -437,6 +497,7 @@ export class LocalHostRepository extends HostRepository {
   /** Marks arrival; the guest's points are credited on their next load. */
   async confirmArrival(bookingId: string) {
     write('demoCheckedIn', [...new Set([...arrivedIds(), bookingId])]);
+    setPrizeStatus(bookingId, 'delivered');
   }
 }
 
@@ -457,6 +518,17 @@ export class LocalFavoritesRepository extends FavoritesRepository {
   }
 }
 
+function localPrizeStats(): PrizeStats {
+  const month = monthOf(new Date().toISOString());
+  const live = Object.values(spins()).filter((s) => monthOf(s.createdAt) === month && s.prize.status !== 'cancelled');
+  const byPrize: Record<string, number> = {};
+  for (const s of live) byPrize[s.prize.id] = (byPrize[s.prize.id] ?? 0) + 1;
+  const pool = allBookings()
+    .filter((b) => (b.status === 'pending' || b.status === 'completed') && monthOf(b.createdAt) === month)
+    .reduce((sum, b) => sum + spinBudget(b.subtotal), DEMO_POOL);
+  return { spins: live.length, won: live.filter((s) => s.prize.kind !== 'none').length, cost: live.reduce((x, s) => x + s.prize.cost, 0), pool, byPrize };
+}
+
 /** Demo admin: works on everything stored in this browser. */
 @Injectable()
 export class LocalAdminRepository extends AdminRepository {
@@ -474,6 +546,7 @@ export class LocalAdminRepository extends AdminRepository {
       commission: Math.round(turnover * COMMISSION),
       payoutHeld: bookings.filter((b) => b.status === 'pending').reduce((s, b) => s + hostPayout(b.subtotal), 0),
       payoutReleased: bookings.filter((b) => b.status === 'completed').reduce((s, b) => s + hostPayout(b.subtotal), 0),
+      prizes: localPrizeStats(),
     };
   }
 

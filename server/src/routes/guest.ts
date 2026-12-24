@@ -8,6 +8,7 @@ import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { toBooking } from '../lib/mappers';
 import { cancelBooking, checkoutLinks, completeBooking, completeFinishedStays, createBooking } from '../services/bookings';
 import { loyaltyAccount } from '../services/loyalty';
+import { spin, withPrizes } from '../services/prizes';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -55,7 +56,7 @@ export async function guestRoutes(app: FastifyInstance) {
     const reviewed = new Set(
       doneIds.length ? (await db.select({ id: reviews.bookingId }).from(reviews).where(inArray(reviews.bookingId, doneIds))).map((r) => r.id) : [],
     );
-    return rows.map((r) => {
+    return withPrizes(db, rows.map((r) => {
       const location = r.status === 'pending' || r.status === 'completed' ? places.get(r.dachaId) : undefined;
       return {
         ...toBooking(r),
@@ -63,8 +64,11 @@ export async function guestRoutes(app: FastifyInstance) {
         ...(location ? { location } : {}),
         ...(r.status === 'completed' ? { reviewed: reviewed.has(r.id) } : {}),
       };
-    });
+    }));
   });
+
+  /** Prize wheel: one spin per paid booking; the result is drawn here. */
+  app.post<{ Params: { id: string } }>('/bookings/:id/spin', async (req) => spin(db, req.session!.userId, req.params.id, app.deps.random));
 
   app.post('/bookings', async (req, reply) => {
     const booking = await createBooking(db, payments, req.session!.userId, bookingBody.parse(req.body), {

@@ -10,6 +10,7 @@ import { ApiError, badRequest, conflict, notFound } from '../lib/errors';
 import { toBooking } from '../lib/mappers';
 import type { PaymentEvent, PaymentProvider } from '../lib/payments';
 import { creditBooking, loyaltyAccount, returnSpent, returnSpentShare } from './loyalty';
+import { cancelPrize, deliverPrize } from './prizes';
 
 export interface BookingRequest {
   dachaId: string;
@@ -313,6 +314,7 @@ export async function cancelBooking(
       .where(eq(bookings.id, b.id))
       .returning();
     await tx.delete(pointsEntries).where(and(eq(pointsEntries.bookingId, b.id), eq(pointsEntries.kind, 'pending')));
+    await cancelPrize(tx as unknown as Db, b.id);
     await returnSpentShare(tx as unknown as Db, b.id, b.pointsUsed, quote.refundShare);
 
     const [p] = await tx
@@ -384,6 +386,7 @@ export async function completeBooking(db: Db, provider: PaymentProvider, booking
     if (b.status !== 'pending') return b.status === 'completed';
     await tx.update(bookings).set({ status: 'completed', arrivedAt: new Date() }).where(eq(bookings.id, bookingId));
     await creditBooking(tx as unknown as Db, bookingId);
+    await deliverPrize(tx as unknown as Db, bookingId);
     return true;
   });
   if (done) await releaseSplits(db, provider, bookingId);

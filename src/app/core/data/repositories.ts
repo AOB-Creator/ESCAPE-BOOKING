@@ -13,6 +13,7 @@ import {
   Review,
   ReviewInput,
   User,
+  BookingPrize,
 } from '../models';
 
 /**
@@ -85,12 +86,20 @@ export interface BookingRequest {
  * Bookings are priced, paid and given their points by the data source
  * (our server), never by the browser.
  */
+export interface SpinResult {
+  prize: BookingPrize;
+  /** Wheel segment to stop on. */
+  segment: number;
+}
+
 export abstract class BookingRepository {
   /** Also completes stays whose guest has arrived. */
   abstract list(userId: string): Promise<Booking[]>;
   abstract create(userId: string, req: BookingRequest): Promise<Booking>;
   /** Demo only: mark the guest as arrived without the host. */
   abstract demoArrive(booking: Booking): Promise<void>;
+  /** Prize wheel: one spin per paid booking; the result comes from the server. */
+  abstract spin(booking: Booking): Promise<SpinResult>;
   /** Guest cancels; money back by the cancellation policy. */
   abstract cancel(booking: Booking): Promise<CancelResult>;
   /** Review of a completed stay; once per booking. */

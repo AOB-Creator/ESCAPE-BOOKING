@@ -5,18 +5,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import type { FastifyInstance } from 'fastify';
+import { TERMS_VERSION } from '../../src/app/core/legal';
 import { nextFriday } from '../../src/app/core/pricing';
 import { addDays, todayIso } from '../../src/app/core/util/format';
 import { buildApp } from '../src/app';
 import { loadConfig, type Config } from '../src/config';
 import { openDatabase, type Database } from '../src/db/client';
 import { seed } from '../src/db/seed';
-import { bookings, payments as paymentsTable, users } from '../src/db/schema';
+import { bookings, paymentSplits, payments as paymentsTable, prizeSpins, users } from '../src/db/schema';
+import { hostPayout } from '../../src/app/core/pricing';
 import { eq } from 'drizzle-orm';
 import { FakePayments } from '../src/lib/payments';
 import { LocalStorage } from '../src/lib/storage';
 
 const sent: { phone: string; text: string }[] = [];
+/** What the prize wheel draws next (0 → the first prize in the list). */
+let wheel = 0.5;
 
 async function start(overrides: Partial<Config>) {
   const uploadDir = mkdtempSync(join(tmpdir(), 'escape-up-'));
@@ -30,6 +34,7 @@ async function start(overrides: Partial<Config>) {
     sms: { send: async (phone, text) => void sent.push({ phone, text }) },
     payments,
     storage: new LocalStorage(uploadDir, config.publicUrl),
+    random: () => wheel,
   });
   return { app, database, payments };
 }
@@ -352,7 +357,7 @@ describe('demo mode', () => {
     assert.equal(noTerms.json().error, 'terms_required');
     const host = await login(app, '905555550', 'Rustam');
     const [u] = await database.db.select().from(users).where(eq(users.phone, '+998905555550'));
-    assert.equal(u.termsVersion, '2026-12-23');
+    assert.equal(u.termsVersion, TERMS_VERSION);
     assert.ok(u.termsAcceptedAt);
     assert.equal((await app.inject({ url: '/api/me', headers: host })).json().hostTermsAccepted, false);
     const { acceptOffer: _, ...body } = listing(PH);
@@ -468,6 +473,66 @@ describe('demo mode', () => {
     assert.deepEqual(edit.json().deals, { [day]: 20 });
     const cleared = await app.inject({ method: 'PUT', url, headers: host, payload: { deals: {} } });
     assert.equal(cleared.json().deals, undefined);
+  });
+
+  it('prize wheel: one spin per paid booking, items paid back to the host, bonus waits for the stay', async () => {
+    const host = await login(app, '906060621', 'Jasur');
+    const d = (await app.inject({ method: 'POST', url: '/api/host/listings', headers: host, payload: listing(PH) })).json();
+    await app.inject({ method: 'PATCH', url: `/api/host/listings/${d.id}/status`, headers: host, payload: { status: 'published' } });
+    const guest = await login(app, '906060622', 'Madina');
+    const book = async (from: string) => {
+      const r = await app.inject({ method: 'POST', url: '/api/bookings', headers: guest, payload: { dachaId: d.id, checkIn: from, checkOut: addDays(from, 3), guests: 2, paymentMethod: 'card' } });
+      assert.equal(r.statusCode, 201, r.body);
+      return r.json();
+    };
+    const spinOf = (id: string, headers = guest) => app.inject({ method: 'POST', url: `/api/bookings/${id}/spin`, headers });
+
+    // Fri + Sat + Sun = 2.5 + 2.5 + 1.8 mln: the booking adds 102 000 to the pool, enough for the cola.
+    const b = await book(addDays(fri, 35));
+    assert.equal((await spinOf(b.id)).statusCode, 400, 'not before the payment');
+    await pay(app, b);
+    const mine = (await app.inject({ url: '/api/bookings', headers: guest })).json().find((x: { id: string }) => x.id === b.id);
+    assert.equal(mine.canSpin, true);
+
+    wheel = 0.01;
+    const s1 = await spinOf(b.id);
+    assert.equal(s1.statusCode, 200, s1.body);
+    assert.equal(s1.json().prize.id, 'cola');
+    assert.equal(s1.json().prize.cost, 100_000);
+    wheel = 0.99;
+    assert.equal((await spinOf(b.id)).json().prize.id, 'cola', 'a second spin returns the first result');
+    const stranger = await login(app, '906060623', 'Begzod');
+    assert.equal((await spinOf(b.id, stranger)).statusCode, 403);
+
+    const hb = (await app.inject({ url: '/api/host/bookings', headers: host })).json().find((x: { booking: { id: string } }) => x.booking.id === b.id);
+    assert.equal(hb.booking.prize.title, '1 blok kola (12 × 1 l)');
+    assert.equal(hb.booking.canSpin, undefined);
+
+    // At check-in the host gets the cola's cost back with the payout.
+    assert.equal((await app.inject({ method: 'POST', url: `/api/host/bookings/${b.id}/arrived`, headers: host })).statusCode, 200);
+    const [p] = await database.db.select().from(paymentsTable).where(eq(paymentsTable.bookingId, b.id));
+    const splits = await database.db.select().from(paymentSplits).where(eq(paymentSplits.paymentId, p.id));
+    const hostPart = splits.find((x) => x.recipient === 'host')!;
+    assert.equal(hostPart.amount, hostPayout(b.subtotal) + 100_000);
+    assert.equal(hostPart.status, 'released');
+    assert.equal(splits.reduce((s, x) => s + x.amount, 0), p.amount, 'the split still adds up to the payment');
+    const [row] = await database.db.select().from(prizeSpins).where(eq(prizeSpins.bookingId, b.id));
+    assert.equal(row.status, 'delivered');
+
+    // A bonus is pending until the stay and disappears with a cancelled booking.
+    const c = await book(addDays(fri, 42));
+    await pay(app, c);
+    wheel = 0.5;
+    assert.equal((await spinOf(c.id)).json().prize.id, 'p50');
+    let acc = (await app.inject({ url: '/api/loyalty', headers: guest })).json();
+    assert.ok(acc.history.some((h: { bookingId?: string; kind: string; points: number }) => h.bookingId === c.id && h.kind === 'pending' && h.points === 50_000));
+    await app.inject({ method: 'POST', url: `/api/bookings/${c.id}/cancel`, headers: guest });
+    acc = (await app.inject({ url: '/api/loyalty', headers: guest })).json();
+    assert.equal(acc.history.some((h: { bookingId?: string; kind: string }) => h.bookingId === c.id && h.kind === 'pending'), false);
+    const [gone] = await database.db.select().from(prizeSpins).where(eq(prizeSpins.bookingId, c.id));
+    assert.equal(gone.status, 'cancelled');
+    assert.equal((await spinOf(c.id)).json().prize.status, 'cancelled', 'no new spin for a cancelled booking');
+    wheel = 0.5;
   });
 
   it('cancelling an unpaid booking just frees the nights', async () => {

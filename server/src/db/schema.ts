@@ -203,3 +203,24 @@ export const paymentSplits = pgTable(
   },
   (t) => [index('splits_payment_idx').on(t.paymentId)],
 );
+
+/** One spin of the prize wheel per paid booking (see core/prize-wheel). */
+export const prizeSpins = pgTable(
+  'prize_spins',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookingId: uuid('booking_id').notNull().unique().references(() => bookings.id),
+    userId: uuid('user_id').notNull().references(() => users.id),
+    hostId: uuid('host_id').references(() => users.id),
+    prizeId: text('prize_id').notNull(),
+    /** 'item' | 'points' | 'none' */
+    kind: text('kind').notNull(),
+    title: text('title').notNull(),
+    /** What it costs us, so'm. */
+    cost: integer('cost').notNull(),
+    /** 'won' | 'delivered' | 'cancelled' */
+    status: text('status').notNull().default('won'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('prize_spins_month_idx').on(t.createdAt)],
+);

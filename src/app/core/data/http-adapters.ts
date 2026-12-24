@@ -25,6 +25,7 @@ import {
   FavoritesRepository,
   HostRepository,
   LoyaltyRepository,
+  SpinResult,
 } from './repositories';
 
 const TOKEN_KEY = 'escape.api.token';
@@ -189,6 +190,9 @@ export class HttpBookingRepository extends BookingRepository {
   }
   create(_userId: string, req: BookingRequest) {
     return this.api.post<Booking>('/bookings', req);
+  }
+  spin(b: Booking) {
+    return this.api.post<SpinResult>(`/bookings/${b.id}/spin`);
   }
   async demoArrive(b: Booking) {
     await this.api.post(`/bookings/${b.id}/demo-arrive`);

@@ -27,6 +27,8 @@ export interface Deps {
   sms: SmsSender;
   payments: PaymentProvider;
   storage: FileStorage;
+  /** Uniform in [0, 1) for the prize wheel; crypto-random unless a test sets it. */
+  random?: () => number;
 }
 
 export interface Session {

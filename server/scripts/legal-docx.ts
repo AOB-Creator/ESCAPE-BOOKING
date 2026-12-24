@@ -18,6 +18,7 @@ const FILES: Record<LegalId, string> = {
   'host-offer': 'Escape - Uy egalari uchun oferta',
   privacy: 'Escape - Maxfiylik siyosati',
   cancellation: 'Escape - Bekor qilish qoidasi',
+  wheel: 'Escape - Omad barabani aksiya qoidalari',
 };
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 

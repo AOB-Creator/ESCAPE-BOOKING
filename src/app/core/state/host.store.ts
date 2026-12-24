@@ -10,6 +10,12 @@ import { hostPayout } from '../pricing';
 
 export { COMMISSION, hostPayout } from '../pricing';
 
+/** The host's share, plus a wheel item they hand over (paid back with the payout). */
+export function hostShareOf(b: HostBooking): number {
+  const p = b.booking.prize;
+  return hostPayout(b.booking.subtotal) + (p?.kind === 'item' && p.status !== 'cancelled' ? p.cost : 0);
+}
+
 @Injectable({ providedIn: 'root' })
 export class HostStore {
   private repo = inject(HostRepository);
@@ -24,9 +30,9 @@ export class HostStore {
   readonly upcoming = computed(() => this.bookings().filter((b) => b.booking.checkOut >= todayIso() && !b.arrived));
   readonly past = computed(() => this.bookings().filter((b) => b.booking.checkOut < todayIso() || b.arrived));
   /** Payout still to come for upcoming stays. */
-  readonly expected = computed(() => this.upcoming().reduce((s, b) => s + hostPayout(b.booking.subtotal), 0));
+  readonly expected = computed(() => this.upcoming().reduce((s, b) => s + hostShareOf(b), 0));
   /** Payout for stays where the guest arrived. */
-  readonly earned = computed(() => this.past().reduce((s, b) => s + hostPayout(b.booking.subtotal), 0));
+  readonly earned = computed(() => this.past().reduce((s, b) => s + hostShareOf(b), 0));
   readonly active = computed(() => this.listings().filter((d) => d.status === 'published').length);
 
   constructor() {

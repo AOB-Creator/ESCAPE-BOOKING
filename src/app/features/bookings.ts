@@ -1,3 +1,4 @@
+import { PrizeWheel } from '../shared/prize-wheel';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -17,7 +18,7 @@ import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
 
 @Component({
   selector: 'app-bookings',
-  imports: [RouterLink, Icon, BottomSheet, RangePipe, SumPipe, LongDatePipe],
+  imports: [RouterLink, Icon, BottomSheet, RangePipe, SumPipe, LongDatePipe, PrizeWheel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs">
@@ -85,6 +86,21 @@ import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
                   }
                 }
               </div>
+              @if (b.canSpin) {
+                <button type="button" class="spin-cta" (click)="openWheel(b)">
+                  <span class="spin-cta__icon" aria-hidden="true">🎡</span>
+                  <span class="spin-cta__text"><strong>Barabanni aylantiring</strong><span>Kola, go‘sht yoki bonus yutib oling — bepul</span></span>
+                  <app-icon name="chevron-right" [size]="18" />
+                </button>
+              } @else if (b.prize && b.prize.kind !== 'none') {
+                <div class="prize-row" [class.is-off]="b.prize.status === 'cancelled'">
+                  <span class="prize-row__icon" aria-hidden="true">{{ b.prize.emoji }}</span>
+                  <span class="prize-row__text">
+                    <strong>{{ b.prize.title }}</strong>
+                    <span class="meta">{{ prizeNote(b) }}</span>
+                  </span>
+                </div>
+              }
               @if (b.location) {
                 <div class="booking__route">
                   <span class="meta"><app-icon name="map-pin" [size]="15" /> Aniq manzil ochildi</span>
@@ -108,6 +124,12 @@ import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
         </div>
       }
     </main>
+
+    <app-bottom-sheet [(open)]="wheelOpen" title="Omad barabani" label="Omad barabani">
+      @if (spinning(); as b) {
+        <app-prize-wheel [booking]="b" (closed)="wheelOpen.set(false)" />
+      }
+    </app-bottom-sheet>
 
     <app-bottom-sheet [(open)]="reviewOpen" title="Sharh yozish" label="Sharh yozish">
       @if (reviewing(); as b) {
@@ -185,6 +207,19 @@ import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
     .booking__foot .pill { white-space: nowrap; }
     .booking__actions { display: flex; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
     .booking__reason { margin: 8px 0 0; }
+    .spin-cta { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 12px 14px; border: 0; border-radius: 18px;
+      background: linear-gradient(100deg, #fff4e6, #ffe9a8); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+    .spin-cta:hover { filter: brightness(0.98); }
+    .spin-cta__icon { font-size: 28px; line-height: 1; animation: spin-wobble 3s ease-in-out infinite; }
+    @keyframes spin-wobble { 0%, 80%, 100% { transform: rotate(0); } 88% { transform: rotate(-18deg); } 94% { transform: rotate(12deg); } }
+    @media (prefers-reduced-motion: reduce) { .spin-cta__icon { animation: none; } }
+    .spin-cta__text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .spin-cta__text span { font-size: 13px; color: var(--muted); }
+    .prize-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 14px; border-radius: 18px; background: #fff4e6; }
+    .prize-row.is-off { background: var(--soft); opacity: 0.7; }
+    .prize-row.is-off strong { text-decoration: line-through; }
+    .prize-row__icon { font-size: 26px; line-height: 1; }
+    .prize-row__text { display: flex; flex-direction: column; min-width: 0; }
     .booking__route { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
     .booking__route .meta { display: inline-flex; align-items: center; gap: 6px; }
     .booking__route .btn { display: inline-flex; align-items: center; gap: 8px; }
@@ -210,6 +245,23 @@ export class Bookings {
   protected auth = inject(AuthStore);
   private toast = inject(ToastStore);
   protected readonly today = todayIso();
+
+  protected wheelOpen = signal(false);
+  /** The booking being spun; follows the store so the result shows after the spin. */
+  private spinId = signal<string | null>(null);
+  protected spinning = computed(() => this.store.bookings().find((b) => b.id === this.spinId()) ?? null);
+
+  protected openWheel(b: Booking) {
+    this.spinId.set(b.id);
+    this.wheelOpen.set(true);
+  }
+
+  protected prizeNote(b: Booking) {
+    const p = b.prize!;
+    if (p.status === 'cancelled') return 'Bron bekor qilingani uchun sovg‘a ham bekor bo‘ldi';
+    if (p.kind === 'points') return p.status === 'won' ? 'Baraban sovg‘asi · dam olgach hamyonga tushadi' : 'Baraban sovg‘asi · hamyonga tushdi';
+    return p.status === 'won' ? 'Baraban sovg‘asi · uy egasi kelganingizda beradi' : 'Baraban sovg‘asi · topshirildi';
+  }
 
   protected cancelOpen = signal(false);
   protected cancelling = signal<Booking | null>(null);

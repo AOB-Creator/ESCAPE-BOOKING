@@ -3878,3 +3878,14 @@ li.is-hl > .dacha-card {
     order: -1;
   }
 }
+
+/* Prize wheel: host booking note and admin strip */
+.hb-prize { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0 0; padding: 10px 12px; border-radius: 16px; background: #fff4e6; font-size: 14px; }
+.hb-prize small { color: var(--muted); font-size: 13px; }
+.hb-prize.is-done { background: var(--soft); }
+.hb-prize__icon { font-size: 22px; line-height: 1.1; }
+.adm-wheel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 10px 0 4px; padding: 12px 18px; border-radius: var(--r-card); background: var(--surface); font-size: 14px; color: var(--muted); }
+.adm-wheel b { color: var(--text); }
+.adm-wheel__title { font-weight: 600; color: var(--text); }
+.adm-wheel__bar { flex: 1 1 140px; height: 8px; border-radius: 99px; background: var(--soft); overflow: hidden; }
+.adm-wheel__bar i { display: block; height: 100%; background: #e5372b; border-radius: inherit; }

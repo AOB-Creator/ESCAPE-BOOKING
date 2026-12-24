@@ -7,6 +7,7 @@ import { CANCEL_TIERS } from './cancellation';
 import { HOST_OFFER_VERSION, TERMS_VERSION } from './legal';
 import { MAX_REDEEM_SHARE, TIERS, WELCOME_BONUS } from './loyalty';
 import { COMMISSION } from './pricing';
+import { ITEM_MIN_SUBTOTAL, PRIZES, prizeOdds } from './prize-wheel';
 
 /** Shows the "draft" notice on every legal page. Set to false once a lawyer has approved the texts. */
 export const LEGAL_DRAFT = true;
@@ -24,7 +25,7 @@ export const COMPANY = {
   director: '[Rahbar F.I.Sh.]',
 };
 
-export type LegalId = 'terms' | 'privacy' | 'host-offer' | 'cancellation';
+export type LegalId = 'terms' | 'privacy' | 'host-offer' | 'cancellation' | 'wheel';
 
 export interface LegalSection {
   title: string;
@@ -172,6 +173,7 @@ export const LEGAL_DOCS: Record<LegalId, LegalDoc> = {
           '10.3. Keshbek dam olish yakunlangach (uy egasi mehmon kelganini tasdiqlaganda yoki ketish kunida) hamyonga tushadi. Bekor qilingan bron uchun keshbek berilmaydi.',
           `10.4. Hamyondagi mablag‘ bilan keyingi bronning ${pct(MAX_REDEEM_SHARE)} igacha qismini to‘lash mumkin. Bron bekor qilinsa, hamyondan ishlatilgan summa karta orqali to‘langan summa bilan bir xil ulushda hamyonga qaytariladi.`,
           '10.5. Keshbek pul mablag‘i yoki elektron pul emas, Escape’dagi bronlar uchun chegirma hisoblanadi: naqd pulga almashtirilmaydi, meros qilib olinmaydi va boshqa shaxsga o‘tkazilmaydi.',
+          '10.5-1. To‘langan har bir bron uchun mehmon “Omad barabani” aksiyasida bir marta bepul ishtirok etadi. Aksiya shartlari, sovg‘alar va yutish ehtimollari “Aksiya qoidalari” hujjatida belgilangan.',
           '10.6. Firibgarlik yo‘li bilan olingan keshbek bekor qilinadi. Escape dastur shartlarini kamida 10 kun oldin xabar berib o‘zgartirishi mumkin; hamyondagi mablag‘ saqlanadi.',
         ],
       },
@@ -350,6 +352,8 @@ export const LEGAL_DOCS: Record<LegalId, LegalDoc> = {
           '6.2. Agent haqi Escape tomonidan qabul qilingan mablag‘dan ushlab qolinadi. Uy egasi alohida to‘lov qilmaydi.',
           '6.2-1. Mehmon bron summasining bir qismini Escape keshbeki bilan to‘lasa, bu qism Escape hisobidan qoplanadi: uy egasining ulushi bronning to‘liq narxidan hisoblanadi va kamaymaydi.',
           `6.3. Mehmon to‘lagan summa to‘lov tashkilotida saqlanadi. Mehmon kelganini uy egasi tasdiqlaganda yoki ketish kuni avtomatik ravishda uy egasining ulushi (${hostShare}) u ko‘rsatgan bank kartasi yoki hisob raqamiga o‘tkaziladi. Pul to‘lov tashkiloti va bank reglamentiga ko‘ra, odatda 1–3 bank ish kunida tushadi.`,
+          '6.3-1. “Omad barabani” aksiyasi. Mehmon aksiyada jismoniy sovg‘a (masalan, ichimlik, go‘sht, mangal to‘plami) yutsa, sovg‘a kabinetda shu bron yonida ko‘rsatiladi. Uy egasi sovg‘ani o‘z hisobidan xarid qilib, mehmon kelganida unga topshiradi. Escape sovg‘aning aksiya qoidalarida ko‘rsatilgan qiymatini uy egasiga qoplaydi: u mehmon kelganini tasdiqlaganda uy egasining ulushiga qo‘shib o‘tkaziladi va Escape’ning agent haqidan ayriladi. Bron bekor qilinsa, sovg‘a ham bekor bo‘ladi va qoplanmaydi.',
+          '6.3-2. Uy egasi yutilgan sovg‘ani topshirmasa, mehmon shikoyati asosida Escape sovg‘a qiymatini mehmonga bonus sifatida beradi va uni uy egasining keyingi to‘lovlaridan ushlab qolishga haqli.',
           '6.4. Uy egasi to‘lov rekvizitlarining to‘g‘riligi uchun javob beradi. Noto‘g‘ri rekvizit sababli kechikkan yoki boshqa shaxsga o‘tgan to‘lov uchun Escape javob bermaydi.',
           '6.5. Escape kabinetda har bir bron va o‘tkazma bo‘yicha ma’lumotni, har oy yakunida esa agent hisobotini (qabul qilingan, qaytarilgan, o‘tkazilgan summalar va agent haqi) joylaydi. Uy egasi 5 ish kuni ichida yozma e’tiroz bildirmasa, hisobot qabul qilingan va xizmatlar to‘liq ko‘rsatilgan hisoblanadi.',
           '6.6. Escape uy egasi uchun soliq agenti emas, agar qonunchilikda boshqacha belgilanmagan bo‘lsa. O‘z daromadidan soliqlarni uy egasi mustaqil to‘laydi.',
@@ -447,6 +451,51 @@ export const LEGAL_DOCS: Record<LegalId, LegalDoc> = {
           'Dacha e’londagidan jiddiy farq qilsa yoki uy egasi sizni qabul qilmasa, 24 soat ichida qo‘llab-quvvatlash xizmatiga yozing — vaziyat alohida ko‘rib chiqiladi.',
         ],
       },
+    ],
+  },
+  wheel: {
+    id: 'wheel',
+    title: 'Aksiya qoidalari: “Omad barabani”',
+    version: TERMS_VERSION,
+    intro:
+      `“Omad barabani” — ${COMPANY.name} (“Escape”) tomonidan o‘tkaziladigan rag‘batlantiruvchi aksiya. Ishtirok bepul: alohida to‘lov olinmaydi, bron narxi aksiya sababli oshirilmaydi. Sovg‘alar fondi Escape’ning agent haqi hisobidan shakllanadi.`,
+    sections: [
+      {
+        title: '1. Kim ishtirok etadi',
+        body: [
+          '1.1. Platformada ro‘yxatdan o‘tgan va bron uchun to‘lovi tasdiqlangan mehmon.',
+          '1.2. Har bir to‘langan bron uchun barabanni bir marta aylantirish mumkin. Aylantirish dam olish boshlanguncha (mehmon kelganini uy egasi tasdiqlaguncha) “Bronlarim” bo‘limida mavjud.',
+          '1.3. To‘lanmagan, muddati o‘tgan yoki bekor qilingan bron uchun baraban aylantirilmaydi.',
+        ],
+      },
+      {
+        title: '2. Sovg‘alar va yutish ehtimoli',
+        body: [
+          ...prizeOdds().map(({ prize, pct: p }) => `• ${prize.title} — ${String(p).replace('.', ',')}%`),
+          '2.1. Natija tugma bosilgan zahoti Escape serverida tasodifiy tarzda aniqlanadi; baraban animatsiyasi faqat natijani ko‘rsatadi. Natijani qayta aylantirib o‘zgartirib bo‘lmaydi.',
+          `2.2. Jismoniy sovg‘alar ${sum(ITEM_MIN_SUBTOTAL)} va undan qimmat bronlar uchun beriladi. Oylik sovg‘alar soni cheklangan: ${PRIZES.filter((p) => p.monthlyLimit).map((p) => `${p.short.toLowerCase()} — ${p.monthlyLimit} ta`).join(', ')}.`,
+          '2.3. Oylik sovg‘alar fondi tugasa yoki sovg‘a 2.2-bandga mos kelmasa, tushgan sovg‘a o‘rniga “Bu safar omad kelmadi” natijasi beriladi. Bunda boshqa sovg‘alarning ehtimoli oshmaydi.',
+        ],
+      },
+      {
+        title: '3. Sovg‘ani olish',
+        body: [
+          '3.1. Jismoniy sovg‘ani uy egasi mehmon dachaga kelganida topshiradi. Yutilgan sovg‘a mehmonning va uy egasining kabinetida shu bron yonida ko‘rinadi.',
+          '3.2. Bonus pul (masalan, 50 000 so‘m) Escape keshbeki kabi hisoblanadi: dam olish yakunlangach hamyonga tushadi va keyingi bronlarda keshbek qoidalariga ko‘ra ishlatiladi. Naqd pulga almashtirilmaydi.',
+          '3.3. Sovg‘a boshqa shaxsga o‘tkazilmaydi va pulga almashtirilmaydi. Sovg‘a turi (masalan, ichimlik brendi) mavjudligiga qarab teng qiymatlisiga almashtirilishi mumkin.',
+          '3.4. Uy egasi sovg‘ani bermasa, dam olish tugaganidan keyin 3 kun ichida qo‘llab-quvvatlash xizmatiga yozing: sovg‘a qiymati hamyoningizga bonus sifatida yoziladi.',
+        ],
+      },
+      {
+        title: '4. Bekor qilish va cheklovlar',
+        body: [
+          '4.1. Bron bekor qilinsa (kim tomonidan bo‘lishidan qat’i nazar), unga tushgan sovg‘a ham bekor bo‘ladi.',
+          '4.2. Aksiyadan firibgarlik maqsadida foydalanish (soxta bronlar, bir necha akkaunt) aniqlansa, sovg‘alar bekor qilinadi va akkaunt bloklanishi mumkin.',
+          '4.3. Spirtli ichimlik va tamaki mahsulotlari sovg‘a sifatida berilmaydi.',
+          '4.4. Escape aksiya shartlarini, sovg‘alar ro‘yxatini va ehtimollarni ushbu sahifada e’lon qilib o‘zgartirishi yoki aksiyani to‘xtatishi mumkin. O‘zgarishdan oldin yutilgan sovg‘alar beriladi.',
+        ],
+      },
+      requisites,
     ],
   },
 };

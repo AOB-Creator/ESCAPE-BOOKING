@@ -1,3 +1,4 @@
+import { PrizeWheel } from '../shared/prize-wheel';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -17,7 +18,7 @@ import { LongDatePipe, SumPipe, PhotoPipe } from '../shared/pipes';
 
 @Component({
   selector: 'app-booking-sheet',
-  imports: [GuestField, PhotoPipe, DateField, FormsModule, RouterLink, BottomSheet, Icon, SumPipe, LongDatePipe],
+  imports: [PrizeWheel, GuestField, PhotoPipe, DateField, FormsModule, RouterLink, BottomSheet, Icon, SumPipe, LongDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-bottom-sheet [(open)]="open" [title]="done() ? '' : 'Bronni tasdiqlash'" label="Bron tasdiqlandi">
@@ -101,6 +102,16 @@ import { LongDatePipe, SumPipe, PhotoPipe } from '../shared/pipes';
             {{ dacha().name }}, {{ b.nights }} kecha. Uy egasi {{ dacha().host.name }} siz bilan bog‘lanadi.
             Dam olib bo‘lgach {{ b.pointsEarned | sum }} keshbek hamyoningizga tushadi.
           </p>
+          @if (b.canSpin) {
+            @if (wheel()) {
+              <app-prize-wheel [booking]="b" (closed)="wheel.set(false); open.set(false)" />
+            } @else {
+              <button type="button" class="spin-gift" (click)="wheel.set(true)">
+                <span aria-hidden="true">🎡</span>
+                <span><strong>Sizga bitta bepul aylantirish!</strong><br /><small>Kola, go‘sht yoki bonus yutib oling</small></span>
+              </button>
+            }
+          }
         </div>
       }
 
@@ -131,6 +142,10 @@ import { LongDatePipe, SumPipe, PhotoPipe } from '../shared/pipes';
     .total-row { display: flex; justify-content: space-between; align-items: baseline; font-weight: 500; }
     .pay-note { margin: -6px 0 0; }
     .success { text-align: center; padding: 18px 8px 8px; }
+    .spin-gift { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; padding: 14px 16px; border: 0; border-radius: 20px;
+      background: linear-gradient(100deg, #fff4e6, #ffe9a8); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+    .spin-gift > span:first-child { font-size: 32px; line-height: 1; }
+    .spin-gift small { color: var(--muted); font-size: 13px; }
     .success__icon { display: inline-grid; place-items: center; width: 76px; height: 76px; border-radius: 50%;
       background: var(--text); color: var(--bg); margin-bottom: 16px; }
     .success .h2 { margin: 0 0 8px; }
@@ -174,6 +189,7 @@ export class BookingSheet {
   protected method = signal<PaymentMethod>('payme');
   protected busy = signal(false);
   protected done = signal<Booking | null>(null);
+  protected wheel = signal(false);
   protected error = signal('');
   protected loyalty = inject(LoyaltyStore);
   protected readonly capPct = pct(MAX_REDEEM_SHARE);
@@ -189,6 +205,7 @@ export class BookingSheet {
     effect(() => {
       if (this.open()) untracked(() => {
         this.done.set(null);
+        this.wheel.set(false);
         this.error.set('');
         this.busy.set(false);
       });

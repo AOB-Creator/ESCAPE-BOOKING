@@ -1,3 +1,4 @@
+import { prizeStats } from '../services/prizes';
 import { and, asc, count, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -53,6 +54,7 @@ export async function adminRoutes(app: FastifyInstance) {
       commission: Math.round(turnover * COMMISSION),
       payoutHeld: split('held'),
       payoutReleased: split('released'),
+      prizes: await prizeStats(db),
     };
   });
 

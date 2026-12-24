@@ -6,6 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Dacha, HostBooking } from '../../../src/app/core/models';
 import { todayIso } from '../../../src/app/core/util/format';
+import { withPrizes } from '../services/prizes';
 import { DEAL_DAYS_AHEAD, DEAL_MAX, DEAL_MIN, cleanDeals } from '../../../src/app/core/pricing';
 import { blocks, bookings, dachas, users } from '../db/schema';
 import { badRequest, forbidden, notFound } from '../lib/errors';
@@ -170,8 +171,9 @@ export async function hostRoutes(app: FastifyInstance) {
       .innerJoin(users, eq(users.id, bookings.userId))
       .where(and(inArray(bookings.dachaId, mine.map((m) => m.id)), inArray(bookings.status, ['pending', 'completed'])))
       .orderBy(asc(bookings.checkIn));
-    return rows.map<HostBooking>((r) => ({
-      booking: toBooking(r.b),
+    const withPrize = await withPrizes(db, rows.map((r) => toBooking(r.b)));
+    return rows.map<HostBooking>((r, i) => ({
+      booking: { ...withPrize[i], canSpin: undefined },
       guestName: r.name || 'Mehmon',
       guestPhone: r.phone,
       arrived: r.b.status === 'completed',

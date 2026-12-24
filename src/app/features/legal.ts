@@ -6,7 +6,7 @@ import { Icon } from '../shared/icon';
 import { SiteHeader } from '../shared/site-header';
 import { LongDatePipe } from '../shared/pipes';
 
-const ORDER: LegalId[] = ['terms', 'privacy', 'cancellation', 'host-offer'];
+const ORDER: LegalId[] = ['terms', 'privacy', 'cancellation', 'wheel', 'host-offer'];
 
 /** /legal/:id — terms, privacy policy, host offer, cancellation policy. Public. */
 @Component({

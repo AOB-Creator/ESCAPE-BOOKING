@@ -205,6 +205,23 @@ export interface Booking {
   reviewed?: boolean;
   /** Exact map point of the dacha: only on paid bookings (pending, completed). */
   location?: LatLng;
+  /** Paid and not yet spun: the guest may spin the prize wheel. */
+  canSpin?: boolean;
+  /** What the wheel gave. */
+  prize?: BookingPrize;
+}
+
+/** 'won' until the stay; items become 'delivered' at check-in; 'cancelled' with the booking. */
+export type PrizeStatus = 'won' | 'delivered' | 'cancelled';
+
+export interface BookingPrize {
+  id: string;
+  kind: 'item' | 'points' | 'none';
+  title: string;
+  emoji: string;
+  /** Items: what the host is paid back. */
+  cost: number;
+  status: PrizeStatus;
 }
 
 export type PointsEntryKind = 'earned' | 'spent' | 'pending' | 'bonus';
@@ -269,6 +286,19 @@ export interface AdminStats {
   payoutHeld?: number;
   /** Hosts' money already sent. */
   payoutReleased?: number;
+  /** Prize wheel, this month. */
+  prizes?: PrizeStats;
+}
+
+export interface PrizeStats {
+  spins: number;
+  /** Spins that gave something. */
+  won: number;
+  /** What the prizes cost us. */
+  cost: number;
+  /** What paid bookings added to the pool. */
+  pool: number;
+  byPrize: Record<string, number>;
 }
 
 /** One booking as the sales report reads it. */

@@ -5,7 +5,7 @@ import { REGION_NAMES } from '../../core/data/mock-data';
 import { DEMO } from '../../core/config';
 import { Dacha, HostBooking, ListingStatus } from '../../core/models';
 import { AuthStore } from '../../core/state/auth.store';
-import { COMMISSION, HostStore, hostPayout } from '../../core/state/host.store';
+import { COMMISSION, HostStore, hostPayout, hostShareOf } from '../../core/state/host.store';
 import { ToastStore } from '../../core/state/toast.store';
 import { addDays, formatPhone, todayIso } from '../../core/util/format';
 import { BottomSheet } from '../../shared/bottom-sheet';
@@ -196,6 +196,21 @@ const STATUS: Record<ListingStatus, string> = {
         </div>
         <p class="meta">{{ b.booking.checkIn | range: b.booking.checkOut }} · {{ b.booking.nights }} kecha · {{ b.booking.guests }} mehmon</p>
         <p class="hb__money">Sizga: <strong>{{ payout(b) | sum }}</strong> <span class="meta">&nbsp;· mehmon to‘lovi {{ b.booking.subtotal | sum }}</span></p>
+        @if (b.booking.prize; as p) {
+          @if (p.kind === 'item' && p.status !== 'cancelled') {
+            <p class="hb-prize" [class.is-done]="p.status === 'delivered'">
+              <span class="hb-prize__icon" aria-hidden="true">{{ p.emoji }}</span>
+              <span>
+                <strong>Mehmonga sovg‘a: {{ p.title }}</strong><br />
+                @if (p.status === 'won') {
+                  <small>Mehmon barabanda yutdi. Kelganida bering — {{ p.cost | sum }} to‘lovingizga qo‘shiladi</small>
+                } @else {
+                  <small>Topshirildi · {{ p.cost | sum }} to‘lovingizga qo‘shildi</small>
+                }
+              </span>
+            </p>
+          }
+        }
         <div class="hb__actions">
           @if (b.guestPhone) {
             <a class="chip chip--sm" [href]="'tel:' + b.guestPhone"><app-icon name="phone" [size]="16" /> {{ phone(b.guestPhone) }}</a>
@@ -397,7 +412,7 @@ export class HostDashboard {
   }
 
   payout(b: HostBooking) {
-    return hostPayout(b.booking.subtotal);
+    return hostShareOf(b);
   }
 
   phone(p: string) {

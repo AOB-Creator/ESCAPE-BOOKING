@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
-import { BookingRepository } from '../data/repositories';
+import { BookingRepository, SpinResult } from '../data/repositories';
 import { Booking, Dacha, PaymentMethod, ReviewInput } from '../models';
 import { DachaStore, isFree, stayQuote } from './dacha.store';
 import { AuthStore } from './auth.store';
@@ -98,6 +98,14 @@ export class BookingStore {
     await this.repo.review(b, input);
     this.bookings.update((list) => list.map((x) => (x.id === b.id ? { ...x, reviewed: true } : x)));
     await this.dachas.reload();
+  }
+
+  /** Prize wheel: the result comes from the data source; the wheel only shows it. */
+  async spin(b: Booking): Promise<SpinResult> {
+    const res = await this.repo.spin(b);
+    this.bookings.update((list) => list.map((x) => (x.id === b.id ? { ...x, canSpin: false, prize: res.prize } : x)));
+    if (res.prize.kind === 'points') await this.loyalty.refresh();
+    return res;
   }
 
   /** Demo only: act as if the host confirmed arrival. */
