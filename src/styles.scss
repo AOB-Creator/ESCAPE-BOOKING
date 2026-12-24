@@ -1730,6 +1730,7 @@ $desktop: 960px;
 }
 .book-card__rows dd {
   margin: 0;
+  white-space: nowrap;
 }
 .book-card__total {
   border-top: 1px solid var(--border);
@@ -2067,11 +2068,11 @@ $desktop: 960px;
   }
   .book-card {
     position: sticky;
-    top: 100px;
+    top: 96px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    padding: 24px;
+    gap: 14px;
+    padding: 22px 24px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--r-card);
@@ -3207,14 +3208,20 @@ li.is-hl > .dacha-card {
   font-weight: 600;
   text-transform: uppercase;
 }
+.review__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .review__score {
+  font-size: 14px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-weight: 500;
 }
 .review__text {
-  margin: 10px 0 0;
+  margin: 8px 0 0 52px;
   line-height: 1.5;
   white-space: pre-line;
   overflow-wrap: anywhere;

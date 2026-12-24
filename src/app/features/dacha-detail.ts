@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, resource, signal, viewChild } from '@angular/core';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { DachaCard } from '../shared/dacha-card';
 import { GalleryView, PhotoGallery } from '../shared/photo-gallery';
@@ -25,6 +25,9 @@ import { SiteHeader } from '../shared/site-header';
 import { DachaMap } from '../shared/dacha-map';
 import { dachaPoint } from '../core/geo';
 import { BookingSheet } from './booking-sheet';
+
+/** Sticky offset of the booking card: just under the site header. */
+const STICKY_TOP = 96;
 
 @Component({
   selector: 'app-dacha-detail',
@@ -277,10 +280,10 @@ import { BookingSheet } from './booking-sheet';
                     <div class="review__head">
                       <span class="review__avatar" aria-hidden="true">{{ r.author[0] }}</span>
                       <span>
-                        <strong>{{ r.author }}</strong>
+                        <span class="review__name"><strong>{{ r.author }}</strong>
+                          <span class="review__score"><app-icon name="star" [size]="13" class="filled star" /> {{ r.rating.toFixed(1) }}</span></span>
                         <span class="meta review__when">{{ stayMonth(r.stayedAt) }}da dam olgan</span>
                       </span>
-                      <span class="review__score"><app-icon name="star" [size]="14" class="filled star" /> {{ r.rating.toFixed(1) }}</span>
                     </div>
                     @if (r.text) { <p class="review__text">{{ r.text }}</p> }
                   </li>
@@ -294,7 +297,7 @@ import { BookingSheet } from './booking-sheet';
           </section>
         </article>
 
-        <aside class="book-card only-desktop" aria-label="Bron qilish">
+        <aside #bookCard class="book-card only-desktop" aria-label="Bron qilish">
           <div class="book-card__head">
             <p class="book-card__price"><span class="price-lg">{{ h.pricePerNight | sum }}</span><span class="muted"> / kecha</span></p>
             @if (h.reviewsCount) {
@@ -311,10 +314,10 @@ import { BookingSheet } from './booking-sheet';
             (guestsChange)="store.patch($event)" />
           <dl class="book-card__rows">
             @if (quote().weekdayNights) {
-              <div><dt>{{ quote().weekdayNights }} kecha × {{ h.pricePerNight | sum }}</dt><dd>{{ quote().weekdayNights * h.pricePerNight | sum }}</dd></div>
+              <div><dt [title]="quote().weekdayNights + ' × ' + (h.pricePerNight | sum)">Ish kunlari, {{ quote().weekdayNights }} kecha</dt><dd>{{ quote().weekdayNights * h.pricePerNight | sum }}</dd></div>
             }
             @if (quote().weekendNights) {
-              <div><dt>{{ quote().weekendNights }} dam olish kechasi × {{ h.weekendPrice | sum }}</dt><dd>{{ quote().weekendNights * h.weekendPrice | sum }}</dd></div>
+              <div><dt [title]="quote().weekendNights + ' × ' + (h.weekendPrice | sum)">Dam olish kunlari, {{ quote().weekendNights }} kecha</dt><dd>{{ quote().weekendNights * h.weekendPrice | sum }}</dd></div>
             }
             @if (quote().discount) {
               <div class="is-deal"><dt>Chegirma ({{ quote().dealNights }} kecha)</dt><dd>−{{ quote().discount | sum }}</dd></div>
@@ -380,6 +383,26 @@ import { BookingSheet } from './booking-sheet';
   `,
 })
 export class DachaDetail {
+  private bookCard = viewChild<ElementRef<HTMLElement>>('bookCard');
+
+  /**
+   * The booking card sticks under the header; on a window too short for it,
+   * it sticks by its bottom instead, so the "Bron qilish" button never
+   * leaves the screen and the card is never cut in the middle.
+   */
+  private stickBookCard = effect((onCleanup) => {
+    const el = this.bookCard()?.nativeElement;
+    if (!el) return;
+    const place = () => (el.style.top = Math.min(STICKY_TOP, window.innerHeight - el.offsetHeight - 16) + 'px');
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    window.addEventListener('resize', place);
+    onCleanup(() => {
+      ro.disconnect();
+      window.removeEventListener('resize', place);
+    });
+  });
+
   readonly id = input.required<string>();
   protected store = inject(DachaStore);
   protected favorites = inject(FavoritesStore);
