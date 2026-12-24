@@ -10,7 +10,7 @@
 
 - **Mahsulot:** Toshkent atrofidagi dachalarni oldindan onlayn to'lov bilan bron qilish. Pul uy egasiga mehmon kelgach o'tadi (kelish kodi, "Muammo bor" tugmasi).
 - **Kim to'laydi:** uy egasi. Har bir bron summasidan **10% agent haqi** olinadi. Mehmon e'londagi narxni to'laydi, qo'shimcha to'lov yo'q.
-- **Asosiy xulosa:** 10% komissiyadan to'lov tashkiloti, keshbek, baraban va bonuslar chiqarilgach, Escape'da bron summasining **taxminan 5–6%** qoladi. Shuning uchun keshbek darajalarini (hozir 5% gacha) qayta ko'rib chiqish kerak (6-bo'lim).
+- **Asosiy xulosa:** 10% komissiyadan to'lov tashkiloti, keshbek, baraban va bonuslar chiqarilgach, Escape'da bron summasining **taxminan 5–6%** qoladi. Keshbek darajalari shu sababli 5% dan **3% gacha qisqartirildi** (6-bo'lim).
 - **O'zini oqlash nuqtasi:** oyiga **~200 ta bron**. Bu kuniga taxminan 7 ta bron degani. Birinchi yilda bunga yozgi mavsumda yetish real.
 - **Boshlash uchun kerakli mablag':** **~380–450 mln so‘m** (birinchi yildagi zararni va 3 oylik zaxirani qoplash uchun, 7-bo'lim).
 
@@ -40,7 +40,7 @@
 |---|---|---:|---:|---|
 | Agent haqi | 10% | **280 000** | 10,0% | Ilova: `COMMISSION = 0.1` |
 | − To'lov tashkiloti | ~1,2% (taxmin) | −33 600 | −1,2% | Savdo uchun o'rtacha ~1% va undan yuqori; UzQR'da 0,65%. Payme/Click bilan shartnomada aniqlanadi |
-| − Keshbek | o'rtacha ~1,8%, shundan ~70% ishlatiladi | −35 300 | −1,3% | Ilova: darajalar 1–5%; ishlatilish ulushi taxmin |
+| − Keshbek | o'rtacha ~1,8%, shundan ~70% ishlatiladi | −35 300 | −1,3% | Ilova: darajalar 1–2–3%; ishlatilish ulushi taxmin |
 | − "Omad barabani" | cheklov 15% × 280 000 = 42 000, o'rtacha ~60% | −25 200 | −0,9% | Ilova: `WHEEL_SHARE = 0.15` |
 | − Xush kelibsiz bonusi | 50 000 × yangi mijozlar ~50% × ishlatilishi ~60% | −15 000 | −0,5% | Ilova: `WELCOME_BONUS = 50 000` |
 | − SMS | ~6 ta SMS × ~200 so'm (taxmin) | −1 200 | ~0% | Narx eskiz.uz tarifida aniqlanadi |
@@ -48,7 +48,7 @@
 | **Escape'da qoladi (hissa)** | | **≈153 000** | **≈5,5%** | |
 
 **Muhim jihatlar:**
-- Keshbekning **Platina darajasi (5%)** komissiyaning yarmini oladi. 4–5 marta kelgan sodiq mijozda Escape'ning ulushi **~2–3%** gacha tushadi.
+- Keshbek eng yuqori darajada **3%** (avval 5% edi). 5% bo'lganda sodiq mijozdan Escape'da ~2–3% qolardi; endi **~4%** qoladi.
 - Uy egasi bekor qilsa yoki murojaat mehmon foydasiga hal bo'lsa, Escape hech narsa olmaydi, lekin operator vaqti sarflanadi.
 - Baraban va bonus marketing xarajati hisoblanadi. Ular yangi mijoz jalb qilish narxini (CAC) kamaytirishi kerak, aks holda ularni qisqartirish kerak.
 
@@ -108,7 +108,7 @@
 
 1. **Agent haqini 10% da qoldirish.** Raqobatchilar katalog sifatida 0% yoki obuna bilan ishlaydi. Lekin ular to'lov kafolatini bermaydi. Uy egasiga 10% evaziga beriladigan qiymat: oldindan to'langan bron, kelmay qolish yo'q, reklama bepul.
 2. **"Asoschi uy egasi" taklifi.** Birinchi 100 ta dacha uchun 3 oy davomida **7%** komissiya, bepul fotosessiya va shaxsiy menejer. Bu taklif muammosini (R2) yopish uchun.
-3. **Keshbek darajalarini qisqartirish** (eng muhim tavsiya). Hozir 1 → 2 → 3 → 4 → 5%. Tavsiya: **1 → 2 → 3%**, yuqori darajalarda pul o'rniga imtiyozlar (bepul bekor qilish, birinchi navbatda yordam, maxsus chegirmalar). Shunda sodiq mijozda ham Escape ulushi ~4% dan kam bo'lmaydi.
+3. **Keshbek darajalari qisqartirildi** ✅ (2026-yil 24-dekabr). Avval 1 → 2 → 3 → 4 → 5% edi, endi **1 → 2 → 3%**. Keyingi qadam: yuqori darajalarda pul o'rniga imtiyozlar (bepul bekor qilish, birinchi navbatda yordam, maxsus chegirmalar). Shunda sodiq mijozda ham Escape ulushi ~4% dan kam bo'lmaydi.
 4. **Barabanni o'lchab borish.** Agar baraban qayta bronlarni kamida 10% ga oshirmasa, cheklovni 15% dan 10% ga tushirish.
 5. **Qo'shimcha daromad (2-yil):**
    - e'lonni yuqoriga chiqarish (TOP): haftasiga 50–100 ming so'm;
@@ -164,7 +164,7 @@
 1. Brend nomini tanlash (domen bilan birga).
 2. MChJ ochish va yuristni tanlash.
 3. To'lov tashkilotini tanlash: bo'lib o'tkazish va kechiktirib o'tkazish (split, hold) imkoniyati borligi asosiy shart.
-4. Keshbek darajalarini qisqartirish bo'yicha qaror (6-bo'lim, 3-band). Qaror qabul qilinsa, ilovada bitta jadval o'zgaradi.
+4. ~~Keshbek darajalarini qisqartirish~~: bajarildi, darajalar 1–2–3%.
 5. Pilot hududi: Chorvoq yoki Chimyon.
 
 ---

@@ -152,7 +152,7 @@ import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
         <div class="empty">
           <app-icon name="luggage" [size]="28" />
           <h2 class="h3">Hali bron yo‘q</h2>
-          <p class="muted">Dacha tanlang: har bronda 1% dan 5% gacha keshbek qaytadi</p>
+          <p class="muted">Dacha tanlang: har bronda 1% dan 3% gacha keshbek qaytadi</p>
           <a class="btn btn--primary" routerLink="/home">Dacha tanlash</a>
         </div>
       }

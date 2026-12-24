@@ -264,7 +264,7 @@ export interface LoyaltyAccount {
   history: PointsEntry[];
 }
 
-export type TierId = 'start' | 'bronze' | 'silver' | 'gold' | 'platinum';
+export type TierId = 'start' | 'bronze' | 'silver';
 
 export interface Tier {
   id: TierId;

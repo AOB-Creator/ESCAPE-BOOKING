@@ -57,10 +57,10 @@ const EXAMPLE = 3_000_000;
 
       <section class="section" aria-labelledby="lv-h">
         <h2 class="section__title" id="lv-h">Har keyingi bron bilan foiz oshadi</h2>
-        <ol class="cb-ladder">
+        <ol class="cb-ladder" [style.grid-template-columns]="'repeat(' + tiers.length + ', minmax(0, 1fr))'">
           @for (t of tiers; track t.id; let i = $index) {
             <li class="cb-ladder__step" [class.is-now]="t.id === p().tier.id" [class.is-done]="t.min < p().tier.min">
-              <span class="cb-ladder__bar" [style.height.%]="30 + i * 17.5">
+              <span class="cb-ladder__bar" [style.height.%]="40 + (i * 60) / (tiers.length - 1)">
                 <strong>{{ pctOf(t.rate) }}</strong>
                 @if (t.id === p().tier.id) { <span class="cb-ladder__you">Siz</span> }
               </span>
@@ -70,7 +70,7 @@ const EXAMPLE = 3_000_000;
           }
         </ol>
         <p class="meta cb__example">
-          Masalan, {{ example | sum }}lik bronda: birinchi marta {{ cash(tiers[0].rate) | sum }}, beshinchidan boshlab {{ cash(tiers[tiers.length - 1].rate) | sum }} qaytadi.
+          Masalan, {{ example | sum }}lik bronda: birinchi marta {{ cash(tiers[0].rate) | sum }}, {{ tiers.length }}-brondan boshlab {{ cash(tiers[tiers.length - 1].rate) | sum }} qaytadi.
         </p>
       </section>
 
@@ -134,7 +134,7 @@ const EXAMPLE = 3_000_000;
     .cb-ladder { list-style: none; margin: 0; padding: 18px 16px 14px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 8px; align-items: end; background: var(--surface); border-radius: 24px; }
     .cb-ladder__step { display: grid; gap: 4px; justify-items: center; text-align: center; height: 220px; grid-template-rows: 1fr auto auto; }
-    .cb-ladder__bar { align-self: end; position: relative; width: 100%; max-width: 92px; border-radius: 14px 14px 6px 6px;
+    .cb-ladder__bar { align-self: end; position: relative; width: 100%; max-width: 180px; border-radius: 14px 14px 6px 6px;
       background: var(--soft); display: grid; place-items: start center; padding-top: 10px; }
     .cb-ladder__bar strong { font-size: 18px; font-weight: 600; }
     .is-done .cb-ladder__bar { background: color-mix(in srgb, var(--ink) 18%, var(--soft)); }
@@ -171,7 +171,7 @@ export class Bonuses {
 
   protected readonly steps: { icon: IconName; tint: string; title: string; text: string }[] = [
     { icon: 'check', tint: '#fde9c8', title: 'Dam oling', text: 'Keshbek dam olish yakunlangach hamyoningizga tushadi. Bron bekor qilinsa, keshbek berilmaydi.' },
-    { icon: 'trending-up', tint: '#d9e8ff', title: 'Foiz oshib boradi', text: `Birinchi bronda ${this.first}, har keyingisida 1% ko‘proq — beshinchidan boshlab ${this.last}.` },
+    { icon: 'trending-up', tint: '#d9e8ff', title: 'Foiz oshib boradi', text: `Birinchi bronda ${this.first}, har keyingisida 1% ko‘proq — ${TIERS.length}-brondan boshlab ${this.last}.` },
     { icon: 'wallet', tint: '#d6f2dc', title: 'Keyingi bronda ishlating', text: `Hamyondagi pul keyingi bronning ${pct(MAX_REDEEM_SHARE)} igacha qismini to‘laydi. Ro‘yxatdan o‘tganda ${WELCOME_BONUS.toLocaleString('ru-RU')} so‘m sovg‘a.` },
   ];
 

@@ -12,7 +12,7 @@ interface RouteSeo {
 }
 
 const DEFAULT_DESCRIPTION =
-  'Chimyon, Chorvoq, Bo‘stonliq va Zomindagi tekshirilgan dachalarni onlayn bron qiling: narxlar so‘mda, xavfsiz to‘lov, har bronda 1–5% keshbek.';
+  'Chimyon, Chorvoq, Bo‘stonliq va Zomindagi tekshirilgan dachalarni onlayn bron qiling: narxlar so‘mda, xavfsiz to‘lov, har bronda 1–3% keshbek.';
 
 /**
  * Keeps the page's title, description, canonical link, Open Graph tags (Telegram and other

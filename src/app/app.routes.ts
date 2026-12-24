@@ -26,7 +26,7 @@ export const routes: Routes = [
         path: 'home',
         loadComponent: () => import('./features/home').then((m) => m.Home),
         title: 'Escape — Chimyon, Chorvoq va Zomindagi dachalarni onlayn bron qilish',
-        data: { seo: { description: 'Toshkent atrofidagi tekshirilgan dachalar: basseyn, sauna, mangal. Narxlar so‘mda, onlayn to‘lov, har bronda 1–5% keshbek.' } },
+        data: { seo: { description: 'Toshkent atrofidagi tekshirilgan dachalar: basseyn, sauna, mangal. Narxlar so‘mda, onlayn to‘lov, har bronda 1–3% keshbek.' } },
       },
       {
         path: 'results',

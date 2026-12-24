@@ -72,7 +72,7 @@ type Sort = 'location' | 'price' | 'rating' | 'reviews';
               <span class="pill pill--light">Kirish</span>
             </div>
             <p class="loyalty-card__points"><strong>{{ welcome | sum }}</strong> sovg‘a</p>
-            <p class="loyalty-card__meta">Telefon raqamingiz bilan kiring. Har bronda 1% dan 5% gacha pul hamyoningizga qaytadi.</p>
+            <p class="loyalty-card__meta">Telefon raqamingiz bilan kiring. Har bronda 1% dan 3% gacha pul hamyoningizga qaytadi.</p>
           </a>
         } @else {
         <a class="loyalty-card" routerLink="/bonuses" [attr.aria-label]="'Keshbek hamyoni: ' + loyalty.balance() + ' so‘m'">

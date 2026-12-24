@@ -2,7 +2,7 @@ import { Tier } from './models';
 
 /**
  * Keshbek: money on the guest's wallet, in so'm. The rate grows with each
- * completed stay (1% on the first, up to 5% from the fifth) and is paid out
+ * completed stay (1% on the first, 2% on the second, 3% from the third) and is paid out
  * of our 10% fee. It lands on the wallet once the stay is over and can pay
  * part of the next booking.
  */
@@ -14,13 +14,15 @@ export const WELCOME_BONUS = 50_000;
 export const MAX_REDEEM_SHARE = 0.05;
 export const REDEMPTION_ENABLED = true;
 
-/** Levels by completed stays. `min` is the number of stays needed. */
+/**
+ * Levels by completed stays. `min` is the number of stays needed.
+ * Capped at 3%: with a 10% fee, payment costs, the wheel and bonuses, higher
+ * rates would leave too little (see docs/strategy/biznes-model.md).
+ */
 export const TIERS: Tier[] = [
   { id: 'start', name: 'Start', min: 0, rate: 0.01 },
   { id: 'bronze', name: 'Bronza', min: 1, rate: 0.02 },
   { id: 'silver', name: 'Kumush', min: 2, rate: 0.03 },
-  { id: 'gold', name: 'Oltin', min: 3, rate: 0.04 },
-  { id: 'platinum', name: 'Platina', min: 4, rate: 0.05 },
 ];
 
 export const pct = (rate: number) => `${Math.round(rate * 100)}%`;
