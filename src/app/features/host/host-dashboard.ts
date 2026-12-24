@@ -7,10 +7,23 @@ import { Dacha, HostBooking, ListingStatus } from '../../core/models';
 import { AuthStore } from '../../core/state/auth.store';
 import { COMMISSION, HostStore, hostPayout, hostShareOf } from '../../core/state/host.store';
 import { ToastStore } from '../../core/state/toast.store';
-import { addDays, formatPhone, todayIso } from '../../core/util/format';
+import { formatPhone } from '../../core/util/format';
 import { BottomSheet } from '../../shared/bottom-sheet';
 import { Icon } from '../../shared/icon';
 import { RangePipe, SumPipe, PhotoPipe } from '../../shared/pipes';
+import { ActivatedRoute, Router } from '@angular/router';
+import { IconName } from '../../shared/icon';
+import { HostCalendars } from './host-calendars';
+import { HostEarnings } from './host-earnings';
+import { HostOverview, HostTab } from './host-overview';
+
+const TABS: { id: HostTab; label: string; title: string; icon: IconName }[] = [
+  { id: 'overview', label: 'Umumiy', title: 'Umumiy ko‘rinish', icon: 'grid' },
+  { id: 'listings', label: 'Dachalarim', title: 'Dachalarim', icon: 'home' },
+  { id: 'bookings', label: 'Bronlar', title: 'Bronlar', icon: 'luggage' },
+  { id: 'calendar', label: 'Kalendar', title: 'Kalendar', icon: 'calendar' },
+  { id: 'earnings', label: 'Daromad', title: 'Daromad', icon: 'coins' },
+];
 
 const STATUS: Record<ListingStatus, string> = {
   review: 'Tekshiruvda',
@@ -21,7 +34,7 @@ const STATUS: Record<ListingStatus, string> = {
 
 @Component({
   selector: 'app-host-dashboard',
-  imports: [PhotoPipe, NgTemplateOutlet, RouterLink, Icon, SumPipe, RangePipe, BottomSheet],
+  imports: [PhotoPipe, NgTemplateOutlet, RouterLink, Icon, SumPipe, RangePipe, BottomSheet, HostOverview, HostEarnings, HostCalendars],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs hostd">
@@ -38,146 +51,158 @@ const STATUS: Record<ListingStatus, string> = {
 
       @if (!host.loaded()) {
         <p class="muted">Yuklanmoqda…</p>
-      } @else if (!host.listings().length) {
-        <section class="host-hero">
-          <div class="host-hero__text">
-            <span class="host-hero__icon"><app-icon name="home" [size]="28" /></span>
-            <h2 class="h2">Dachangizni ijaraga bering</h2>
-            <p class="muted">E’lon joylash bepul. Mehmonlar onlayn bron qiladi va oldindan to‘laydi.</p>
-            <ul class="host-hero__list">
-              <li><app-icon name="check" [size]="18" /> Faqat brondan {{ pct }}% xizmat haqi, oylik to‘lov yo‘q</li>
-              <li><app-icon name="check" [size]="18" /> Pul mehmon kelganidan keyin kartangizga o‘tkaziladi</li>
-              <li><app-icon name="check" [size]="18" /> Band kunlarni kalendarda o‘zingiz boshqarasiz</li>
-              <li><app-icon name="check" [size]="18" /> Depozit va qoidalarni o‘zingiz belgilaysiz</li>
-            </ul>
-            <a class="btn btn--primary" routerLink="/host/new">Birinchi dachani qo‘shish</a>
-          </div>
-          <ol class="host-hero__steps">
-            <li><strong>1</strong><span><b>E’lon yarating</b> Rasmlar, narx va qulayliklar — 10 daqiqa</span></li>
-            <li><strong>2</strong><span><b>Tekshiruv</b> Jamoamiz 24 soat ichida qo‘ng‘iroq qiladi</span></li>
-            <li><strong>3</strong><span><b>Bron va to‘lov</b> Mehmon oldindan to‘laydi, siz kalendarda ko‘rasiz</span></li>
-            <li><strong>4</strong><span><b>Daromad</b> Mehmon kelgach pul kartangizga o‘tadi</span></li>
-          </ol>
-        </section>
       } @else {
-        <ul class="host-stats">
-          <li class="host-stat host-stat--dark">
-            <span class="host-stat__label"><app-icon name="coins" [size]="16" /> Kutilayotgan daromad</span>
-            <strong>{{ host.expected() | sum }}</strong>
-            <span class="host-stat__sub">{{ host.upcoming().length }} ta kelayotgan bron</span>
-          </li>
-          <li class="host-stat">
-            <span class="host-stat__label"><app-icon name="credit-card" [size]="16" /> Ishlab topilgan</span>
-            <strong>{{ host.earned() | sum }}</strong>
-            <span class="host-stat__sub">{{ pct }}% xizmat haqi ayirilgan</span>
-          </li>
-          <li class="host-stat">
-            <span class="host-stat__label"><app-icon name="calendar" [size]="16" /> Bandlik, 30 kun</span>
-            <strong>{{ occupancy() }}%</strong>
-            <span class="host-stat__bar"><span [style.width.%]="occupancy()"></span></span>
-          </li>
-          <li class="host-stat">
-            <span class="host-stat__label"><app-icon name="luggage" [size]="16" /> Keyingi mehmon</span>
-            @if (next(); as n) {
-              <strong>{{ n.booking.checkIn | range: n.booking.checkOut }}</strong>
-              <span class="host-stat__sub">{{ n.guestName }} · {{ dachaName(n) }}</span>
-            } @else {
-              <strong>—</strong>
-              <span class="host-stat__sub">Hozircha bron yo‘q</span>
-            }
-          </li>
-        </ul>
-
-        <div class="host-grid">
-          <section aria-labelledby="ls-h">
-            <div class="host-sec-head">
-              <h2 class="section__title" id="ls-h">Dachalarim <span class="meta">{{ host.active() }} faol / {{ host.listings().length }}</span></h2>
-            </div>
-            <ul class="host-cards">
-              @for (d of host.listings(); track d.id) {
-                <li class="hcard">
-                  <div class="hcard__media">
-                    <img [src]="d.photos[0] | photo: 600" alt="" />
-                    <span class="hcard__status" [class]="'hcard__status is-' + (d.status ?? 'review')">{{ status[d.status ?? 'review'] }}</span>
-                    @if (upcomingCount(d); as c) { <span class="hcard__count">{{ c }} ta bron</span> }
-                  </div>
-                  <div class="hcard__body">
-                    <p class="hcard__name">{{ d.name }}</p>
-                    <p class="meta">{{ d.village }}, {{ regionName(d) }}</p>
-                    <p class="hcard__line">
-                      <span><strong>{{ d.pricePerNight | sum }}</strong><span class="meta"> / kecha</span></span>
-                      @if (d.reviewsCount) {
-                        <span class="hcard__rating"><app-icon name="star" [size]="14" class="filled star" /> {{ d.rating.toFixed(2) }}
-                          <span class="meta">({{ d.reviewsCount }})</span></span>
-                      }
-                    </p>
-                    @if (d.status === 'review') {
-                      <p class="hcard__note"><app-icon name="clock" [size]="15" /> Jamoamiz 24 soat ichida qo‘ng‘iroq qilib, dachani ko‘rib chiqadi.</p>
-                    }
-                    @if (d.status === 'rejected') {
-                      <p class="hcard__note hcard__note--bad"><app-icon name="info" [size]="15" />
-                        <span><strong>Sabab:</strong> {{ d.rejectReason }}. Tuzatib saqlasangiz, qayta tekshiruvga yuboriladi.</span></p>
-                    }
-                    <div class="hcard__actions">
-                      <a class="btn btn--primary btn--sm" [routerLink]="['/host', d.id, 'calendar']"><app-icon name="calendar" [size]="16" /> Kalendar</a>
-                      <a class="btn btn--outline btn--sm" [routerLink]="['/host', d.id, 'edit']"><app-icon name="edit" [size]="16" /> Tahrirlash</a>
-                    </div>
-                    <div class="hcard__more">
-                      @switch (d.status) {
-                        @case ('review') {
-                          @if (demo) {
-                            <button type="button" class="link-btn" title="Demo: jamoa tekshiruvini taqlid qiladi" (click)="setStatus(d, 'published')">Demo: tasdiqlash</button>
-                          }
-                        }
-                        @case ('published') {
-                          <a class="link-btn" [routerLink]="['/dacha', d.id]">Saytda ko‘rish</a>
-                          <button type="button" class="link-btn" (click)="setStatus(d, 'paused')">To‘xtatish</button>
-                        }
-                        @case ('paused') {
-                          <button type="button" class="link-btn" (click)="setStatus(d, 'published')">Faollashtirish</button>
-                        }
-                      }
-                      <button type="button" class="link-btn hcard__del" (click)="toRemove.set(d)">O‘chirish</button>
-                    </div>
-                  </div>
-                </li>
+        <div class="adm-layout">
+          <nav class="adm-nav" aria-label="Kabinet bo‘limlari">
+            <div class="adm-nav__list" role="tablist">
+              <p class="adm-nav__group" aria-hidden="true">Kabinet</p>
+              @for (t of tabs; track t.id) {
+                <button type="button" role="tab" class="adm-nav__item" [class.is-active]="tab() === t.id" [attr.aria-selected]="tab() === t.id"
+                  (click)="setTab(t.id)">
+                  <app-icon [name]="t.icon" [size]="18" />
+                  <span>{{ t.label }}</span>
+                  @if (count(t.id); as n) { <span class="adm-nav__count" [class.is-hot]="t.id === 'bookings'">{{ n }}</span> }
+                </button>
               }
-              <li>
-                <a class="hcard hcard--add" routerLink="/host/new">
-                  <span class="hcard__plus"><app-icon name="plus" [size]="24" /></span>
-                  <strong>Yana dacha qo‘shish</strong>
-                  <span class="meta">E’lon joylash bepul</span>
-                </a>
-              </li>
-            </ul>
-          </section>
-
-          <section class="host-bookings" aria-labelledby="bk-h">
-            <div class="host-sec-head">
-              <h2 class="section__title" id="bk-h">Bronlar</h2>
-              <div class="seg" role="tablist" aria-label="Bronlar">
-                <button type="button" role="tab" [attr.aria-selected]="tab() === 'upcoming'" [class.is-active]="tab() === 'upcoming'" (click)="tab.set('upcoming')">
-                  Kelayotgan <span>{{ host.upcoming().length }}</span></button>
-                <button type="button" role="tab" [attr.aria-selected]="tab() === 'past'" [class.is-active]="tab() === 'past'" (click)="tab.set('past')">
-                  O‘tgan <span>{{ host.past().length }}</span></button>
-              </div>
+              <p class="adm-nav__group" aria-hidden="true">Tezkor</p>
+              <a class="adm-nav__item hostd__navlink" routerLink="/host/new"><app-icon name="plus" [size]="18" /><span>Dacha qo‘shish</span></a>
             </div>
-            @if (shown().length) {
-              <ul class="host-list">
-                @for (b of shown(); track b.booking.id) {
-                  <ng-container *ngTemplateOutlet="row; context: { $implicit: b }" />
+          </nav>
+
+          <section class="hostd__body" role="tabpanel">
+            <div class="host-sec-head">
+              <h2 class="section__title">{{ title() }}
+                @if (tab() === 'listings' && host.listings().length) { <span class="meta">{{ host.active() }} faol / {{ host.listings().length }}</span> }</h2>
+              @if (tab() === 'bookings') {
+                <div class="seg" role="tablist" aria-label="Bronlar">
+                  <button type="button" role="tab" [attr.aria-selected]="bTab() === 'upcoming'" [class.is-active]="bTab() === 'upcoming'" (click)="bTab.set('upcoming')">
+                    Kelayotgan <span>{{ host.upcoming().length }}</span></button>
+                  <button type="button" role="tab" [attr.aria-selected]="bTab() === 'past'" [class.is-active]="bTab() === 'past'" (click)="bTab.set('past')">
+                    O‘tgan <span>{{ host.past().length }}</span></button>
+                </div>
+              }
+            </div>
+
+            @switch (tab()) {
+              @case ('overview') {
+                @if (host.listings().length) {
+                  <app-host-overview (go)="setTab($event)" />
+                } @else {
+                  <section class="host-hero">
+                    <div class="host-hero__text">
+                      <span class="host-hero__icon"><app-icon name="home" [size]="28" /></span>
+                      <h2 class="h2">Dachangizni ijaraga bering</h2>
+                      <p class="muted">E’lon joylash bepul. Mehmonlar onlayn bron qiladi va oldindan to‘laydi.</p>
+                      <ul class="host-hero__list">
+                        <li><app-icon name="check" [size]="18" /> Faqat brondan {{ pct }}% xizmat haqi, oylik to‘lov yo‘q</li>
+                        <li><app-icon name="check" [size]="18" /> Pul mehmon kelganidan keyin kartangizga o‘tkaziladi</li>
+                        <li><app-icon name="check" [size]="18" /> Band kunlarni kalendarda o‘zingiz boshqarasiz</li>
+                        <li><app-icon name="check" [size]="18" /> Depozit va qoidalarni o‘zingiz belgilaysiz</li>
+                      </ul>
+                      <a class="btn btn--primary" routerLink="/host/new">Birinchi dachani qo‘shish</a>
+                    </div>
+                    <ol class="host-hero__steps">
+                      <li><strong>1</strong><span><b>E’lon yarating</b> Rasmlar, narx va qulayliklar — 10 daqiqa</span></li>
+                      <li><strong>2</strong><span><b>Tekshiruv</b> Jamoamiz 24 soat ichida qo‘ng‘iroq qiladi</span></li>
+                      <li><strong>3</strong><span><b>Bron va to‘lov</b> Mehmon oldindan to‘laydi, siz kalendarda ko‘rasiz</span></li>
+                      <li><strong>4</strong><span><b>Daromad</b> Mehmon kelgach pul kartangizga o‘tadi</span></li>
+                    </ol>
+                  </section>
                 }
-              </ul>
-            } @else {
-              <div class="host-empty">
-                <app-icon name="luggage" [size]="24" />
-                <p>{{ tab() === 'upcoming' ? 'Kelayotgan bron yo‘q. E’lon faol bo‘lsa, mehmonlar bron qilishi bilan shu yerda ko‘rinadi.' : 'Hali o‘tgan bron yo‘q.' }}</p>
-              </div>
+              }
+              @case ('listings') {
+                <ul class="host-cards">
+                  @for (d of host.listings(); track d.id) {
+                    <li class="hcard">
+                      <div class="hcard__media">
+                        <img [src]="d.photos[0] | photo: 600" alt="" />
+                        <span class="hcard__status" [class]="'hcard__status is-' + (d.status ?? 'review')">{{ status[d.status ?? 'review'] }}</span>
+                        @if (upcomingCount(d); as c) { <span class="hcard__count">{{ c }} ta bron</span> }
+                      </div>
+                      <div class="hcard__body">
+                        <p class="hcard__name">{{ d.name }}</p>
+                        <p class="meta">{{ d.village }}, {{ regionName(d) }}</p>
+                        <p class="hcard__line">
+                          <span><strong>{{ d.pricePerNight | sum }}</strong><span class="meta"> / kecha</span></span>
+                          @if (d.reviewsCount) {
+                            <span class="hcard__rating"><app-icon name="star" [size]="14" class="filled star" /> {{ d.rating.toFixed(2) }}
+                              <span class="meta">({{ d.reviewsCount }})</span></span>
+                          }
+                        </p>
+                        @if (d.status === 'review') {
+                          <p class="hcard__note"><app-icon name="clock" [size]="15" /> Jamoamiz 24 soat ichida qo‘ng‘iroq qilib, dachani ko‘rib chiqadi.</p>
+                        }
+                        @if (d.status === 'rejected') {
+                          <p class="hcard__note hcard__note--bad"><app-icon name="info" [size]="15" />
+                            <span><strong>Sabab:</strong> {{ d.rejectReason }}. Tuzatib saqlasangiz, qayta tekshiruvga yuboriladi.</span></p>
+                        }
+                        <div class="hcard__actions">
+                          <a class="btn btn--primary btn--sm" [routerLink]="['/host', d.id, 'calendar']"><app-icon name="calendar" [size]="16" /> Kalendar</a>
+                          <a class="btn btn--outline btn--sm" [routerLink]="['/host', d.id, 'edit']"><app-icon name="edit" [size]="16" /> Tahrirlash</a>
+                        </div>
+                        <div class="hcard__more">
+                          @switch (d.status) {
+                            @case ('review') {
+                              @if (demo) {
+                                <button type="button" class="link-btn" title="Demo: jamoa tekshiruvini taqlid qiladi" (click)="setStatus(d, 'published')">Demo: tasdiqlash</button>
+                              }
+                            }
+                            @case ('published') {
+                              <a class="link-btn" [routerLink]="['/dacha', d.id]">Saytda ko‘rish</a>
+                              <button type="button" class="link-btn" (click)="setStatus(d, 'paused')">To‘xtatish</button>
+                            }
+                            @case ('paused') {
+                              <button type="button" class="link-btn" (click)="setStatus(d, 'published')">Faollashtirish</button>
+                            }
+                          }
+                          <button type="button" class="link-btn hcard__del" (click)="toRemove.set(d)">O‘chirish</button>
+                        </div>
+                      </div>
+                    </li>
+                  }
+                  <li>
+                    <a class="hcard hcard--add" routerLink="/host/new">
+                      <span class="hcard__plus"><app-icon name="plus" [size]="24" /></span>
+                      <strong>Yana dacha qo‘shish</strong>
+                      <span class="meta">E’lon joylash bepul</span>
+                    </a>
+                  </li>
+                </ul>
+              }
+              @case ('bookings') {
+                @if (shown().length) {
+                  <ul class="host-list">
+                    @for (b of shown(); track b.booking.id) {
+                      <ng-container *ngTemplateOutlet="row; context: { $implicit: b }" />
+                    }
+                  </ul>
+                } @else {
+                  <div class="host-empty">
+                    <app-icon name="luggage" [size]="24" />
+                    <p>{{ bTab() === 'upcoming' ? 'Kelayotgan bron yo‘q. E’lon faol bo‘lsa, mehmonlar bron qilishi bilan shu yerda ko‘rinadi.' : 'Hali o‘tgan bron yo‘q.' }}</p>
+                  </div>
+                }
+              }
+              @case ('calendar') {
+                @if (host.listings().length) { <app-host-calendars /> } @else { <ng-container *ngTemplateOutlet="noListing" /> }
+              }
+              @case ('earnings') {
+                @if (host.listings().length) { <app-host-earnings /> } @else { <ng-container *ngTemplateOutlet="noListing" /> }
+              }
             }
           </section>
         </div>
       }
     </main>
+
+    <ng-template #noListing>
+      <div class="host-empty">
+        <span class="host-empty__icon"><app-icon name="home" [size]="24" /></span>
+        <p class="host-empty__title">Hali dacha qo‘shilmagan</p>
+        <p>Birinchi e’lonni joylang. Shundan keyin kalendar va daromad shu yerda ko‘rinadi.</p>
+        <a class="btn btn--primary btn--sm" routerLink="/host/new">Dacha qo‘shish</a>
+      </div>
+    </ng-template>
 
     <ng-template #row let-b>
       <li class="hb">
@@ -269,23 +294,8 @@ const STATUS: Record<ListingStatus, string> = {
     .host-hero__steps span { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 14px; }
     .host-hero__steps b { color: var(--text); font-weight: 500; font-size: 15px; }
 
-    .host-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 20px 0 8px; }
-    .host-stat { background: var(--surface); border-radius: var(--r-card); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-    .host-stat__label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
-    .host-stat strong { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .host-stat__sub { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .host-stat--dark { background: #141414; color: #fff; grid-column: 1 / -1; }
-    .host-stat--dark strong { font-size: 24px; }
-    .host-stat:last-child { grid-column: 1 / -1; }
-    .host-stat--dark strong { color: #ffd21f; }
-    .host-stat--dark .host-stat__label, .host-stat--dark .host-stat__sub { color: rgb(255 255 255 / 0.65); }
-    .host-stat__bar { height: 6px; border-radius: 99px; background: var(--border); overflow: hidden; margin-top: 4px; }
-    .host-stat__bar span { display: block; height: 100%; background: #ffd21f; border-radius: inherit; }
 
-    .host-grid { display: grid; gap: 8px; }
-    .host-grid > section { margin-top: 18px; min-width: 0; }
-    .host-bookings { order: -1; }
-    .host-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+    .host-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; min-height: 46px; }
     .host-sec-head .section__title { margin: 0; display: flex; align-items: baseline; gap: 10px; }
 
     .host-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
@@ -347,22 +357,18 @@ const STATUS: Record<ListingStatus, string> = {
     .host-empty p { margin: 0; max-width: 320px; }
     .btn--sm { height: 38px; padding: 0 16px; font-size: 14px; }
 
+    .hostd__body { min-width: 0; }
+    .hostd__navlink { text-decoration: none; }
+    .host-hero { margin-top: 0; }
+    .host-empty__icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: var(--text); }
+    .host-empty .host-empty__title { color: var(--text); font-size: 16.5px; font-weight: 600; }
+
     @media (min-width: 720px) {
-      .host-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .host-cards { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
       .host-hero { grid-template-columns: 1.1fr 1fr; padding: 40px; }
     }
-    @media (min-width: 960px) {
-      .host-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 26px; }
-      .host-stat { padding: 20px 22px; }
-      .host-stat--dark, .host-stat:last-child { grid-column: auto; }
-      .host-stat strong { font-size: 24px; }
-    }
     @media (min-width: 1180px) {
-      .host-grid { grid-template-columns: minmax(0, 1.7fr) minmax(360px, 1fr); gap: 32px; align-items: start; }
-      .host-bookings { position: sticky; top: 96px; order: 0; }
-    }
-    @media (min-width: 1500px) {
-      .host-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .host-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
     }
   `,
 })
@@ -376,22 +382,32 @@ export class HostDashboard {
   protected toRemove = signal<Dacha | null>(null);
   protected toCancel = signal<HostBooking | null>(null);
   protected cancelReason = signal('');
-  protected tab = signal<'upcoming' | 'past'>('upcoming');
-  protected shown = computed(() => (this.tab() === 'upcoming' ? this.host.upcoming() : [...this.host.past()].reverse()));
-  protected next = computed(() => this.host.upcoming().find((b) => b.booking.checkIn >= todayIso()) ?? this.host.upcoming()[0] ?? null);
-  /** Booked nights over the next 30 days, across published listings. */
-  protected occupancy = computed(() => {
-    const live = this.host.listings().filter((d) => d.status === 'published').map((d) => d.id);
-    if (!live.length) return 0;
-    const from = todayIso();
-    const to = addDays(from, 30);
-    let nights = 0;
-    for (const { booking: b } of this.host.bookings()) {
-      if (!live.includes(b.dachaId)) continue;
-      for (let d = b.checkIn; d < b.checkOut; d = addDays(d, 1)) if (d >= from && d < to) nights++;
-    }
-    return Math.min(100, Math.round((nights / (live.length * 30)) * 100));
-  });
+  protected bTab = signal<'upcoming' | 'past'>('upcoming');
+  protected shown = computed(() => (this.bTab() === 'upcoming' ? this.host.upcoming() : [...this.host.past()].reverse()));
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  protected readonly tabs = TABS;
+  protected tab = signal<HostTab>(this.initialTab());
+  protected title = computed(() => TABS.find((t) => t.id === this.tab())!.title);
+
+  private initialTab(): HostTab {
+    const t = this.route.snapshot.queryParamMap.get('tab') as HostTab | null;
+    return t && TABS.some((x) => x.id === t) ? t : 'overview';
+  }
+
+  setTab(t: HostTab) {
+    this.tab.set(t);
+    this.router.navigate([], { queryParams: { tab: t === 'overview' ? null : t }, replaceUrl: true });
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /** Sidebar badge; zero shows nothing. */
+  count(t: HostTab) {
+    if (t === 'listings') return this.host.listings().length;
+    if (t === 'bookings') return this.host.upcoming().length;
+    return 0;
+  }
+
   upcomingCount(d: Dacha) {
     return this.host.upcoming().filter((b) => b.booking.dachaId === d.id).length;
   }

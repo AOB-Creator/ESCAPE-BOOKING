@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { HostRepository } from '../data/repositories';
 import { Dacha, HostBooking, ListingStatus } from '../models';
-import { todayIso } from '../util/format';
+import { addDays, todayIso } from '../util/format';
 import { AuthStore } from './auth.store';
 import { BookingStore } from './booking.store';
 import { DachaStore } from './dacha.store';
@@ -34,6 +34,24 @@ export class HostStore {
   /** Payout for stays where the guest arrived. */
   readonly earned = computed(() => this.past().reduce((s, b) => s + hostShareOf(b), 0));
   readonly active = computed(() => this.listings().filter((d) => d.status === 'published').length);
+  readonly next = computed(() => this.upcoming().find((b) => b.booking.checkIn >= todayIso()) ?? this.upcoming()[0] ?? null);
+  /** Booked nights over the next 30 days, across published listings. */
+  readonly occupancy = computed(() => {
+    const live = this.listings().filter((d) => d.status === 'published').map((d) => d.id);
+    if (!live.length) return 0;
+    const from = todayIso();
+    const to = addDays(from, 30);
+    let nights = 0;
+    for (const { booking: b } of this.bookings()) {
+      if (!live.includes(b.dachaId)) continue;
+      for (let d = b.checkIn; d < b.checkOut; d = addDays(d, 1)) if (d >= from && d < to) nights++;
+    }
+    return Math.min(100, Math.round((nights / (live.length * 30)) * 100));
+  });
+  private names = computed(() => new Map(this.listings().map((d) => [d.id, d.name])));
+  nameOf(b: HostBooking) {
+    return this.names().get(b.booking.dachaId) ?? '';
+  }
 
   constructor() {
     effect(() => {

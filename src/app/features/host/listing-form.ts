@@ -70,7 +70,7 @@ function emptyDraft(): Draft {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs lf-page">
-      <a class="back-link" routerLink="/host"><app-icon name="chevron-left" [size]="18" /> Kabinet</a>
+      <a class="back-link" routerLink="/host" [queryParams]="{ tab: 'listings' }"><app-icon name="chevron-left" [size]="18" /> Dachalarim</a>
       <header class="page-head lf-page__head">
         <div>
           <h1 class="h1">{{ editing() ? 'E’lonni tahrirlash' : 'Dacha qo‘shish' }}</h1>

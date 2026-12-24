@@ -33,7 +33,7 @@ const DEAL_STEPS = [10, 15, 20, 25, 30, 40, 50];
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs hcal">
-      <a class="back-link" routerLink="/host"><app-icon name="chevron-left" [size]="18" /> Kabinet</a>
+      <a class="back-link" routerLink="/host" [queryParams]="{ tab: 'calendar' }"><app-icon name="chevron-left" [size]="18" /> Kalendarlar</a>
       @if (dacha(); as d) {
         <header class="page-head hcal__head">
           <div>
