@@ -103,6 +103,10 @@ export const bookings = pgTable(
     /** Dates are held for payment until then. */
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     arrivedAt: timestamp('arrived_at', { withTimezone: true }),
+    /** 4 digits only the guest sees; the host enters it to confirm arrival. */
+    arrivalCode: text('arrival_code'),
+    /** Wrong codes the host entered; locked after ARRIVAL_CODE_TRIES. */
+    arrivalTries: integer('arrival_tries').notNull().default(0),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     /** 'guest' | 'host' | 'admin' */
     cancelledBy: text('cancelled_by'),

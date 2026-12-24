@@ -27,6 +27,7 @@ import { guestCancelQuote, hostCancelQuote } from '../cancellation';
 import { COMMISSION, hostPayout, cleanDeals } from '../pricing';
 import { isFree, stayQuote } from '../pricing';
 import { addDays, parseIso, todayIso, uid } from '../util/format';
+import { ARRIVAL_CODE_TRIES } from '../arrival';
 import { DACHAS } from './mock-data';
 import { SpinLimits, drawPrize, segmentFor, spinBudget } from '../prize-wheel';
 import {
@@ -290,6 +291,7 @@ export class LocalBookingRepository extends BookingRepository {
       if (b.status === 'completed') setPrizeStatus(b.id, 'delivered');
       return {
         ...withPrize(b),
+        arrivalCode: b.status === 'pending' && !arrived.includes(b.id) ? b.arrivalCode : undefined,
         ...(stays.has(b.dachaId) ? { stay: stays.get(b.dachaId) } : {}),
         ...(location ? { location } : {}),
         ...(b.status === 'completed' ? { reviewed: reviewed.has(b.id) } : {}),
@@ -347,6 +349,7 @@ export class LocalBookingRepository extends BookingRepository {
       paymentMethod: req.paymentMethod,
       status: 'pending',
       createdAt: new Date().toISOString(),
+      arrivalCode: String(Math.floor(Math.random() * 10_000)).padStart(4, '0'),
     };
     write('bookings.' + userId, [booking, ...read<Booking[]>('bookings.' + userId, [])]);
     addEntry(userId, 'spent', price.pointsUsed, dacha.name, booking.id);
@@ -485,7 +488,7 @@ export class LocalHostRepository extends HostRepository {
       .map((booking) => {
         const guest = users.find((u) => u.id === booking.userId);
         return {
-          booking: { ...withPrize(booking), canSpin: undefined },
+          booking: { ...withPrize(booking), canSpin: undefined, arrivalCode: undefined },
           guestName: guest?.name ?? 'Mehmon',
           guestPhone: guest?.phone ?? '',
           arrived: booking.status === 'completed' || arrived.includes(booking.id),
@@ -500,8 +503,20 @@ export class LocalHostRepository extends HostRepository {
     return cancelStored(bookingId, 'host', hostCancelQuote(b).refund, reason);
   }
 
-  /** Marks arrival; the guest's points are credited on their next load. */
-  async confirmArrival(bookingId: string) {
+  /** Marks arrival with the guest's code; the guest's points are credited on their next load. */
+  async confirmArrival(bookingId: string, code: string) {
+    await latency(300);
+    const b = allBookings().find((x) => x.id === bookingId);
+    if (!b || b.status !== 'pending') throw new Error('Bron faol emas');
+    const key = 'arrivalTries.' + bookingId;
+    const tries = read<number>(key, 0);
+    const locked = 'Kod ko‘p marta noto‘g‘ri kiritildi. Escape operatori bilan bog‘laning';
+    if (tries >= ARRIVAL_CODE_TRIES) throw new Error(locked);
+    if (b.arrivalCode && code.trim() !== b.arrivalCode) {
+      write(key, tries + 1);
+      const left = ARRIVAL_CODE_TRIES - tries - 1;
+      throw new Error(left > 0 ? `Kod noto‘g‘ri. Yana ${left} marta urinish mumkin` : locked);
+    }
     write('demoCheckedIn', [...new Set([...arrivedIds(), bookingId])]);
     setPrizeStatus(bookingId, 'delivered');
   }

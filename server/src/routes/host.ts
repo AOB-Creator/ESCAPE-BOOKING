@@ -1,7 +1,7 @@
 import { AMENITY_IDS } from '../../../src/app/core/models';
 import { HOST_OFFER_VERSION } from '../../../src/app/core/legal';
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, gte, inArray, ne } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, ne, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Dacha, HostBooking } from '../../../src/app/core/models';
@@ -10,6 +10,7 @@ import { withPrizes } from '../services/prizes';
 import { DEAL_DAYS_AHEAD, DEAL_MAX, DEAL_MIN, cleanDeals } from '../../../src/app/core/pricing';
 import { blocks, bookings, dachas, users } from '../db/schema';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
+import { ARRIVAL_CODE_TRIES } from '../../../src/app/core/arrival';
 import { toBooking, toDacha, toRow } from '../lib/mappers';
 import { cancelBooking, completeBooking, completeFinishedStays } from '../services/bookings';
 
@@ -191,12 +192,33 @@ export async function hostRoutes(app: FastifyInstance) {
     }));
   });
 
+  /**
+   * The host confirms arrival with the code the guest tells them once inside.
+   * This is what releases the host's share, so a wrong code never does, and
+   * after ARRIVAL_CODE_TRIES wrong codes the booking is locked for support.
+   */
   app.post<{ Params: { id: string } }>('/bookings/:id/arrived', async (req) => {
+    const { code } = z.object({ code: z.string().trim().max(10).default('') }).parse(req.body ?? {});
     const [b] = await db.select().from(bookings).where(eq(bookings.id, req.params.id));
     if (!b) throw notFound('Bron topilmadi');
     await own(b.dachaId, req.session!.userId);
+    if (b.status === 'completed') return { ok: true };
+    if (b.status !== 'pending') throw badRequest('Bron faol emas');
     if (b.checkIn > todayIso() && !config.demo) throw badRequest('Mehmon hali kelmagan: kelish sanasi ' + b.checkIn);
-    if (b.status !== 'pending' && b.status !== 'completed') throw badRequest('Bron faol emas');
+    if (b.arrivalTries >= ARRIVAL_CODE_TRIES)
+      throw forbidden('Kod ko‘p marta noto‘g‘ri kiritildi. Escape operatori bilan bog‘laning', 'arrival_locked');
+    if (b.arrivalCode && code !== b.arrivalCode) {
+      const [row] = await db
+        .update(bookings)
+        .set({ arrivalTries: sql`${bookings.arrivalTries} + 1` })
+        .where(eq(bookings.id, b.id))
+        .returning({ tries: bookings.arrivalTries });
+      const left = ARRIVAL_CODE_TRIES - row.tries;
+      throw badRequest(
+        left > 0 ? `Kod noto‘g‘ri. Yana ${left} marta urinish mumkin` : 'Kod ko‘p marta noto‘g‘ri kiritildi. Escape operatori bilan bog‘laning',
+        left > 0 ? 'wrong_code' : 'arrival_locked',
+      );
+    }
     await completeBooking(db, payments, b.id);
     return { ok: true };
   });

@@ -62,8 +62,8 @@ export abstract class HostRepository {
   /** Replaces the listing's discounts (ISO date → percent off). */
   abstract setDeals(dachaId: string, deals: Record<string, number>): Promise<Dacha>;
   abstract bookings(dachaIds: string[]): Promise<HostBooking[]>;
-  /** Host confirms the guest arrived — this releases the guest's points. */
-  abstract confirmArrival(bookingId: string): Promise<void>;
+  /** Host confirms the guest arrived with the guest's arrival code: this releases the payout and points. */
+  abstract confirmArrival(bookingId: string, code: string): Promise<void>;
   /** Host cancels a paid booking: the guest gets everything back. */
   abstract cancelBooking(bookingId: string, reason: string): Promise<CancelResult>;
 }

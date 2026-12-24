@@ -208,6 +208,8 @@ export interface Booking {
   /** Name, cover and place of the dacha, so the booking still reads well
    *  after the host pauses or removes the listing. */
   stay?: { name: string; photo?: string; village: string; region: RegionId };
+  /** Paid, not yet arrived: the code the guest tells the host on arrival. Only the guest gets it. */
+  arrivalCode?: string;
   /** Paid and not yet spun: the guest may spin the prize wheel. */
   canSpin?: boolean;
   /** What the wheel gave. */

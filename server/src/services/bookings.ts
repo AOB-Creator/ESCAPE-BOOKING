@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { and, eq, gt, gte, inArray, lt, lte, ne, or, type SQL } from 'drizzle-orm';
 import type { Booking, DateRange, PaymentMethod } from '../../../src/app/core/models';
 import { priceBreakdown } from '../../../src/app/core/loyalty';
@@ -142,6 +143,7 @@ export async function createBooking(
         paymentMethod: req.paymentMethod,
         status: 'awaiting_payment',
         expiresAt: new Date(Date.now() + opts.holdMinutes * 60_000),
+        arrivalCode: newArrivalCode(),
       })
       .returning();
     if (price.pointsUsed > 0) {
@@ -379,6 +381,11 @@ export async function releaseSplits(db: Db, provider: PaymentProvider, bookingId
 }
 
 /** Guest arrived: booking completes, points are credited, the host is paid. */
+/** Random 4-digit code, leading zeros kept. */
+export function newArrivalCode() {
+  return String(randomInt(0, 10_000)).padStart(4, '0');
+}
+
 export async function completeBooking(db: Db, provider: PaymentProvider, bookingId: string) {
   const done = await db.transaction(async (tx) => {
     const [b] = await tx.select().from(bookings).where(eq(bookings.id, bookingId)).for('update');

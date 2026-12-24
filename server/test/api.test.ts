@@ -301,8 +301,21 @@ describe('demo mode', () => {
 
     const notMine = await app.inject({ method: 'POST', url: `/api/host/bookings/${hb[0].booking.id}/arrived`, headers: guest });
     assert.equal(notMine.statusCode, 403);
-    const arrived = await app.inject({ method: 'POST', url: `/api/host/bookings/${hb[0].booking.id}/arrived`, headers: host });
+    // Arrival code: only the guest sees it; the host needs it to get paid.
+    assert.equal(hb[0].booking.arrivalCode, undefined, 'the host never sees the code');
+    const code = (await app.inject({ url: '/api/bookings', headers: guest })).json().find((x: { id: string }) => x.id === hb[0].booking.id).arrivalCode;
+    assert.match(code, /^\d{4}$/);
+    const wrong = code === '0000' ? '1111' : '0000';
+    const noCode = await app.inject({ method: 'POST', url: `/api/host/bookings/${hb[0].booking.id}/arrived`, headers: host, payload: {} });
+    assert.equal(noCode.statusCode, 400);
+    const badCode = await app.inject({ method: 'POST', url: `/api/host/bookings/${hb[0].booking.id}/arrived`, headers: host, payload: { code: wrong } });
+    assert.equal(badCode.statusCode, 400);
+    assert.equal(badCode.json().error, 'wrong_code');
+    assert.match(badCode.json().message, /Yana 3 marta/);
+    assert.equal((await app.inject({ url: '/api/host/bookings', headers: host })).json()[0].arrived, false, 'a wrong code releases nothing');
+    const arrived = await app.inject({ method: 'POST', url: `/api/host/bookings/${hb[0].booking.id}/arrived`, headers: host, payload: { code } });
     assert.equal(arrived.statusCode, 200);
+    assert.equal((await app.inject({ url: '/api/bookings', headers: guest })).json().find((x: { id: string }) => x.id === hb[0].booking.id).arrivalCode, undefined);
     // Deferred split: the host's 90% is sent only now.
     const paymentId = new URL(ok.json().checkoutUrl).pathname.split('/').pop();
     const released = payments.released.find((x) => x.paymentId === paymentId)!;
@@ -517,7 +530,8 @@ describe('demo mode', () => {
     assert.equal(hb.booking.canSpin, undefined);
 
     // At check-in the host gets the cola's cost back with the payout.
-    assert.equal((await app.inject({ method: 'POST', url: `/api/host/bookings/${b.id}/arrived`, headers: host })).statusCode, 200);
+    const code = (await app.inject({ url: '/api/bookings', headers: guest })).json().find((x: { id: string }) => x.id === b.id).arrivalCode;
+    assert.equal((await app.inject({ method: 'POST', url: `/api/host/bookings/${b.id}/arrived`, headers: host, payload: { code } })).statusCode, 200);
     const [p] = await database.db.select().from(paymentsTable).where(eq(paymentsTable.bookingId, b.id));
     const splits = await database.db.select().from(paymentSplits).where(eq(paymentSplits.paymentId, p.id));
     const hostPart = splits.find((x) => x.recipient === 'host')!;
@@ -541,6 +555,25 @@ describe('demo mode', () => {
     assert.equal(gone.status, 'cancelled');
     assert.equal((await spinOf(c.id)).json().prize.status, 'cancelled', 'no new spin for a cancelled booking');
     wheel = 0.5;
+  });
+
+  it('arrival code: five wrong codes lock the booking, even the right one is refused after', async () => {
+    const host = await login(app, '906060640', 'Rustam');
+    const d = (await app.inject({ method: 'POST', url: '/api/host/listings', headers: host, payload: listing(PH) })).json();
+    await app.inject({ method: 'PATCH', url: `/api/host/listings/${d.id}/status`, headers: host, payload: { status: 'published' } });
+    const guest = await login(app, '906060641', 'Nodira');
+    const r = await app.inject({
+      method: 'POST', url: '/api/bookings', headers: guest,
+      payload: { dachaId: d.id, checkIn: addDays(todayIso(), 20), checkOut: addDays(todayIso(), 22), guests: 2, paymentMethod: 'card', usePoints: false },
+    });
+    await pay(app, r.json());
+    const code = (await app.inject({ url: '/api/bookings', headers: guest })).json()[0].arrivalCode as string;
+    const wrong = code === '0000' ? '1111' : '0000';
+    const url = `/api/host/bookings/${r.json().id}/arrived`;
+    for (let i = 0; i < 5; i++) await app.inject({ method: 'POST', url, headers: host, payload: { code: wrong } });
+    const locked = await app.inject({ method: 'POST', url, headers: host, payload: { code } });
+    assert.equal(locked.statusCode, 403);
+    assert.equal(locked.json().error, 'arrival_locked');
   });
 
   it('cancelling an unpaid booking just frees the nights', async () => {

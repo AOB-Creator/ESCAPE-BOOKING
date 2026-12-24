@@ -64,6 +64,7 @@ export async function guestRoutes(app: FastifyInstance) {
       const location = r.status === 'pending' || r.status === 'completed' ? places.get(r.dachaId) : undefined;
       return {
         ...toBooking(r),
+        ...(r.status === 'pending' && r.arrivalCode ? { arrivalCode: r.arrivalCode } : {}),
         ...(stays.has(r.dachaId) ? { stay: stays.get(r.dachaId) } : {}),
         ...(links.has(r.id) ? { checkoutUrl: links.get(r.id) } : {}),
         ...(location ? { location } : {}),

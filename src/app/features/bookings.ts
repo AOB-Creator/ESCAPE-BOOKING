@@ -109,6 +109,13 @@ import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
                   </a>
                 </div>
               }
+              @if (b.arrivalCode) {
+                <div class="arr-code">
+                  <span class="arr-code__digits" aria-label="Kelish kodi">{{ b.arrivalCode }}</span>
+                  <span class="arr-code__text"><strong>Kelish kodi.</strong> Uyga kirib, hammasi e’londagidek bo‘lsa, kodni uy egasiga ayting.
+                    Muammo bo‘lsa, kodni bermang va Escape’ga yozing: uy egasi pulni koddan keyingina oladi.</span>
+                </div>
+              }
               @if (b.status === 'cancelled' && b.cancelReason) {
                 <p class="meta booking__reason">Sabab: {{ b.cancelReason }}</p>
               }

@@ -120,8 +120,8 @@ export class HostStore {
     return res;
   }
 
-  async confirmArrival(bookingId: string) {
-    await this.repo.confirmArrival(bookingId);
+  async confirmArrival(bookingId: string, code: string) {
+    await this.repo.confirmArrival(bookingId, code);
     await this.load();
     // Credits points right away if the guest is signed in here (demo).
     await this.guestBookings.reload();

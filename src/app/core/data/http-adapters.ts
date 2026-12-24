@@ -287,8 +287,8 @@ export class HttpHostRepository extends HostRepository {
   bookings() {
     return this.api.get<HostBooking[]>('/host/bookings');
   }
-  async confirmArrival(bookingId: string) {
-    await this.api.post(`/host/bookings/${bookingId}/arrived`);
+  async confirmArrival(bookingId: string, code: string) {
+    await this.api.post(`/host/bookings/${bookingId}/arrived`, { code });
   }
   cancelBooking(bookingId: string, reason: string) {
     return this.api.post<CancelResult>(`/host/bookings/${bookingId}/cancel`, { reason });

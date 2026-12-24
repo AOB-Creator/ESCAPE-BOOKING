@@ -3939,3 +3939,10 @@ li.is-hl > .dacha-card {
   border-radius: 16px; background: var(--soft); }
 .host-cancel p { margin: 0; display: flex; gap: 6px; align-items: center; font-size: 13.5px; }
 .host-cancel strong { font-weight: 600; }
+
+/* Guest: arrival code on a paid booking */
+.arr-code { display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 12px 14px; border-radius: 16px; background: var(--deal-soft); }
+.arr-code__digits { flex: none; font-size: 24px; font-weight: 700; letter-spacing: 0.18em; font-variant-numeric: tabular-nums; padding: 6px 12px;
+  border-radius: 12px; background: var(--surface, #fff); }
+.arr-code__text { font-size: 13px; line-height: 1.45; color: var(--muted); }
+.arr-code__text strong { color: var(--text); font-weight: 600; }

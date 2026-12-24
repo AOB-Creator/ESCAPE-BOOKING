@@ -249,6 +249,28 @@ const STATUS: Record<ListingStatus, string> = {
       </li>
     </ng-template>
 
+    <app-bottom-sheet [open]="!!toArrive()" (openChange)="!$event && toArrive.set(null)" title="Mehmon keldi">
+      @if (toArrive(); as b) {
+        <div class="stack">
+          <p>{{ b.guestName }} · {{ b.booking.checkIn | range: b.booking.checkOut }}</p>
+          <p class="hd-warn">Mehmondan <strong>4 xonali kelish kodini</strong> so‘rang. Mehmon uni uyga kirib, hammasi e’londagidek
+            bo‘lganini ko‘rgach aytadi. To‘g‘ri kod kiritilgach, ulushingiz o‘tkaziladi.</p>
+          <label class="field">
+            <span class="field__label">Kelish kodi</span>
+            <input class="input hd-code" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="••••"
+              [value]="arriveCode()" (input)="setArriveCode($any($event.target).value)" (keydown.enter)="confirmArrive()" />
+          </label>
+          @if (arriveError()) {
+            <p class="hd-err" role="alert">{{ arriveError() }}</p>
+          }
+        </div>
+      }
+      <div sheet-footer class="sheet__footer">
+        <button type="button" class="btn btn--outline" (click)="toArrive.set(null)">Bekor qilish</button>
+        <button type="button" class="btn btn--primary" [disabled]="arriveCode().length !== 4 || arriving()" (click)="confirmArrive()">Tasdiqlash</button>
+      </div>
+    </app-bottom-sheet>
+
     <app-bottom-sheet [open]="!!toCancel()" (openChange)="!$event && toCancel.set(null)" title="Bronni bekor qilish">
       @if (toCancel(); as b) {
         <div class="stack">
@@ -378,6 +400,8 @@ const STATUS: Record<ListingStatus, string> = {
     .hb__money strong { font-weight: 600; }
     .hb__actions { display: flex; flex-wrap: wrap; gap: 6px; }
     .hd-warn { margin: 0; color: var(--muted); }
+    .hd-code { font-size: 26px; letter-spacing: 0.5em; text-align: center; font-variant-numeric: tabular-nums; }
+    .hd-err { margin: 0; color: #b3261e; font-size: 14px; }
     .hd-block { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 16px; background: #fdecea; color: #7a1c15; }
     .hd-block app-icon { flex: none; margin-top: 2px; }
     .hd-paid { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
@@ -474,8 +498,35 @@ export class HostDashboard {
     );
   }
 
+  protected toArrive = signal<HostBooking | null>(null);
+  protected arriveCode = signal('');
+  protected arriveError = signal('');
+  protected arriving = signal(false);
+
   arrive(b: HostBooking) {
-    return this.run(() => this.host.confirmArrival(b.booking.id), 'Tasdiqlandi. Mehmonga bonus ballari berildi');
+    this.arriveCode.set('');
+    this.arriveError.set('');
+    this.toArrive.set(b);
+  }
+
+  setArriveCode(v: string) {
+    this.arriveCode.set(v.replace(/\D/g, '').slice(0, 4));
+    this.arriveError.set('');
+  }
+
+  async confirmArrive() {
+    const b = this.toArrive();
+    if (!b || this.arriveCode().length !== 4 || this.arriving()) return;
+    this.arriving.set(true);
+    try {
+      await this.host.confirmArrival(b.booking.id, this.arriveCode());
+      this.toArrive.set(null);
+      this.toast.show('Tasdiqlandi. Ulushingiz o‘tkaziladi, mehmonga keshbek berildi');
+    } catch (err) {
+      this.arriveError.set((err as Error).message);
+    } finally {
+      this.arriving.set(false);
+    }
   }
 
   askCancel(b: HostBooking) {
