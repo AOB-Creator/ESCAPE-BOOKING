@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AMENITY_LABELS, DACHA_TYPES, FILTER_AMENITIES } from '../core/data/mock-data';
 import { AmenityId, SearchCriteria } from '../core/models';
 import { DateField } from '../shared/date-field';
+import { PlacePicker } from '../shared/place-picker';
 import { GuestField } from '../shared/guest-picker';
 import { DachaStore, PRICE_MAX, PRICE_MIN, PRICE_STEP } from '../core/state/dacha.store';
 import { addDays, formatSum, todayIso } from '../core/util/format';
@@ -13,7 +14,7 @@ const BINS = 26;
 /** Search form fields; used inside the mobile sheet and the desktop sidebar. */
 @Component({
   selector: 'app-search-filters',
-  imports: [FormsModule, Icon, DateField, GuestField],
+  imports: [FormsModule, Icon, DateField, GuestField, PlacePicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'stack' },
   template: `
@@ -24,14 +25,27 @@ const BINS = 26;
       </div>
     }
 
-    <label class="field">
-      <span class="field__label">Joylashuv</span>
-      <span class="input input--icon-end">
-        <input [name]="prefix() + 'query'" placeholder="Hudud yoki dacha nomi" [ngModel]="c().query"
-          (ngModelChange)="patch({ query: $event })" autocomplete="off" />
-        <app-icon name="search" [size]="18" />
+    <div class="field">
+      <label class="field__label" [for]="prefix() + 'query'">Joylashuv</label>
+      <span class="input input--icon-end" [class.is-focus]="placeOpen()">
+        <input [id]="prefix() + 'query'" [name]="prefix() + 'query'" placeholder="Hudud, qishloq yoki dacha" [ngModel]="c().query"
+          role="combobox" aria-autocomplete="list" [attr.aria-expanded]="placeOpen()" [attr.aria-controls]="prefix() + 'places'"
+          [attr.aria-activedescendant]="places()?.activeDomId() ?? null"
+          (ngModelChange)="patch({ query: $event }); placeOpen.set(true)" (focus)="placeOpen.set(true)" (blur)="placeOpen.set(false)"
+          (keydown)="placeOpen() && places()?.key($event)" (keydown.escape)="placeOpen.set(false)" autocomplete="off" />
+        @if (c().query) {
+          <button type="button" class="sf__clear" aria-label="Joylashuvni tozalash" (mousedown)="$event.preventDefault()" (click)="patch({ query: '' })">
+            <app-icon name="x" [size]="16" />
+          </button>
+        } @else {
+          <app-icon name="search" [size]="18" />
+        }
       </span>
-    </label>
+      @if (placeOpen()) {
+        <app-place-picker class="sf__places" role="listbox" [id]="prefix() + 'places'" [listId]="prefix() + 'pl'" [query]="c().query" [current]="c().query"
+          (picked)="patch({ query: $event }); placeOpen.set(false)" (left)="placeOpen.set(false)" />
+      }
+    </div>
 
     <div class="field">
       <span class="field__label">Sanalar</span>
@@ -116,6 +130,8 @@ const BINS = 26;
   styles: `
     .sub { margin: 4px 0 0; }
     .chip--sm { height: 38px; padding: 0 14px; }
+    .sf__clear { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--soft); color: var(--text); flex: none; }
+    .sf__places { margin-top: 8px; padding: 6px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); max-height: 420px; overflow-y: auto; }
     .deals-toggle { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; margin-bottom: 18px; border: 1px solid var(--border);
       border-radius: 18px; background: var(--surface); color: var(--text); font: inherit; text-align: left; }
     .deals-toggle.is-on { border-color: #e5372b; background: #fff6f5; }
@@ -151,6 +167,8 @@ const BINS = 26;
 export class SearchFilters {
   private store = inject(DachaStore);
   readonly c = model.required<SearchCriteria>({ alias: 'criteria' });
+  protected placeOpen = signal(false);
+  protected places = viewChild(PlacePicker);
   /** Hides the intro heading (sidebar use). */
   readonly compact = input(false);
   /** Keeps control names unique when two forms are on the page. */

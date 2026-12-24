@@ -1,14 +1,13 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { REGIONS } from '../core/data/mock-data';
-import { Region } from '../core/models';
 import { DachaStore, PRICE_MAX, PRICE_MIN, guestsOf } from '../core/state/dacha.store';
 import { addDays, formatDayDate, nightsBetween, todayIso } from '../core/util/format';
 import { Icon } from '../shared/icon';
 import { GuestPicker, guestsLabel } from '../shared/guest-picker';
 import { SearchSheet } from './search-sheet';
 import { RangeCalendar } from '../shared/range-calendar';
+import { PlacePicker } from '../shared/place-picker';
 import { nextFriday } from '../core/pricing';
 
 type Popover = 'where' | 'dates' | 'guests' | null;
@@ -16,7 +15,7 @@ type Popover = 'where' | 'dates' | 'guests' | null;
 /** Desktop inline search: location suggestions, date pickers, guests popover, filters dialog. */
 @Component({
   selector: 'app-web-search',
-  imports: [FormsModule, Icon, SearchSheet, RangeCalendar, GuestPicker],
+  imports: [FormsModule, Icon, SearchSheet, RangeCalendar, GuestPicker, PlacePicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:pointerdown)': 'onOutside($event)',
@@ -29,9 +28,10 @@ type Popover = 'where' | 'dates' | 'guests' | null;
         <span class="ws__icon" aria-hidden="true"><app-icon name="map-pin" [size]="18" /></span>
         <label class="ws__text">
           <span class="ws__label">Qayerga</span>
-          <input name="q" placeholder="Hudud yoki nom" autocomplete="off" role="combobox"
-            aria-controls="ws-where-list" [attr.aria-expanded]="pop() === 'where'"
-            [ngModel]="c().query" (ngModelChange)="store.patch({ query: $event })" (focus)="pop.set('where')" />
+          <input #whereInput name="q" placeholder="Hudud, qishloq yoki dacha" autocomplete="off" role="combobox" aria-autocomplete="list"
+            aria-controls="ws-where-list" [attr.aria-expanded]="pop() === 'where'" [attr.aria-activedescendant]="places()?.activeDomId() ?? null"
+            [ngModel]="c().query" (ngModelChange)="store.patch({ query: $event }); pop.set('where')" (focus)="pop.set('where')"
+            (keydown)="onWhereKey($event)" />
         </label>
         @if (c().query) {
           <button type="button" class="ws__clear" aria-label="Joylashuvni tozalash" (click)="store.patch({ query: '' })">
@@ -40,20 +40,7 @@ type Popover = 'where' | 'dates' | 'guests' | null;
         }
         @if (pop() === 'where') {
           <div class="ws__pop ws__pop--where" id="ws-where-list" role="listbox" aria-label="Hududlar">
-            <p class="ws__pop-title">Mashhur yo‘nalishlar</p>
-            @for (city of cities(); track city.id) {
-              <button type="button" role="option" class="ws__city" [attr.aria-selected]="c().query === city.name"
-                (click)="pickCity(city)">
-                <img [src]="city.photo" alt="" class="ws__city-img" />
-                <span class="ws__city-text">
-                  <span>{{ city.name }}</span>
-                  <span class="meta">{{ city.count }} ta dacha · {{ city.fromTashkentKm }} km</span>
-                </span>
-                @if (c().query === city.name) {
-                  <app-icon name="check" [size]="18" />
-                }
-              </button>
-            }
+            <app-place-picker listId="ws-where" [query]="c().query" [current]="c().query" (picked)="pickPlace($event)" (left)="pop.set(null)" />
           </div>
         }
       </div>
@@ -182,15 +169,9 @@ type Popover = 'where' | 'dates' | 'guests' | null;
     .ws__pop { position: absolute; top: calc(100% + 10px); z-index: 30; background: var(--surface);
       border: 1px solid var(--border); border-radius: var(--r-card); padding: 10px;
       box-shadow: 0 12px 32px rgba(20, 20, 20, 0.08); animation: pop-in 0.16s ease-out; }
-    .ws__pop--where { left: -8px; width: 360px; }
+    .ws__pop--where { left: -8px; width: 420px; max-height: min(560px, 70vh); overflow-y: auto; padding: 10px; }
     .ws__pop--guests { right: 0; width: 390px; padding: 20px 22px 16px; display: grid; gap: 6px; }
     .ws__guests-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
-    .ws__pop-title { font-size: 13px; color: var(--muted); padding: 6px 10px 8px; }
-    .ws__city { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0;
-      background: none; border-radius: 16px; text-align: left; }
-    .ws__city:hover, .ws__city:focus-visible { background: var(--soft); }
-    .ws__city-img { width: 48px; height: 48px; border-radius: var(--r-thumb); object-fit: cover; background: var(--soft); }
-    .ws__city-text { display: flex; flex-direction: column; flex: 1; }
     .ws__row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     .ws__row > span { display: flex; flex-direction: column; }
     .ws__row app-stepper { width: 150px; }
@@ -222,9 +203,6 @@ export class WebSearch {
     const c = this.c();
     return Number(c.minPrice !== PRICE_MIN || c.maxPrice !== PRICE_MAX) + Number(c.type !== 'all') + c.amenities.length + Number(!!c.dealsOnly) + Number(c.minBedrooms > 0);
   });
-  protected cities = computed(() =>
-    REGIONS.map((city) => ({ ...city, count: this.store.dachas().filter((h) => h.region === city.id).length })),
-  );
 
   day(iso: string) {
     return formatDayDate(iso);
@@ -247,9 +225,21 @@ export class WebSearch {
     this.picking.set('in');
   }
 
-  pickCity(city: Region) {
-    this.store.patch({ query: city.name });
+  protected places = viewChild(PlacePicker);
+
+  pickPlace(query: string) {
+    this.store.patch({ query });
     this.pop.set(null);
+    // Straight on to the dates, like the big booking sites.
+    this.openDates('in');
+  }
+
+  onWhereKey(e: KeyboardEvent) {
+    if (this.pop() !== 'where') {
+      if (e.key === 'ArrowDown') this.pop.set('where');
+      return;
+    }
+    this.places()?.key(e);
   }
 
 

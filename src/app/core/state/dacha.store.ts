@@ -32,10 +32,15 @@ export function guestsOf(c: SearchCriteria) {
   return c.adults + c.children;
 }
 
+/** Lowercase without apostrophes, so "bostonliq" finds "Bo‘stonliq". */
+export function fold(s: string): string {
+  return s.toLowerCase().replace(/[‘’'`ʻʼ]/g, '');
+}
+
 export function matches(dacha: Dacha, c: SearchCriteria): boolean {
-  const q = c.query.trim().toLowerCase();
+  const q = fold(c.query.trim());
   if (q) {
-    const hay = `${dacha.name} ${REGION_NAMES[dacha.region]} ${dacha.village}`.toLowerCase();
+    const hay = fold(`${dacha.name} ${REGION_NAMES[dacha.region]} ${dacha.village}`);
     const words = q.split(/[\s,]+/).filter(Boolean);
     if (!words.every((w) => hay.includes(w))) return false;
   }
