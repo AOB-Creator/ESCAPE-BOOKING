@@ -72,6 +72,9 @@ const MON = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt
               <span class="ab-col">
                 <strong>{{ b.dachaName }}</strong>
                 <span>{{ b.booking.checkIn | range: b.booking.checkOut }} · {{ b.booking.nights }} kecha · {{ b.booking.guests }} mehmon</span>
+                @if (b.hostPhones?.length) {
+                  <span class="ab-phones">Dacha: @for (p of b.hostPhones; track p; let last = $last) { <a [href]="'tel:' + p">{{ phone(p) }}</a>@if (!last) {, } }</span>
+                }
                 @if (b.booking.prize; as p) {
                   @if (p.kind !== 'none') { <span class="ab-prize">{{ p.emoji }} {{ p.title }}</span> }
                 }

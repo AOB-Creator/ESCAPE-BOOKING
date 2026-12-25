@@ -59,6 +59,7 @@ export function toRow(d: Dacha): typeof dachas.$inferInsert {
       ratings: d.ratings,
       ...(d.rejectReason ? { rejectReason: d.rejectReason } : {}),
       ...(d.location ? { location: d.location } : {}),
+      ...(d.phones?.length ? { phones: d.phones } : {}),
       ...(d.deals && Object.keys(d.deals).length ? { deals: cleanDeals(d.deals) } : {}),
     },
   };

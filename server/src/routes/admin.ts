@@ -118,6 +118,7 @@ export async function adminRoutes(app: FastifyInstance) {
         dachaName: r.dacha.name,
         guestName: r.guestName || 'Mehmon',
         guestPhone: r.guestPhone,
+        ...(r.dacha.phones?.length ? { hostPhones: r.dacha.phones } : {}),
         ...(s && s.status !== 'cancelled'
           ? { payout: { amount: s.amount, status: s.status as 'held' | 'released', ...(s.error ? { error: s.error } : {}) } }
           : {}),

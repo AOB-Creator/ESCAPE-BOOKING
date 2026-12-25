@@ -52,6 +52,8 @@ export interface DachaContent {
   ratings: RatingBreakdown;
   rejectReason?: string;
   location?: LatLng;
+  /** Contact numbers, host first. Private. */
+  phones?: string[];
 }
 
 export const dachas = pgTable(

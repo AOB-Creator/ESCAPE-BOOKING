@@ -292,6 +292,7 @@ export class LocalBookingRepository extends BookingRepository {
     if (changed) write('bookings.' + userId, next);
     const all = everyListing();
     const places = new Map(all.map((d) => [d.id, d.location]));
+    const phones = new Map(all.map((d) => [d.id, d.phones ?? []]));
     const stays = new Map(all.map((d) => [d.id, { name: d.name, photo: d.photos[0], village: d.village, region: d.region }]));
     const reviewed = new Set(storedReviews().map((r) => r.bookingId));
     return next.map((b) => {
@@ -300,6 +301,7 @@ export class LocalBookingRepository extends BookingRepository {
       return {
         ...withPrize(b),
         arrivalCode: b.status === 'pending' && !arrived.includes(b.id) ? b.arrivalCode : undefined,
+        ...(b.status === 'pending' && phones.get(b.dachaId)?.length ? { hostPhones: phones.get(b.dachaId) } : {}),
         ...(stays.has(b.dachaId) ? { stay: stays.get(b.dachaId) } : {}),
         ...(location ? { location } : {}),
         ...(b.status === 'completed' ? { reviewed: reviewed.has(b.id) } : {}),
@@ -649,6 +651,7 @@ export class LocalAdminRepository extends AdminRepository {
   async bookings(): Promise<AdminBooking[]> {
     const users = read<User[]>('users', []);
     const names = new Map(everyListing().map((d) => [d.id, d.name]));
+    const phones = new Map(everyListing().map((d) => [d.id, d.phones ?? []]));
     return allBookings()
       .filter((b) => b.status !== 'cancelled')
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -659,6 +662,7 @@ export class LocalAdminRepository extends AdminRepository {
           dachaName: names.get(booking.dachaId) ?? 'Dacha',
           guestName: guest?.name ?? 'Mehmon',
           guestPhone: guest?.phone ?? '',
+          hostPhones: phones.get(booking.dachaId),
           payout: {
             amount: hostPayout(booking.subtotal, rateOf(booking)),
             status: booking.status === 'completed' ? ('released' as const) : ('held' as const),

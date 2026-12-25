@@ -118,6 +118,8 @@ export interface Dacha {
   host: Host;
   /** Map point set by the host. Shown approximately to guests (see core/geo.ts). */
   location?: LatLng;
+  /** Contact numbers, host first (core/contacts.ts). Private: stripped from public pages. */
+  phones?: string[];
   /** Set for listings created in the host cabinet. */
   ownerId?: string;
   status?: ListingStatus;
@@ -228,6 +230,8 @@ export interface Booking {
   canSpin?: boolean;
   /** What the wheel gave. */
   prize?: BookingPrize;
+  /** Dacha contact numbers, for a paid stay that has not ended. */
+  hostPhones?: string[];
 }
 
 /** 'won' until the stay; items become 'delivered' at check-in; 'cancelled' with the booking. */
@@ -294,6 +298,8 @@ export interface AdminBooking {
   dachaName: string;
   guestName: string;
   guestPhone: string;
+  /** The dacha's contact numbers. */
+  hostPhones?: string[];
   /** The host's share: held until the guest arrives, then released. */
   payout?: { amount: number; status: 'held' | 'released'; error?: string };
 }

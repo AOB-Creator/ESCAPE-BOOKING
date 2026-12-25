@@ -152,7 +152,7 @@ export async function seoRoutes(app: FastifyInstance) {
       reply.code(404);
       return renderPage(html, { title: 'Dacha topilmadi · Escape', description: 'Bu e’lon mavjud emas yoki yopilgan.', url: `${origin}/home` }, '', true);
     }
-    const d = toDacha(row);
+    const { phones: _, ...d } = toDacha(row);
     const pub = d.location ? { ...d, location: fuzzPoint(d.id, d.location) } : d;
     const others = (
       await db

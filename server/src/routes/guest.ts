@@ -57,6 +57,7 @@ export async function guestRoutes(app: FastifyInstance) {
     );
     // Paid bookings get the exact point, for directions.
     const places = new Map(booked.map((d) => [d.id, d.content.location]));
+    const phones = new Map(booked.map((d) => [d.id, d.content.phones ?? []]));
     const doneIds = rows.filter((r) => r.status === 'completed').map((r) => r.id);
     const reviewed = new Set(
       doneIds.length ? (await db.select({ id: reviews.bookingId }).from(reviews).where(inArray(reviews.bookingId, doneIds))).map((r) => r.id) : [],
@@ -66,6 +67,7 @@ export async function guestRoutes(app: FastifyInstance) {
       return {
         ...toBooking(r),
         ...(r.status === 'pending' && r.arrivalCode ? { arrivalCode: r.arrivalCode } : {}),
+        ...(r.status === 'pending' && phones.get(r.dachaId)?.length ? { hostPhones: phones.get(r.dachaId) } : {}),
         ...(stays.has(r.dachaId) ? { stay: stays.get(r.dachaId) } : {}),
         ...(links.has(r.id) ? { checkoutUrl: links.get(r.id) } : {}),
         ...(location ? { location } : {}),

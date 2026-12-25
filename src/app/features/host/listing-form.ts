@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AMENITY_GROUPS, AMENITY_LABELS, DACHA_TYPES, REGIONS, REGION_NAMES } from '../../core/data/mock-data';
+import { MAX_CONTACT_PHONES, MIN_CONTACT_PHONES, cleanPhones, normalizeUzPhone } from '../../core/contacts';
 import { AmenityId, Dacha, DachaType, LatLng, RegionId } from '../../core/models';
 import { AuthStore } from '../../core/state/auth.store';
 import { HostStore } from '../../core/state/host.store';
 import { ToastStore } from '../../core/state/toast.store';
-import { formatSum, uid } from '../../core/util/format';
+import { formatPhone, formatSum, uid } from '../../core/util/format';
 import { AMENITY_ICONS, Icon } from '../../shared/icon';
 import { compressImage } from '../../shared/image';
 import { Stepper } from '../../shared/stepper';
@@ -36,6 +37,7 @@ interface Draft {
   rulesText: string;
   description: string;
   photos: string[];
+  phones: string[];
 }
 
 function emptyDraft(): Draft {
@@ -59,6 +61,7 @@ function emptyDraft(): Draft {
     rulesText: 'Baland musiqa 23:00 gacha\nChekish faqat hovlida',
     description: '',
     photos: [],
+    phones: ['', ''],
   };
 }
 
@@ -268,6 +271,31 @@ function emptyDraft(): Draft {
               placeholder="Manzara, basseyn o‘lchami, yaqin joylar, yo‘l, nima bilan mehmon qilasiz…"></textarea>
           </label>
           <p class="meta lf__count">{{ d.description.length }}/800</p>
+        </section>
+
+        <section class="lf__card" id="lf-contact" aria-labelledby="lf-contact-h">
+          <header class="lf__head">
+            <span class="lf__num" [class.is-done]="done().contact">@if (done().contact) { <app-icon name="check" [size]="16" /> } @else { 8 }</span>
+            <div><h2 class="section__title" id="lf-contact-h">Bog‘lanish uchun telefonlar</h2>
+              <p class="meta">Kamida {{ minPhones }} ta: sizniki va zaxira (qorovul yoki oila a’zosi). Faqat Escape va to‘lagan mehmon ko‘radi</p></div>
+          </header>
+          <div class="lf-phones">
+            @for (p of d.phones; track $index; let i = $index) {
+              <label class="field lf-phones__item">
+                <span class="field__label field__label--sm">{{ i === 0 ? 'Asosiy raqam' : i === 1 ? 'Zaxira raqam' : 'Qo‘shimcha raqam' }}</span>
+                <span class="lf-phones__row">
+                  <input class="input" type="tel" inputmode="tel" autocomplete="tel" placeholder="+998 90 123 45 67" [name]="'phone' + i"
+                    [(ngModel)]="d.phones[i]" [class.is-bad]="tried() && d.phones[i].trim() && !validPhone(d.phones[i])" />
+                  @if (i >= minPhones) {
+                    <button type="button" class="icon-btn" aria-label="Raqamni olib tashlash" (click)="removePhone(i)"><app-icon name="x" [size]="16" /></button>
+                  }
+                </span>
+              </label>
+            }
+          </div>
+          @if (d.phones.length < maxPhones) {
+            <button type="button" class="link-btn lf-phones__add" (click)="addPhone()"><app-icon name="plus" [size]="16" /> Yana raqam qo‘shish</button>
+          }
         </section>
 
         <section class="lf__card" id="lf-rules" aria-labelledby="lf-rules-h">
@@ -500,6 +528,7 @@ export class ListingForm {
       price: d.pricePerNight >= 100_000 && d.weekendPrice >= d.pricePerNight,
       amen: d.amenities.length > 0,
       desc: d.description.trim().length >= 40,
+      contact: cleanPhones(d.phones).length >= MIN_CONTACT_PHONES,
     };
   });
   protected steps = computed(() => {
@@ -512,6 +541,7 @@ export class ListingForm {
       { id: 'lf-price', title: 'Narx', done: k.price, todo: 'Narxlarni kiriting' },
       { id: 'lf-amen', title: 'Qulayliklar', done: k.amen, todo: 'Qulayliklarni belgilang' },
       { id: 'lf-desc', title: 'Tavsif', done: k.desc, todo: 'Tavsif, kamida 40 belgi' },
+      { id: 'lf-contact', title: 'Telefonlar', done: k.contact, todo: `Kamida ${MIN_CONTACT_PHONES} ta raqam` },
       { id: 'lf-rules', title: 'Qoidalar', done: true, todo: '' },
     ];
   });
@@ -546,6 +576,9 @@ export class ListingForm {
     if (d.weekendPrice < d.pricePerNight) out.push('Dam olish kuni narxi ish kuni narxidan kam bo‘lmasin');
     if (d.photos.length < MIN_PHOTOS) out.push(`Kamida ${MIN_PHOTOS} ta rasm yuklang`);
     if (d.description.trim().length < 40) out.push('Tavsifni kamida 40 belgi qilib yozing');
+    const bad = d.phones.filter((p) => p.trim() && !normalizeUzPhone(p));
+    if (bad.length) out.push(`Telefon raqami noto‘g‘ri: ${bad.join(', ')}`);
+    else if (cleanPhones(d.phones).length < MIN_CONTACT_PHONES) out.push(`Kamida ${MIN_CONTACT_PHONES} ta turli telefon raqamini kiriting: sizniki va zaxira`);
     return out;
   });
 
@@ -554,6 +587,9 @@ export class ListingForm {
       const e = this.existing();
       if (e) untracked(() => this.fillFromExisting());
     });
+    // A new listing starts with the host's own number.
+    const phone = this.auth.user()?.phone;
+    if (phone && !this.id()) this.d.phones = [formatPhone(phone), ''];
   }
 
   /** Any input or click inside the form may have changed the plain draft object. */
@@ -588,7 +624,22 @@ export class ListingForm {
       rulesText: e.rules.join('\n'),
       description: e.description,
       photos: [...e.photos],
+      phones: e.phones?.length ? [...e.phones, ...(e.phones.length < MIN_CONTACT_PHONES ? [''] : [])] : [this.auth.user()?.phone ?? '', ''],
     };
+  }
+
+  protected readonly minPhones = MIN_CONTACT_PHONES;
+  protected readonly maxPhones = MAX_CONTACT_PHONES;
+  validPhone = (p: string) => !!normalizeUzPhone(p);
+
+  addPhone() {
+    if (this.d.phones.length < MAX_CONTACT_PHONES) this.d.phones = [...this.d.phones, ''];
+    this.rev.update((n) => n + 1);
+  }
+
+  removePhone(i: number) {
+    this.d.phones = this.d.phones.filter((_, j) => j !== i);
+    this.rev.update((n) => n + 1);
   }
 
   pickRegion(id: RegionId) {
@@ -695,6 +746,7 @@ export class ListingForm {
       checkOutTime: d.checkOutTime || '12:00',
       amenities: d.amenities,
       rules: d.rulesText.split('\n').map((r) => r.trim()).filter(Boolean),
+      phones: cleanPhones(d.phones),
       host: prev?.host ?? { name: user.name, since: new Date().getFullYear(), verified: false, responseMins: 30 },
       ownerId: user.id,
       status: prev?.status ?? 'review',

@@ -11,7 +11,7 @@ import { environment } from '../../environments/environment';
 import { MAX_REVIEW_TEXT, RATING_KEYS, RATING_LABELS, REVIEW_WINDOW_DAYS } from '../core/reviews';
 import { AuthStore } from '../core/state/auth.store';
 import { ToastStore } from '../core/state/toast.store';
-import { addDays, formatSum, todayIso } from '../core/util/format';
+import { addDays, formatPhone, formatSum, todayIso } from '../core/util/format';
 import { BottomSheet } from '../shared/bottom-sheet';
 import { BookingStore } from '../core/state/booking.store';
 import { DachaStore } from '../core/state/dacha.store';
@@ -128,6 +128,13 @@ import { LongDatePipe, RangePipe, SumPipe } from '../shared/pipes';
                     }
                   </span>
                 </div>
+              }
+              @if (b.hostPhones?.length) {
+                <p class="booking__phones"><span class="meta">Dacha bilan bog‘lanish:</span>
+                  @for (p of b.hostPhones; track p; let i = $index) {
+                    <a [href]="'tel:' + p" [attr.aria-label]="(i === 0 ? 'Uy egasi' : 'Zaxira raqam') + ' ' + p"><app-icon name="phone" [size]="14" /> {{ phone(p) }}</a>
+                  }
+                </p>
               }
               @if (b.arrivalCode && !b.problem) {
                 <div class="arr-code">
@@ -484,6 +491,10 @@ export class Bookings {
   private dachas = inject(DachaStore);
 
   /** The host let the guest down: same dates, same party, other dachas. */
+  phone(p: string) {
+    return formatPhone(p);
+  }
+
   findOther(b: Booking) {
     this.dachas.patch({ checkIn: b.checkIn, checkOut: b.checkOut, adults: b.guests, children: 0 });
     this.router.navigate(['/results']);

@@ -135,6 +135,11 @@ const REASONS = [
                             <a class="btn btn--outline btn--sm" [href]="'tel:' + l.ownerPhone"><app-icon name="phone" [size]="16" /> {{ phone(l.ownerPhone) }}</a>
                           }
                         </div>
+                        @if (l.dacha.phones?.length) {
+                          <p class="meta">Dacha telefonlari: @for (p of l.dacha.phones; track p; let last = $last) { <a [href]="'tel:' + p">{{ phone(p) }}</a>@if (!last) {, } }</p>
+                        } @else {
+                          <p class="meta">⚠️ Dacha telefonlari kiritilmagan</p>
+                        }
                         <ul class="rv__checks" aria-label="Avtomatik tekshiruv">
                           @for (k of c; track k.label) {
                             <li [class.is-ok]="k.ok"><app-icon [name]="k.ok ? 'check' : 'info'" [size]="15" /> {{ k.label }}</li>

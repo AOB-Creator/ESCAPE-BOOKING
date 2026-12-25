@@ -1,3 +1,4 @@
+import { MAX_CONTACT_PHONES, MIN_CONTACT_PHONES, cleanPhones } from '../../../src/app/core/contacts';
 import { AMENITY_IDS } from '../../../src/app/core/models';
 import { HOST_OFFER_VERSION } from '../../../src/app/core/legal';
 import { randomUUID } from 'node:crypto';
@@ -42,6 +43,11 @@ export const listingBody = z
     photos: z.array(z.string().url().regex(/^https?:\/\//)).min(3).max(20),
     /** Inside Uzbekistan's bounding box. */
     location: z.object({ lat: z.number().min(37).max(46), lng: z.number().min(55).max(74) }).optional(),
+    phones: z
+      .array(z.string().max(30))
+      .max(MAX_CONTACT_PHONES)
+      .transform((list) => cleanPhones(list))
+      .refine((list) => list.length >= MIN_CONTACT_PHONES, { message: `Kamida ${MIN_CONTACT_PHONES} ta turli telefon raqamini kiriting` }),
   })
   .refine((d) => d.weekendPrice >= d.pricePerNight, { message: 'Dam olish kuni narxi ish kuni narxidan kam bo‘lmasin', path: ['weekendPrice'] });
 

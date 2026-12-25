@@ -81,6 +81,7 @@ const listing = (photos: string[]) => ({
   rules: ['Baland musiqa 23:00 gacha'],
   description: 'Chorvoq suv omboriga 3 daqiqalik yo‘lda, basseyn va sauna bor, katta hovli.',
   photos,
+  phones: ['90 111 22 33', '+998 93 444 55 66'],
   acceptOffer: true,
 });
 
@@ -858,8 +859,14 @@ describe('“Asoschi uy egasi”', () => {
       await app.inject({ method: 'PATCH', url: `/api/host/listings/${d.id}/status`, headers: host, payload: { status: 'published' } });
       return d as { id: string };
     };
+    const one = await app.inject({ method: 'POST', url: '/api/host/listings', headers: first, payload: { ...listing(PH), phones: ['901112233', '+998 90 111 22 33'] } });
+    assert.equal(one.statusCode, 400, 'the same number twice is one number');
     const a = await live(first);
     const b = await live(second);
+    const pub = (await app.inject(`/api/dachas/${a.id}`)).json();
+    assert.equal(pub.phones, undefined, 'contact numbers are private');
+    assert.ok((await app.inject('/api/dachas')).json().every((d: { phones?: unknown }) => d.phones === undefined));
+    assert.deepEqual((await app.inject({ url: `/api/dachas/${a.id}`, headers: first })).json().phones, ['+998901112233', '+998934445566']);
     const t1 = (await app.inject({ url: '/api/host/terms', headers: first })).json();
     assert.equal(t1.commission, 0.07);
     const months = (new Date(t1.founderUntil).getTime() - Date.now()) / (30 * 86_400_000);
@@ -878,6 +885,8 @@ describe('“Asoschi uy egasi”', () => {
     const ba = await book(a.id);
     const bb = await book(b.id);
     assert.equal(ba.commission, 0.07);
+    const mine = (await app.inject({ url: '/api/bookings', headers: guest })).json();
+    assert.deepEqual(mine.find((x: { id: string }) => x.id === ba.id).hostPhones, ['+998901112233', '+998934445566'], 'a paid guest can call the dacha');
     assert.equal(bb.commission, 0.1);
 
     const arrive = async (host: Record<string, string>, id: string) => {

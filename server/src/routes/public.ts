@@ -9,7 +9,8 @@ import type { Dacha } from '../../../src/app/core/models';
 import { toDacha } from '../lib/mappers';
 
 /** Guests who have not booked see an approximate point (see fuzzPoint). */
-const forPublic = (d: Dacha): Dacha => (d.location ? { ...d, location: fuzzPoint(d.id, d.location) } : d);
+/** Guests see an approximate point and no contact numbers. */
+const forPublic = ({ phones: _, ...d }: Dacha): Dacha => (d.location ? { ...d, location: fuzzPoint(d.id, d.location) } : d);
 import { busyMap } from '../services/bookings';
 
 export async function publicRoutes(app: FastifyInstance) {
