@@ -17,6 +17,8 @@ Shu muammolarni yechishga da'vo qilayotgan bir nechta maxsus sayt va ilova paydo
 | Platforma | Model | Onlayn to'lov | Komissiya | E'tibor beradigan joyi |
 |---|---|---|---|---|
 | [Bronla.uz](https://bronla.uz/en/toshkent-sh) va [ilovasi](https://play.google.com/store/apps/details?id=com.abbos123.Bronla&hl=en) | Egasidan bron | Payme, Click, Uzcard orqali oldindan to'lov, qolgani kelganda | Ma'lum emas | **Eng yaqin raqobatchi.** Tojikistonga ham chiqqan, ya'ni mintaqaviy rejasi bor. 8–24 kishilik uylar |
+| Dachabor (Instagram `@dachabor_uz`, Telegram) | Konsyerj: bron telefon orqali, alohida reklama raqami | Ma'lum emas | Ma'lum emas | **Auditoriya bo'yicha eng katta:** ~926 ming obunachi, "2018-yildan, 100 000+ mijoz". Premium villalar (15–50 kishilik), narx "kelishilgan" (yopiq). 2026-12-25 dagi skrinshot bo'yicha |
+| DachaTop (dachatop.uz) | Marketpleys sayt: uy egasi e'lonni o'zi qo'shadi | Ma'lum emas | Ma'lum emas, "Tavsiya" bloki pullik bo'lishi mumkin | **Mahsulot bo'yicha eng yaqin:** filtrlar, bo'sh sanalar kalendari, xarita, ochiq narx oralig'i (1,5–9 mln). Zaifligi: manzil va sarlavhalar tartibsiz, tekshiruv va kafolat ko'rinmaydi. 2026-12-25 dagi skrinshot bo'yicha |
 | [Dachago.uz](https://www.dachago.uz/) | Bron sayti | Ma'lum emas | Ma'lum emas | "1000+ dam olish maskani" deb da'vo qiladi |
 | [Dachala.uz](https://dachala.uz/uz/viloyat/toshkent-viloyati) | Katalog | Yo'q, egasiga qo'ng'iroq | — | Tumanlar bo'yicha qidiruv, narx "egasidan so'rang" |
 | [DachaBook](https://dachabook.uz/en) ([ilova](https://play.google.com/store/apps/details?id=uz.dachabook.android&hl=en_US)) | Katalog, rieltorsiz | Yo'q | 0%, telefon raqamlari pullik obuna ortida | "Birinchi rieltorsiz platforma" deb ataydi |
@@ -24,6 +26,8 @@ Shu muammolarni yechishga da'vo qilayotgan bir nechta maxsus sayt va ilova paydo
 | [Damda.uz](https://damda.uz/en/dacha) | Katalog va bron | Ma'lum emas | Mehmon uchun bepul | Toshkent viloyati |
 | [Dacha 24](https://play.google.com/store/apps/details?id=com.cashblackdevteam.rohat&hl=en) | Mobil ilova | Ma'lum emas | Ma'lum emas | Ishlab chiquvchi Buxoroda |
 | Dachilla.uz ([Startup Base](https://startupbase.uz/en/startups/983)) | Qisqa muddatli ijara | Ma'lum emas | Ma'lum emas | Startap sifatida ro'yxatda |
+
+Bozor ulushini olish rejasi: [raqobat-strategiyasi.md](raqobat-strategiyasi.md).
 
 ### 2.2. Bilvosita raqobatchilar
 
