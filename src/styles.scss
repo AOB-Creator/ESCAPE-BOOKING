@@ -3993,3 +3993,7 @@ li.is-hl > .dacha-card {
 .lf-hr__item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--soft); }
 .lf-hr__item > span { display: flex; flex-direction: column; min-width: 0; font-size: 14px; }
 .lf-hr__item .meta { font-size: 12px; }
+
+/* Host calendar: holiday price marker */
+.cal__special { position: absolute; top: 2px; right: 5px; color: #b8860b; font-size: 11px; line-height: 15px; }
+.cal__day.has-special .cal__sub { color: #8a6500; font-weight: 600; }

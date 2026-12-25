@@ -62,6 +62,8 @@ export abstract class HostRepository {
   abstract setBlocks(dachaId: string, days: string[]): Promise<void>;
   /** Replaces the listing's discounts (ISO date → percent off). */
   abstract setDeals(dachaId: string, deals: Record<string, number>): Promise<Dacha>;
+  /** Special (holiday) nightly prices: ISO date → so‘m. */
+  abstract setPrices(dachaId: string, prices: Record<string, number>): Promise<Dacha>;
   abstract bookings(dachaIds: string[]): Promise<HostBooking[]>;
   /** The host's fee rate ("Asoschi uy egasi" or standard). */
   abstract terms(ownerId: string): Promise<HostTerms>;

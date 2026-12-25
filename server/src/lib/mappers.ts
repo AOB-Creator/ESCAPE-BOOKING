@@ -2,7 +2,7 @@ import type { GuestType } from '../../../src/app/core/guest-types';
 import type { ProblemKind } from '../../../src/app/core/arrival';
 import { HOST_OFFER_VERSION } from '../../../src/app/core/legal';
 import type { Booking, Dacha, ListingStatus, User } from '../../../src/app/core/models';
-import { cleanDeals } from '../../../src/app/core/pricing';
+import { cleanDeals, cleanPrices } from '../../../src/app/core/pricing';
 import { bookings, dachas, users } from '../db/schema';
 
 type DachaRow = typeof dachas.$inferSelect;
@@ -11,9 +11,11 @@ type UserRow = typeof users.$inferSelect;
 
 export function toDacha(r: DachaRow): Dacha {
   const deals = cleanDeals(r.content.deals);
+  const prices = cleanPrices(r.content.prices);
   return {
     ...r.content,
     deals: Object.keys(deals).length ? deals : undefined,
+    prices: Object.keys(prices).length ? prices : undefined,
     id: r.id,
     region: r.region as Dacha['region'],
     type: r.type as Dacha['type'],
@@ -64,6 +66,7 @@ export function toRow(d: Dacha): typeof dachas.$inferInsert {
       ...(d.guestTypes?.length ? { guestTypes: d.guestTypes } : {}),
       ...(d.houseRules ? { houseRules: d.houseRules } : {}),
       ...(d.deals && Object.keys(d.deals).length ? { deals: cleanDeals(d.deals) } : {}),
+      ...(d.prices && Object.keys(d.prices).length ? { prices: cleanPrices(d.prices) } : {}),
     },
   };
 }

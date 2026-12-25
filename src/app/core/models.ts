@@ -116,6 +116,8 @@ export interface Dacha {
   rules: string[];
   /** Host discounts by night: ISO date → percent off (5–50). */
   deals?: Record<string, number>;
+  /** Host's own price for a night (holidays): ISO date → so‘m. Replaces the weekday/weekend price. */
+  prices?: Record<string, number>;
   host: Host;
   /** Map point set by the host. Shown approximately to guests (see core/geo.ts). */
   location?: LatLng;

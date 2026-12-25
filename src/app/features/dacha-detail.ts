@@ -336,6 +336,9 @@ const STICKY_TOP = 96;
             @if (quote().weekendNights) {
               <div><dt [title]="quote().weekendNights + ' × ' + (h.weekendPrice | sum)">Dam olish kunlari, {{ quote().weekendNights }} kecha</dt><dd>{{ quote().weekendNights * h.weekendPrice | sum }}</dd></div>
             }
+            @if (quote().specialNights) {
+              <div><dt>Bayram narxi, {{ quote().specialNights }} kecha</dt><dd>{{ quote().specialTotal | sum }}</dd></div>
+            }
             @if (quote().discount) {
               <div class="is-deal"><dt>Chegirma ({{ quote().dealNights }} kecha)</dt><dd>−{{ quote().discount | sum }}</dd></div>
             }
@@ -474,7 +477,7 @@ export class DachaDetail {
   protected quote = computed(() => {
     const d = this.dacha();
     const c = this.store.criteria();
-    return d ? stayQuote(d, c.checkIn, c.checkOut) : { nights: 0, weekdayNights: 0, weekendNights: 0, subtotal: 0, discount: 0, dealNights: 0, tooShort: true };
+    return d ? stayQuote(d, c.checkIn, c.checkOut) : { nights: 0, weekdayNights: 0, weekendNights: 0, subtotal: 0, discount: 0, dealNights: 0, specialNights: 0, specialTotal: 0, tooShort: true };
   });
   /** Why the current selection cannot be booked, or ''. */
   protected blocker = computed(() => {

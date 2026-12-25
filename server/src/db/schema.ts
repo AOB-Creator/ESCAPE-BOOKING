@@ -46,6 +46,8 @@ export interface DachaContent {
   rules: string[];
   /** ISO date → percent off. */
   deals?: Record<string, number>;
+  /** ISO date → special nightly price, so‘m. */
+  prices?: Record<string, number>;
   host: Host;
   verified: boolean;
   rating: number;

@@ -24,7 +24,7 @@ import {
   ReviewInput,
   User, HostTerms } from '../models';
 import { guestCancelQuote, hostCancelQuote } from '../cancellation';
-import { FOUNDER_HOSTS, commissionFor, feeOf, founderUntilFrom, hostPayout, cleanDeals, rateOf } from '../pricing';
+import { FOUNDER_HOSTS, commissionFor, feeOf, founderUntilFrom, hostPayout, cleanDeals, cleanPrices, rateOf } from '../pricing';
 import { isFree, stayQuote } from '../pricing';
 import { addDays, parseIso, todayIso, uid } from '../util/format';
 import { ARRIVAL_CODE_TRIES, PROBLEM_TEXT_MIN, type ProblemKind } from '../arrival';
@@ -518,6 +518,12 @@ export class LocalHostRepository extends HostRepository {
     const d = hostListings().find((x) => x.id === dachaId);
     if (!d) throw new Error('E’lon topilmadi');
     return this.put({ ...d, deals: cleanDeals(deals) });
+  }
+
+  async setPrices(dachaId: string, prices: Record<string, number>) {
+    const d = hostListings().find((x) => x.id === dachaId);
+    if (!d) throw new Error('E’lon topilmadi');
+    return this.put({ ...d, prices: cleanPrices(prices) });
   }
 
   async bookings(dachaIds: string[]): Promise<HostBooking[]> {

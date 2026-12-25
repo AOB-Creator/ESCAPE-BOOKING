@@ -433,8 +433,21 @@ const DEMO_GUESTS: { guestTypes: GuestType[]; houseRules: HouseRules }[] = [
   { guestTypes: ['family', 'men', 'corporate'], houseRules: { alcohol: true, pets: false, marriageCert: false } },
 ];
 
+/** Demo holiday prices: New Year's Eve and Navro‘z cost more at every other dacha. */
+function demoPrices(d: Dacha, i: number): Record<string, number> | undefined {
+  if (i % 2) return undefined;
+  const today = todayIso();
+  const next = (mmdd: string) => {
+    const y = Number(today.slice(0, 4));
+    return `${y}-${mmdd}` >= today ? `${y}-${mmdd}` : `${y + 1}-${mmdd}`;
+  };
+  const up = (v: number) => Math.round((v * 1.5) / 100_000) * 100_000;
+  return { [next('12-31')]: up(d.weekendPrice), [next('03-20')]: up(d.weekendPrice), [next('03-21')]: up(d.weekendPrice) };
+}
+
 export const DACHAS: Dacha[] = SEED_DACHAS.map((d, i) => {
   const photos = fullGallery(d.photos, i);
   const deals = demoDeals(i);
-  return { ...d, photos, photosTotal: photos.length, ...DEMO_GUESTS[i % DEMO_GUESTS.length], ...(deals ? { deals } : {}) };
+  const prices = demoPrices(d, i);
+  return { ...d, photos, photosTotal: photos.length, ...DEMO_GUESTS[i % DEMO_GUESTS.length], ...(deals ? { deals } : {}), ...(prices ? { prices } : {}) };
 });

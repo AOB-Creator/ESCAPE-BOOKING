@@ -3,8 +3,8 @@ import { RouterLink } from '@angular/router';
 import { HostStore } from '../../core/state/host.store';
 import { ToastStore } from '../../core/state/toast.store';
 import { isWeekendNight } from '../../core/state/dacha.store';
-import { nightPrice } from '../../core/pricing';
-import { addDays, parseIso, toIso, todayIso } from '../../core/util/format';
+import { SPECIAL_MAX, SPECIAL_MIN, nightPrice } from '../../core/pricing';
+import { addDays, formatSum, parseIso, toIso, todayIso } from '../../core/util/format';
 import { Icon } from '../../shared/icon';
 import { RangePipe, SumPipe, PhotoPipe } from '../../shared/pipes';
 
@@ -21,9 +21,11 @@ interface Day {
   guest?: string;
   /** Percent off set by the host. */
   deal: number;
+  /** Host's own (holiday) price, so‘m; 0 when none. */
+  special: number;
 }
 
-type Tool = 'close' | 'deal';
+type Tool = 'close' | 'deal' | 'price';
 const DEAL_STEPS = [10, 15, 20, 25, 30, 40, 50];
 
 /** Host calendar: booked nights are fixed, free nights can be closed by hand. */
@@ -38,13 +40,16 @@ const DEAL_STEPS = [10, 15, 20, 25, 30, 40, 50];
         <header class="page-head hcal__head">
           <div>
             <h1 class="h1">Kalendar</h1>
-            <p class="muted">{{ d.name }} · {{ tool() === 'deal' ? 'chegirma qo‘yiladigan kunlarni belgilang' : 'bo‘sh kunni bosib yoping, qayta bossangiz ochiladi' }}</p>
+            <p class="muted">{{ d.name }} · {{ tool() === 'deal' ? 'chegirma qo‘yiladigan kunlarni belgilang' : tool() === 'price' ? 'bayram narxi qo‘yiladigan kunlarni belgilang' : 'bo‘sh kunni bosib yoping, qayta bossangiz ochiladi' }}</p>
             <div class="hcal__tools" role="radiogroup" aria-label="Kalendar rejimi">
               <button type="button" role="radio" class="hcal__tool" [class.is-on]="tool() === 'close'" [attr.aria-checked]="tool() === 'close'" (click)="setTool('close')">
                 <app-icon name="calendar" [size]="16" /> Kunlarni yopish
               </button>
               <button type="button" role="radio" class="hcal__tool" [class.is-on]="tool() === 'deal'" [attr.aria-checked]="tool() === 'deal'" (click)="setTool('deal')">
                 <app-icon name="percent" [size]="16" /> Chegirma
+              </button>
+              <button type="button" role="radio" class="hcal__tool" [class.is-on]="tool() === 'price'" [attr.aria-checked]="tool() === 'price'" (click)="setTool('price')">
+                <app-icon name="sparkles" [size]="16" /> Bayram narxi
               </button>
             </div>
           </div>
@@ -70,9 +75,11 @@ const DEAL_STEPS = [10, 15, 20, 25, 30, 40, 50];
                     @if (day) {
                       <button type="button" [class]="'cal__day is-' + day.state" [class.is-weekend]="day.weekend" [class.is-today]="day.iso === today"
                         [class.has-deal]="day.deal && day.state === 'free'" [class.is-picked]="picked().includes(day.iso)"
-                        [disabled]="day.state === 'past' || day.state === 'booked' || (tool() === 'deal' && day.state === 'blocked')" (click)="tap(day)"
-                        [attr.aria-pressed]="tool() === 'deal' ? picked().includes(day.iso) : day.state === 'blocked'" [attr.aria-label]="label(day, m.month)" [title]="label(day, m.month)">
+                        [class.has-special]="day.special && day.state === 'free'"
+                        [disabled]="day.state === 'past' || day.state === 'booked' || (tool() !== 'close' && day.state === 'blocked')" (click)="tap(day)"
+                        [attr.aria-pressed]="tool() !== 'close' ? picked().includes(day.iso) : day.state === 'blocked'" [attr.aria-label]="label(day, m.month)" [title]="label(day, m.month)">
                         @if (day.deal && day.state === 'free') { <span class="cal__deal">−{{ day.deal }}%</span> }
+                        @else if (day.special && day.state === 'free') { <span class="cal__special" aria-hidden="true">★</span> }
                         <span class="cal__num">{{ day.num }}</span>
                         <span class="cal__sub">{{ sub(day) }}</span>
                       </button>
@@ -123,6 +130,42 @@ const DEAL_STEPS = [10, 15, 20, 25, 30, 40, 50];
                   <ul class="deal-box__list">
                     @for (x of dealList(); track x.day) {
                       <li><span>{{ x.label }}</span><strong>−{{ x.pct }}%</strong></li>
+                    }
+                  </ul>
+                }
+              </section>
+            }
+
+            @if (tool() === 'price') {
+              <section class="deal-box" aria-labelledby="price-h">
+                <h3 class="hcal__sub" id="price-h">Bayram narxi</h3>
+                @if (picked().length) {
+                  <p class="meta">{{ picked().length }} kun tanlandi. Shu kunlar uchun bir kecha narxi:</p>
+                  <label class="field">
+                    <span class="field__label field__label--sm">Narx, so‘m</span>
+                    <input class="input" name="special" inputmode="numeric" [value]="fmtMoney(special())" (input)="special.set(money($event))" />
+                  </label>
+                  <div class="deal-box__steps" role="group" aria-label="Tez tanlash">
+                    @for (k of specialSteps; track k) {
+                      <button type="button" class="chip chip--sm" [class.is-active]="special() === up(d.weekendPrice, k)" (click)="special.set(up(d.weekendPrice, k))">×{{ k }}</button>
+                    }
+                  </div>
+                  <p class="meta">Odatiy dam olish kuni narxi: {{ d.weekendPrice | sum }}</p>
+                  <div class="deal-box__actions">
+                    <button type="button" class="btn btn--primary" [disabled]="saving() || !specialOk()" (click)="applyPrice()">Narx qo‘yish</button>
+                    @if (pickedHaveSpecial()) {
+                      <button type="button" class="btn btn--outline" [disabled]="saving()" (click)="removePrice()">Olib tashlash</button>
+                    }
+                    <button type="button" class="link-btn meta" (click)="picked.set([])">Tanlovni bekor qilish</button>
+                  </div>
+                  @if (!specialOk()) { <p class="meta">Narx {{ minSpecial | sum }} dan {{ maxSpecial | sum }} gacha bo‘lsin</p> }
+                } @else {
+                  <p class="meta">Yangi yil, Navro‘z, 8-mart kabi talab yuqori kunlarni belgilang va ularga alohida narx qo‘ying. Mehmon kalendarda shu narxni ko‘radi.</p>
+                }
+                @if (specialList().length) {
+                  <ul class="deal-box__list">
+                    @for (x of specialList(); track x.day) {
+                      <li><span>{{ x.label }}</span><strong>{{ x.price | sum }}</strong></li>
                     }
                   </ul>
                 }
@@ -288,7 +331,7 @@ export class HostCalendar {
       const iso = toIso(new Date(first.getFullYear(), first.getMonth(), n));
       const guest = this.booked().get(iso);
       const state: DayState = iso < today ? 'past' : guest ? 'booked' : blocked.has(iso) ? 'blocked' : 'free';
-      out.push({ iso, num: n, state, weekend: isWeekendNight(iso), guest, deal: this.dacha()?.deals?.[iso] ?? 0 });
+      out.push({ iso, num: n, state, weekend: isWeekendNight(iso), guest, deal: this.dacha()?.deals?.[iso] ?? 0, special: this.dacha()?.prices?.[iso] ?? 0 });
     }
     return out;
   }
@@ -313,7 +356,7 @@ export class HostCalendar {
         if (!day || day.state === 'past') continue;
         if (day.state === 'booked') {
           booked++;
-          if (d) income += Math.round((day.weekend ? d.weekendPrice : d.pricePerNight) * (1 - this.host.rate()));
+          if (d) income += Math.round(nightPrice(d, day.iso) * (1 - this.host.rate()));
         } else if (day.state === 'blocked') blocked++;
         else free++;
       }
@@ -370,6 +413,7 @@ export class HostCalendar {
   setTool(t: Tool) {
     this.tool.set(t);
     this.picked.set([]);
+    if (t === 'price' && !this.special()) this.special.set(this.up(this.dacha()?.weekendPrice ?? 0, 1.5));
   }
 
   tap(day: Day) {
@@ -379,6 +423,65 @@ export class HostCalendar {
     }
     const list = this.picked();
     this.picked.set(list.includes(day.iso) ? list.filter((x) => x !== day.iso) : [...list, day.iso]);
+  }
+
+  protected special = signal(0);
+  protected readonly specialSteps = [1.5, 2];
+  protected readonly minSpecial = SPECIAL_MIN;
+  protected readonly maxSpecial = SPECIAL_MAX;
+  protected specialOk = computed(() => this.special() >= SPECIAL_MIN && this.special() <= SPECIAL_MAX);
+  protected pickedHaveSpecial = computed(() => this.picked().some((iso) => this.dacha()?.prices?.[iso]));
+  protected specialList = computed(() =>
+    Object.entries(this.dacha()?.prices ?? {})
+      .filter(([day]) => day >= this.today)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([day, price]) => {
+        const dt = parseIso(day);
+        return { day, price, label: `${dt.getDate()} ${MONTHS[dt.getMonth()]}` };
+      }),
+  );
+
+  up(v: number, k: number) {
+    return Math.round((v * k) / 100_000) * 100_000;
+  }
+
+  fmtMoney(v: number) {
+    return v ? formatSum(v, false) : '';
+  }
+
+  money(e: Event): number {
+    const el = e.target as HTMLInputElement;
+    const v = Math.min(SPECIAL_MAX, Number(el.value.replace(/\D/g, '')) || 0);
+    el.value = v ? formatSum(v, false) : '';
+    return v;
+  }
+
+  async applyPrice() {
+    const v = this.special();
+    await this.savePrices((prices) => {
+      for (const iso of this.picked()) prices[iso] = v;
+    }, `Bayram narxi qo‘yildi: ${formatSum(v)}`);
+  }
+
+  async removePrice() {
+    await this.savePrices((prices) => {
+      for (const iso of this.picked()) delete prices[iso];
+    }, 'Bayram narxi olib tashlandi');
+  }
+
+  private async savePrices(change: (prices: Record<string, number>) => void, done: string) {
+    const prices = { ...(this.dacha()?.prices ?? {}) };
+    change(prices);
+    this.saving.set(true);
+    try {
+      await this.host.setPrices(this.id(), prices);
+      this.picked.set([]);
+      this.toast.show(done);
+    } catch (err) {
+      this.toast.show((err as Error).message);
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   async applyDeal() {
@@ -414,7 +517,7 @@ export class HostCalendar {
       case 'booked': return `${base}: bron qilingan (${day.guest})`;
       case 'blocked': return `${base}: yopiq, ochish uchun bosing`;
       case 'past': return `${base}: o‘tgan kun`;
-      default: return `${base}: bo‘sh${day.deal ? `, −${day.deal}% chegirma` : ''}${this.tool() === 'deal' ? ', tanlash uchun bosing' : ', yopish uchun bosing'}`;
+      default: return `${base}: bo‘sh${day.special ? `, bayram narxi ${formatSum(day.special)}` : ''}${day.deal ? `, −${day.deal}% chegirma` : ''}${this.tool() !== 'close' ? ', tanlash uchun bosing' : ', yopish uchun bosing'}`;
     }
   }
 

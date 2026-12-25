@@ -54,6 +54,9 @@ import { LongDatePipe, SumPipe, PhotoPipe } from '../shared/pipes';
             @if (quote().weekendNights) {
               <div class="rows__row"><dt>{{ quote().weekendNights }} dam olish × {{ dacha().weekendPrice | sum }}</dt><dd>{{ quote().weekendNights * dacha().weekendPrice | sum }}</dd></div>
             }
+            @if (quote().specialNights) {
+              <div class="rows__row"><dt>{{ quote().specialNights }} kecha, bayram narxi</dt><dd>{{ quote().specialTotal | sum }}</dd></div>
+            }
             @if (quote().discount) {
               <div class="rows__row is-deal"><dt>Chegirma ({{ quote().dealNights }} kecha)</dt><dd>−{{ quote().discount | sum }}</dd></div>
             }

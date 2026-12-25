@@ -894,7 +894,17 @@ describe('“Asoschi uy egasi”', () => {
       await pay(app, r.json());
       return r.json() as { id: string; subtotal: number; commission: number; checkoutUrl: string };
     };
+    const holiday = addDays(todayIso(), 12);
+    const tooCheap = await app.inject({ method: 'PUT', url: `/api/host/listings/${a.id}/prices`, headers: first, payload: { prices: { [holiday]: 50_000 } } });
+    assert.equal(tooCheap.statusCode, 400);
+    const priced = await app.inject({ method: 'PUT', url: `/api/host/listings/${a.id}/prices`, headers: first, payload: { prices: { [holiday]: 5_000_000 } } });
+    assert.equal(priced.statusCode, 200, priced.body);
+    assert.deepEqual(priced.json().prices, { [holiday]: 5_000_000 });
+    assert.equal((await app.inject({ method: 'PUT', url: `/api/host/listings/${a.id}/prices`, headers: second, payload: { prices: {} } })).statusCode, 403);
     const ba = await book(a.id);
+    const next = addDays(todayIso(), 13);
+    const nextDay = new Date(next + 'T00:00:00').getDay();
+    assert.equal(ba.subtotal, 5_000_000 + (nextDay === 5 || nextDay === 6 ? 2_500_000 : 1_800_000), 'the holiday night costs the special price');
     const bb = await book(b.id);
     assert.equal(ba.commission, 0.07);
     assert.equal((ba as { guestType?: string }).guestType, 'family');

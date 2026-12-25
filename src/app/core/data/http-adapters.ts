@@ -287,6 +287,10 @@ export class HttpHostRepository extends HostRepository {
   setDeals(id: string, deals: Record<string, number>) {
     return this.api.put<Dacha>(`/host/listings/${id}/deals`, { deals });
   }
+
+  setPrices(id: string, prices: Record<string, number>) {
+    return this.api.put<Dacha>(`/host/listings/${id}/prices`, { prices });
+  }
   bookings() {
     return this.api.get<HostBooking[]>('/host/bookings');
   }

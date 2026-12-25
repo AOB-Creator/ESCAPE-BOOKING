@@ -9,7 +9,7 @@ import { z } from 'zod';
 import type { Dacha, HostBooking, HostTerms } from '../../../src/app/core/models';
 import { todayIso } from '../../../src/app/core/util/format';
 import { withPrizes } from '../services/prizes';
-import { DEAL_DAYS_AHEAD, DEAL_MAX, DEAL_MIN, cleanDeals, commissionFor } from '../../../src/app/core/pricing';
+import { DEAL_DAYS_AHEAD, DEAL_MAX, DEAL_MIN, SPECIAL_DAYS_AHEAD, SPECIAL_MAX, SPECIAL_MIN, cleanDeals, cleanPrices, commissionFor } from '../../../src/app/core/pricing';
 import { blocks, bookings, dachas, users } from '../db/schema';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { ARRIVAL_CODE_TRIES } from '../../../src/app/core/arrival';
@@ -169,6 +169,22 @@ export async function hostRoutes(app: FastifyInstance) {
       .parse(req.body);
     const prev = toDacha(await own(req.params.id, req.session!.userId));
     const next: Dacha = { ...prev, deals: cleanDeals(deals) };
+    const [saved] = await db
+      .update(dachas)
+      .set({ content: toRow(next).content, updatedAt: new Date() })
+      .where(eq(dachas.id, prev.id))
+      .returning();
+    return toDacha(saved);
+  });
+
+  /** Replaces the listing's special (holiday) prices: ISO date → so‘m per night. */
+  app.put<{ Params: { id: string } }>('/listings/:id/prices', async (req) => {
+    const { prices } = z
+      .object({ prices: z.record(isoDate, z.number().int().min(SPECIAL_MIN).max(SPECIAL_MAX)) })
+      .refine((b) => Object.keys(b.prices).length <= SPECIAL_DAYS_AHEAD + 1, { message: 'Juda ko‘p kun' })
+      .parse(req.body);
+    const prev = toDacha(await own(req.params.id, req.session!.userId));
+    const next: Dacha = { ...prev, prices: cleanPrices(prices) };
     const [saved] = await db
       .update(dachas)
       .set({ content: toRow(next).content, updatedAt: new Date() })

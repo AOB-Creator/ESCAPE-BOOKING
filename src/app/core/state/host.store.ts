@@ -119,6 +119,12 @@ export class HostStore {
     await this.dachas.reload();
   }
 
+  async setPrices(id: string, prices: Record<string, number>) {
+    const saved = await this.repo.setPrices(id, prices);
+    this.listings.update((all) => all.map((d) => (d.id === id ? saved : d)));
+    await this.dachas.reload();
+  }
+
   async setBlocks(id: string, days: string[]) {
     await this.repo.setBlocks(id, days);
     await this.dachas.refreshBusy();

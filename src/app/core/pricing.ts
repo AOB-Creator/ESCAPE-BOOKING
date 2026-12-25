@@ -60,16 +60,38 @@ export const DEAL_MAX = 50;
 /** How far ahead a host can set a discount. */
 export const DEAL_DAYS_AHEAD = 180;
 
-type WithDeals = Pick<Dacha, 'pricePerNight' | 'weekendPrice'> & { deals?: Dacha['deals'] };
+/** Host's own price for a date (holidays): limits and how far ahead. */
+export const SPECIAL_MIN = 100_000;
+export const SPECIAL_MAX = 50_000_000;
+export const SPECIAL_DAYS_AHEAD = 365;
+
+type WithDeals = Pick<Dacha, 'pricePerNight' | 'weekendPrice'> & { deals?: Dacha['deals']; prices?: Dacha['prices'] };
+
+/** The host's own price for this night (0 when none). */
+export function specialPrice(d: { prices?: Dacha['prices'] }, iso: string): number {
+  return d.prices?.[iso] ?? 0;
+}
+
+/** Valid special prices only: 100 000 – 50 000 000 so‘m in whole thousands, from today up to SPECIAL_DAYS_AHEAD. */
+export function cleanPrices(prices: Record<string, number> | undefined, today = todayIso()): Record<string, number> {
+  const last = addDays(today, SPECIAL_DAYS_AHEAD);
+  const out: Record<string, number> = {};
+  for (const [day, v] of Object.entries(prices ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < today || day > last) continue;
+    if (!Number.isFinite(v) || v < SPECIAL_MIN || v > SPECIAL_MAX) continue;
+    out[day] = Math.round(v / 1000) * 1000;
+  }
+  return out;
+}
 
 /** Percent off for one night (0 when none). */
 export function dealPct(d: { deals?: Dacha['deals'] }, iso: string): number {
   return d.deals?.[iso] ?? 0;
 }
 
-/** Price of one night before any discount. */
+/** Price of one night before any discount: the host's special price, else weekday or weekend. */
 export function basePrice(d: WithDeals, iso: string): number {
-  return isWeekendNight(iso) ? d.weekendPrice : d.pricePerNight;
+  return specialPrice(d, iso) || (isWeekendNight(iso) ? d.weekendPrice : d.pricePerNight);
 }
 
 /** Price of one night after the host's discount, rounded to 1 000 so‘m. */
@@ -110,25 +132,34 @@ export interface StayQuote {
   discount: number;
   /** Nights that had a discount. */
   dealNights: number;
+  /** Nights at the host's special (holiday) price, and their price before discounts. */
+  specialNights: number;
+  specialTotal: number;
   /** Below the host's minimum stay. */
   tooShort: boolean;
 }
 
-type Priced = Pick<Dacha, 'pricePerNight' | 'weekendPrice' | 'minNights'> & { deals?: Dacha['deals'] };
+type Priced = Pick<Dacha, 'pricePerNight' | 'weekendPrice' | 'minNights'> & { deals?: Dacha['deals']; prices?: Dacha['prices'] };
 
 export function stayQuote(d: Priced, checkIn: string, checkOut: string): StayQuote {
   const nights = Math.max(0, nightsBetween(checkIn, checkOut));
   let weekendNights = 0;
   let subtotal = 0;
   let dealNights = 0;
+  let specialNights = 0;
+  let specialTotal = 0;
   for (let i = 0; i < nights; i++) {
     const day = addDays(checkIn, i);
-    if (isWeekendNight(day)) weekendNights++;
+    const special = specialPrice(d, day);
+    if (special) {
+      specialNights++;
+      specialTotal += special;
+    } else if (isWeekendNight(day)) weekendNights++;
     if (dealPct(d, day)) dealNights++;
     subtotal += nightPrice(d, day);
   }
-  const weekdayNights = nights - weekendNights;
-  const full = weekdayNights * d.pricePerNight + weekendNights * d.weekendPrice;
+  const weekdayNights = nights - weekendNights - specialNights;
+  const full = weekdayNights * d.pricePerNight + weekendNights * d.weekendPrice + specialTotal;
   return {
     nights,
     weekdayNights,
@@ -136,6 +167,8 @@ export function stayQuote(d: Priced, checkIn: string, checkOut: string): StayQuo
     subtotal,
     discount: full - subtotal,
     dealNights,
+    specialNights,
+    specialTotal,
     tooShort: nights < d.minNights,
   };
 }

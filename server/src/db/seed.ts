@@ -8,6 +8,6 @@ export async function seed(db: Db) {
   const existing = await db.select({ id: dachas.id }).from(dachas).limit(1);
   if (existing.length) return false;
   // Demo discounts are for the in-browser demo only: on a server, discounts come from hosts.
-  await db.insert(dachas).values(DACHAS.map(({ deals: _demo, ...d }) => ({ ...toRow(d), status: 'published' })));
+  await db.insert(dachas).values(DACHAS.map(({ deals: _demo, prices: _demoPrices, ...d }) => ({ ...toRow(d), status: 'published' })));
   return true;
 }
