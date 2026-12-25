@@ -11,6 +11,8 @@ import { DachaStore, guestsOf, stayQuote } from '../core/state/dacha.store';
 import { addDays, todayIso } from '../core/util/format';
 import { DateField } from '../shared/date-field';
 import { GuestField } from '../shared/guest-picker';
+import { GuestTypePicker } from '../shared/guest-type-picker';
+import { acceptsGuestType } from '../core/guest-types';
 import { dealPct, nightPrice } from '../core/pricing';
 import { BottomSheet } from '../shared/bottom-sheet';
 import { Icon } from '../shared/icon';
@@ -18,7 +20,7 @@ import { LongDatePipe, SumPipe, PhotoPipe } from '../shared/pipes';
 
 @Component({
   selector: 'app-booking-sheet',
-  imports: [PrizeWheel, GuestField, PhotoPipe, DateField, FormsModule, RouterLink, BottomSheet, Icon, SumPipe, LongDatePipe],
+  imports: [PrizeWheel, GuestField, GuestTypePicker, PhotoPipe, DateField, FormsModule, RouterLink, BottomSheet, Icon, SumPipe, LongDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-bottom-sheet [(open)]="open" [title]="done() ? '' : 'Bronni tasdiqlash'" label="Bron tasdiqlandi">
@@ -36,6 +38,15 @@ import { LongDatePipe, SumPipe, PhotoPipe } from '../shared/pipes';
             [priceOf]="priceOf()" [dealOf]="dealOf()" [minNights]="dacha().minNights" (rangeChange)="dachas.patch($event)" />
           <app-guest-field [inline]="true" [adults]="dachas.criteria().adults" [children]="dachas.criteria().children" [max]="dacha().maxGuests"
             (guestsChange)="dachas.patch($event)" />
+          @if (dacha().guestTypes?.length) {
+            <div class="bk-gt">
+              <p class="bk-gt__label">Kimlar keladi?</p>
+              <app-guest-type-picker [value]="guestType()" [allowed]="dacha().guestTypes" (pick)="dachas.patch({ guestType: $event })" />
+              @if (guestType() === 'family' && dacha().houseRules?.marriageCert) {
+                <p class="bk-gt__note"><app-icon name="info" [size]="14" /> Kelganda nikoh guvohnomasi so‘raladi</p>
+              }
+            </div>
+          }
           <dl class="rows">
             @if (quote().weekdayNights) {
               <div class="rows__row"><dt>{{ quote().weekdayNights }} kecha × {{ dacha().pricePerNight | sum }}</dt><dd>{{ quote().weekdayNights * dacha().pricePerNight | sum }}</dd></div>
@@ -117,7 +128,7 @@ import { LongDatePipe, SumPipe, PhotoPipe } from '../shared/pipes';
 
       <div sheet-footer class="sheet__footer">
         @if (!done()) {
-          <button type="button" class="btn btn--primary btn--block" [disabled]="busy() || nights() < 1 || guests() > dacha().maxGuests" (click)="pay()">
+          <button type="button" class="btn btn--primary btn--block" [disabled]="busy() || nights() < 1 || guests() > dacha().maxGuests || needsType()" (click)="pay()">
             {{ busy() ? 'To‘lov sahifasi ochilmoqda…' : (price().paid | sum) + ' to‘lash' }}
           </button>
         } @else {
@@ -179,6 +190,12 @@ export class BookingSheet {
   protected checkIn = computed(() => this.dachas.criteria().checkIn);
   protected checkOut = computed(() => this.dachas.criteria().checkOut);
   protected guests = computed(() => guestsOf(this.dachas.criteria()));
+  /** The searched guest type, if this dacha takes it. */
+  protected guestType = computed(() => {
+    const t = this.dachas.criteria().guestType;
+    return acceptsGuestType(this.dacha(), t) ? t : undefined;
+  });
+  protected needsType = computed(() => !!this.dacha().guestTypes?.length && !this.guestType());
   protected quote = computed(() => stayQuote(this.dacha(), this.checkIn(), this.checkOut()));
   protected nights = computed(() => this.quote().nights);
   /** Last day a full refund is possible, if not already past. */
@@ -222,6 +239,7 @@ export class BookingSheet {
       checkIn: this.checkIn(),
       checkOut: this.checkOut(),
       guests: this.guests(),
+      guestType: this.guestType(),
       usePoints: this.useWallet() && this.price().pointsUsed > 0,
       paymentMethod: this.method(),
     });

@@ -1,3 +1,4 @@
+import { GUEST_TYPES, HOUSE_RULES } from '../core/guest-types';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, resource, signal, viewChild } from '@angular/core';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { DachaCard } from '../shared/dacha-card';
@@ -201,8 +202,24 @@ const STICKY_TOP = 96;
 
           <section class="section" aria-labelledby="rules-h">
             <h2 class="section__title" id="rules-h">Qoidalar</h2>
+            @if (h.guestTypes?.length) {
+              <div class="dd-gt">
+                <p class="dd-gt__label">Kimlar uchun</p>
+                <ul class="dd-gt__list">
+                  @for (t of guestTypes; track t.id) {
+                    <li [class.is-no]="!h.guestTypes!.includes(t.id)" [attr.aria-label]="t.label + (h.guestTypes!.includes(t.id) ? ': mumkin' : ': mumkin emas')">
+                      <app-icon [name]="h.guestTypes!.includes(t.id) ? 'check' : 'x'" [size]="14" /> {{ t.label }}</li>
+                  }
+                </ul>
+              </div>
+            }
             <ul class="rules">
               <li><app-icon name="clock" [size]="18" /> Kelish {{ h.checkInTime }} dan, ketish {{ h.checkOutTime }} gacha</li>
+              @if (h.houseRules; as hr) {
+                @for (r of houseRules; track r.id) {
+                  <li class="rules__yn" [class.is-no]="r.id !== 'marriageCert' && !hr[r.id]"><app-icon [name]="r.id === 'marriageCert' ? 'key' : hr[r.id] ? 'check' : 'x'" [size]="18" /> <span>{{ r.label }}: <b>{{ hr[r.id] ? r.yes : r.no }}</b></span></li>
+                }
+              }
               @for (r of h.rules; track r) {
                 <li><app-icon name="info" [size]="18" /> {{ r }}</li>
               }
@@ -383,6 +400,8 @@ const STICKY_TOP = 96;
   `,
 })
 export class DachaDetail {
+  protected readonly guestTypes = GUEST_TYPES;
+  protected readonly houseRules = HOUSE_RULES;
   private bookCard = viewChild<ElementRef<HTMLElement>>('bookCard');
 
   /**

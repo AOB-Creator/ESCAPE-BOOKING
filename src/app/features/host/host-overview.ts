@@ -1,3 +1,4 @@
+import { guestTypeLabel } from '../../core/guest-types';
 import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import { REGION_NAMES } from '../../core/data/mock-data';
 import { Dacha } from '../../core/models';
@@ -95,7 +96,7 @@ interface Task {
                 <span class="guest__date"><strong>{{ day(b.booking.checkIn) }}</strong><span>{{ mon(b.booking.checkIn) }}</span></span>
                 <span class="guest__main">
                   <b>{{ b.guestName }}</b>
-                  <span>{{ host.nameOf(b) }} · {{ b.booking.checkIn | range: b.booking.checkOut }} · {{ b.booking.guests }} kishi</span>
+                  <span>{{ host.nameOf(b) }} · {{ b.booking.checkIn | range: b.booking.checkOut }} · {{ b.booking.guests }} kishi@if (b.booking.guestType) { · {{ typeLabel(b.booking.guestType) }} }</span>
                 </span>
                 <span class="guest__sum">{{ share(b) | sum }}</span>
               </li>
@@ -212,6 +213,7 @@ interface Task {
   `,
 })
 export class HostOverview {
+  protected typeLabel = guestTypeLabel;
   protected readonly basePct = COMMISSION * 100;
   protected longDate = (iso: string) => formatLongDate(toIso(new Date(iso)));
   protected host = inject(HostStore);

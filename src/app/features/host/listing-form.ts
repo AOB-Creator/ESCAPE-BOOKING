@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AMENITY_GROUPS, AMENITY_LABELS, DACHA_TYPES, REGIONS, REGION_NAMES } from '../../core/data/mock-data';
+import { DEFAULT_HOUSE_RULES, GUEST_TYPES, GUEST_TYPE_IDS, GuestType, HOUSE_RULES, HouseRules } from '../../core/guest-types';
+import { Toggle } from '../../shared/toggle';
 import { MAX_CONTACT_PHONES, MIN_CONTACT_PHONES, cleanPhones, normalizeUzPhone } from '../../core/contacts';
 import { AmenityId, Dacha, DachaType, LatLng, RegionId } from '../../core/models';
 import { AuthStore } from '../../core/state/auth.store';
@@ -38,6 +40,8 @@ interface Draft {
   description: string;
   photos: string[];
   phones: string[];
+  guestTypes: GuestType[];
+  houseRules: HouseRules;
 }
 
 function emptyDraft(): Draft {
@@ -62,13 +66,15 @@ function emptyDraft(): Draft {
     description: '',
     photos: [],
     phones: ['', ''],
+    guestTypes: ['family'],
+    houseRules: { ...DEFAULT_HOUSE_RULES },
   };
 }
 
 /** Create / edit a dacha listing. New listings go to review. */
 @Component({
   selector: 'app-listing-form',
-  imports: [FormsModule, RouterLink, Icon, Stepper, DachaMap],
+  imports: [FormsModule, RouterLink, Icon, Stepper, DachaMap, Toggle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="page page--tabs lf-page">
@@ -303,6 +309,23 @@ function emptyDraft(): Draft {
             <span class="lf__num is-done"><app-icon name="check" [size]="16" /></span>
             <div><h2 class="section__title" id="lf-rules-h">Vaqt va qoidalar</h2><p class="meta">Mehmon bron qilishdan oldin ko‘radi</p></div>
           </header>
+          <fieldset class="lf-gt">
+            <legend class="field__label field__label--sm">Kimlarni qabul qilasiz? <span class="meta">(bir nechtasini tanlang)</span></legend>
+            <div class="chip-wrap" role="group" aria-label="Mehmonlar turi">
+              @for (t of guestTypeList; track t.id) {
+                <button type="button" class="chip chip--sm" [class.is-active]="d.guestTypes.includes(t.id)" [attr.aria-pressed]="d.guestTypes.includes(t.id)"
+                  [attr.title]="t.hint" (click)="toggleGuestType(t.id)">{{ t.label }}</button>
+              }
+            </div>
+          </fieldset>
+          <div class="lf-hr">
+            @for (r of houseRuleList; track r.id) {
+              <label class="lf-hr__item">
+                <span><strong>{{ r.label }}</strong><span class="meta">{{ d.houseRules[r.id] ? r.yes : r.no }}</span></span>
+                <app-toggle [label]="r.label" [checked]="d.houseRules[r.id]" (checkedChange)="setRule(r.id, $event)" />
+              </label>
+            }
+          </div>
           <div class="lf__row lf__row--top">
             <div class="lf__grid lf__times">
               <label class="field"><span class="field__label field__label--sm">Kelish, dan</span>
@@ -577,6 +600,7 @@ export class ListingForm {
     if (d.photos.length < MIN_PHOTOS) out.push(`Kamida ${MIN_PHOTOS} ta rasm yuklang`);
     if (d.description.trim().length < 40) out.push('Tavsifni kamida 40 belgi qilib yozing');
     const bad = d.phones.filter((p) => p.trim() && !normalizeUzPhone(p));
+    if (!d.guestTypes.length) out.push('Kimlarni qabul qilishingizni belgilang (masalan, oilaviy)');
     if (bad.length) out.push(`Telefon raqami noto‘g‘ri: ${bad.join(', ')}`);
     else if (cleanPhones(d.phones).length < MIN_CONTACT_PHONES) out.push(`Kamida ${MIN_CONTACT_PHONES} ta turli telefon raqamini kiriting: sizniki va zaxira`);
     return out;
@@ -624,8 +648,24 @@ export class ListingForm {
       rulesText: e.rules.join('\n'),
       description: e.description,
       photos: [...e.photos],
+      guestTypes: e.guestTypes?.length ? [...e.guestTypes] : GUEST_TYPE_IDS.slice(),
+      houseRules: { ...DEFAULT_HOUSE_RULES, ...e.houseRules },
       phones: e.phones?.length ? [...e.phones, ...(e.phones.length < MIN_CONTACT_PHONES ? [''] : [])] : [this.auth.user()?.phone ?? '', ''],
     };
+  }
+
+  protected readonly guestTypeList = GUEST_TYPES;
+  protected readonly houseRuleList = HOUSE_RULES;
+
+  toggleGuestType(t: GuestType) {
+    const on = this.d.guestTypes.includes(t);
+    this.d.guestTypes = on ? this.d.guestTypes.filter((x) => x !== t) : [...this.d.guestTypes, t];
+    this.rev.update((n) => n + 1);
+  }
+
+  setRule(id: keyof HouseRules, v: boolean) {
+    this.d.houseRules = { ...this.d.houseRules, [id]: v };
+    this.rev.update((n) => n + 1);
   }
 
   protected readonly minPhones = MIN_CONTACT_PHONES;
@@ -747,6 +787,8 @@ export class ListingForm {
       amenities: d.amenities,
       rules: d.rulesText.split('\n').map((r) => r.trim()).filter(Boolean),
       phones: cleanPhones(d.phones),
+      guestTypes: GUEST_TYPE_IDS.filter((t) => d.guestTypes.includes(t)),
+      houseRules: { ...d.houseRules },
       host: prev?.host ?? { name: user.name, since: new Date().getFullYear(), verified: false, responseMins: 30 },
       ownerId: user.id,
       status: prev?.status ?? 'review',

@@ -1,3 +1,4 @@
+import type { GuestType, HouseRules } from '../guest-types';
 import { AmenityId, Dacha, DachaType, Region, RegionId } from '../models';
 import { addDays, todayIso } from '../util/format';
 
@@ -424,8 +425,16 @@ function demoDeals(i: number): Record<string, number> | undefined {
   return { [first]: pct, [addDays(first, 1)]: pct, [addDays(first, 8)]: Math.max(10, pct - 5) };
 }
 
+/** Demo variety: some dachas take only families, some everyone, a few are for companies. */
+const DEMO_GUESTS: { guestTypes: GuestType[]; houseRules: HouseRules }[] = [
+  { guestTypes: ['family'], houseRules: { alcohol: false, pets: false, marriageCert: true } },
+  { guestTypes: ['family', 'men', 'women', 'mixed', 'corporate'], houseRules: { alcohol: true, pets: false, marriageCert: false } },
+  { guestTypes: ['family', 'women'], houseRules: { alcohol: false, pets: true, marriageCert: false } },
+  { guestTypes: ['family', 'men', 'corporate'], houseRules: { alcohol: true, pets: false, marriageCert: false } },
+];
+
 export const DACHAS: Dacha[] = SEED_DACHAS.map((d, i) => {
   const photos = fullGallery(d.photos, i);
   const deals = demoDeals(i);
-  return { ...d, photos, photosTotal: photos.length, ...(deals ? { deals } : {}) };
+  return { ...d, photos, photosTotal: photos.length, ...DEMO_GUESTS[i % DEMO_GUESTS.length], ...(deals ? { deals } : {}) };
 });

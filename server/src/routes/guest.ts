@@ -1,3 +1,4 @@
+import { GUEST_TYPE_IDS } from '../../../src/app/core/guest-types';
 import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { RegionId } from '../../../src/app/core/models';
@@ -19,6 +20,8 @@ const bookingBody = z.object({
   checkIn: isoDate,
   checkOut: isoDate,
   guests: z.number().int().min(1).max(60),
+  /** Who is coming; checked against the dacha's guest types. */
+  guestType: z.enum(GUEST_TYPE_IDS).optional(),
   /** Pay part of the price from the cashback wallet (up to 5%). */
   usePoints: z.boolean().optional(),
   paymentMethod: z.enum(['payme', 'click', 'uzum', 'card']),

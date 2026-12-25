@@ -201,7 +201,7 @@ export class WebSearch {
   });
   protected activeFilters = computed(() => {
     const c = this.c();
-    return Number(c.minPrice !== PRICE_MIN || c.maxPrice !== PRICE_MAX) + Number(c.type !== 'all') + c.amenities.length + Number(!!c.dealsOnly) + Number(c.minBedrooms > 0);
+    return Number(c.minPrice !== PRICE_MIN || c.maxPrice !== PRICE_MAX) + Number(c.type !== 'all') + c.amenities.length + Number(!!c.dealsOnly) + Number(c.minBedrooms > 0) + Number(!!c.guestType);
   });
 
   day(iso: string) {

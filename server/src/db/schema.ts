@@ -1,3 +1,4 @@
+import type { GuestType, HouseRules } from '../../../src/app/core/guest-types';
 import { sql } from 'drizzle-orm';
 import { date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import type { AmenityId, Host, RatingBreakdown, LatLng } from '../../../src/app/core/models';
@@ -54,6 +55,8 @@ export interface DachaContent {
   location?: LatLng;
   /** Contact numbers, host first. Private. */
   phones?: string[];
+  guestTypes?: GuestType[];
+  houseRules?: HouseRules;
 }
 
 export const dachas = pgTable(
@@ -97,6 +100,8 @@ export const bookings = pgTable(
     nights: integer('nights').notNull(),
     guests: integer('guests').notNull(),
     subtotal: integer('subtotal').notNull(),
+    /** Who is coming (core/guest-types.ts). */
+    guestType: text('guest_type'),
     /** Our fee in basis points, fixed when the booking is placed (1000 = 10%). */
     commissionBp: integer('commission_bp').notNull().default(1000),
     pointsUsed: integer('points_used').notNull(),

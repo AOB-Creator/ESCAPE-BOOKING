@@ -1,3 +1,4 @@
+import { acceptsGuestType, guestTypeLabel, type GuestType } from '../../../src/app/core/guest-types';
 import { randomInt } from 'node:crypto';
 import { and, count, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, type SQL } from 'drizzle-orm';
 import type { Booking, DateRange, PaymentMethod } from '../../../src/app/core/models';
@@ -18,6 +19,7 @@ export interface BookingRequest {
   checkIn: string;
   checkOut: string;
   guests: number;
+  guestType?: GuestType;
   paymentMethod: PaymentMethod;
   /** Pay part of the price from the cashback wallet. */
   usePoints?: boolean;
@@ -115,6 +117,9 @@ export async function createBooking(
     if (!dacha || dacha.status !== 'published') throw notFound('Dacha topilmadi');
     if (dacha.ownerId === userId) throw badRequest('O‘z dachangizni bron qila olmaysiz');
     if (req.guests < 1 || req.guests > dacha.maxGuests) throw badRequest(`Ko‘pi bilan ${dacha.maxGuests} mehmon`);
+    if (!acceptsGuestType(dacha.content, req.guestType)) {
+      throw badRequest(`Bu dacha ${guestTypeLabel(req.guestType).toLowerCase()} mehmonlarni qabul qilmaydi`, 'guest_type');
+    }
     // Discounts live in the listing content; the price is always worked out here, never taken from the client.
     const quote = stayQuote({ ...dacha, deals: cleanDeals(dacha.content.deals) }, req.checkIn, req.checkOut);
     if (quote.nights < 1) throw badRequest('Sanalarni tekshiring');
@@ -139,6 +144,7 @@ export async function createBooking(
         checkOut: req.checkOut,
         nights: quote.nights,
         guests: req.guests,
+        guestType: req.guestType ?? null,
         subtotal: price.subtotal,
         pointsUsed: price.pointsUsed,
         paid: price.paid,

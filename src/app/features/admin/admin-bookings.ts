@@ -1,3 +1,4 @@
+import { guestTypeLabel } from '../../core/guest-types';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AdminBooking, BookingStatus } from '../../core/models';
 import { AdminStore } from '../../core/state/admin.store';
@@ -71,7 +72,7 @@ const MON = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt
               <span class="ab-date" aria-hidden="true"><strong>{{ day(b.booking.checkIn) }}</strong><span>{{ mon(b.booking.checkIn) }}</span></span>
               <span class="ab-col">
                 <strong>{{ b.dachaName }}</strong>
-                <span>{{ b.booking.checkIn | range: b.booking.checkOut }} · {{ b.booking.nights }} kecha · {{ b.booking.guests }} mehmon</span>
+                <span>{{ b.booking.checkIn | range: b.booking.checkOut }} · {{ b.booking.nights }} kecha · {{ b.booking.guests }} mehmon@if (b.booking.guestType) { · {{ typeLabel(b.booking.guestType) }} }</span>
                 @if (b.hostPhones?.length) {
                   <span class="ab-phones">Dacha: @for (p of b.hostPhones; track p; let last = $last) { <a [href]="'tel:' + p">{{ phone(p) }}</a>@if (!last) {, } }</span>
                 }
@@ -206,6 +207,7 @@ const MON = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt
   `,
 })
 export class AdminBookings {
+  protected typeLabel = guestTypeLabel;
   protected store = inject(AdminStore);
   protected readonly filters = FILTERS;
   protected readonly status = STATUS;

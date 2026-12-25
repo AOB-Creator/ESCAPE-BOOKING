@@ -3970,3 +3970,26 @@ li.is-hl > .dacha-card {
 
 .ab-phones { font-size: 12px; color: var(--muted); }
 .ab-phones a { color: inherit; }
+
+/* Booking sheet: guest type */
+.bk-gt { display: flex; flex-direction: column; gap: 8px; }
+.bk-gt__label { margin: 0; font-size: 13px; font-weight: 600; }
+.bk-gt__note { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+
+/* Dacha page: who it is for */
+.dd-gt { margin: 0 0 12px; }
+.dd-gt__label { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.dd-gt__list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.dd-gt__list li { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: 99px; background: #e9f7ee; color: #146c3a; font-size: 13.5px; font-weight: 500; }
+.dd-gt__list li.is-no { background: var(--soft); color: var(--muted); text-decoration: line-through; }
+.rules__yn.is-no app-icon { color: #c0392b; }
+.rules__yn b { font-weight: 600; }
+
+/* Listing form: guest types and yes/no rules */
+.lf-gt { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lf-gt legend { padding: 0; margin-bottom: 8px; }
+.lf-hr { display: grid; gap: 8px; }
+@media (min-width: 720px) { .lf-hr { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.lf-hr__item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--soft); }
+.lf-hr__item > span { display: flex; flex-direction: column; min-width: 0; font-size: 14px; }
+.lf-hr__item .meta { font-size: 12px; }

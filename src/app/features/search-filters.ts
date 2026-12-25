@@ -1,3 +1,4 @@
+import { GuestTypePicker } from '../shared/guest-type-picker';
 import { ChangeDetectionStrategy, Component, computed, inject, input, model, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AMENITY_LABELS, DACHA_TYPES, FILTER_AMENITIES } from '../core/data/mock-data';
@@ -14,7 +15,7 @@ const BINS = 26;
 /** Search form fields; used inside the mobile sheet and the desktop sidebar. */
 @Component({
   selector: 'app-search-filters',
-  imports: [FormsModule, Icon, DateField, GuestField, PlacePicker],
+  imports: [FormsModule, Icon, DateField, GuestField, PlacePicker, GuestTypePicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'stack' },
   template: `
@@ -93,6 +94,11 @@ const BINS = 26;
       <span class="deals-toggle__text"><strong>Faqat chegirmalilar</strong><span class="meta">Uy egasi narxni tushirgan kunlar bor</span></span>
       <span class="deals-toggle__sw" aria-hidden="true"></span>
     </button>
+
+    <fieldset class="field">
+      <legend class="field__label">Kimlar keladi</legend>
+      <app-guest-type-picker [optional]="true" [value]="c().guestType" (pick)="patch({ guestType: $event })" />
+    </fieldset>
 
     <fieldset class="field">
       <legend class="field__label">Yotoqxonalar soni</legend>

@@ -57,6 +57,13 @@
       "when": 1798113541860,
       "tag": "0007_chemical_living_lightning",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798202310593,
+      "tag": "0008_sour_wilson_fisk",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { GuestType, acceptsGuestType } from '../guest-types';
 import type { ProblemKind } from '../arrival';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { BookingRepository, SpinResult } from '../data/repositories';
@@ -11,6 +12,7 @@ export interface BookingDraft {
   checkIn: string;
   checkOut: string;
   guests: number;
+  guestType?: GuestType;
   usePoints: boolean;
   paymentMethod: PaymentMethod;
 }
@@ -48,6 +50,8 @@ export class BookingStore {
     if (quote.nights < 1) return { ok: false, error: 'Sanalarni tekshiring' };
     if (quote.tooShort) return { ok: false, error: `Kamida ${d.dacha.minNights} kecha bron qilinadi` };
     if (d.guests > d.dacha.maxGuests) return { ok: false, error: `Ko‘pi bilan ${d.dacha.maxGuests} mehmon` };
+    if (d.dacha.guestTypes?.length && !d.guestType) return { ok: false, error: 'Kimlar kelishini tanlang' };
+    if (!acceptsGuestType(d.dacha, d.guestType)) return { ok: false, error: 'Bu dacha bunday mehmonlarni qabul qilmaydi' };
     if (!isFree(this.dachas.busy()[d.dacha.id], d.checkIn, d.checkOut)) {
       return { ok: false, error: 'Bu sanalarda dacha band. Boshqa sanani tanlang' };
     }
@@ -57,6 +61,7 @@ export class BookingStore {
         checkIn: d.checkIn,
         checkOut: d.checkOut,
         guests: d.guests,
+        ...(d.guestType ? { guestType: d.guestType } : {}),
         usePoints: d.usePoints,
         paymentMethod: d.paymentMethod,
       });

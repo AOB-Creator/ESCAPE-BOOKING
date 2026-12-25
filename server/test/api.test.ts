@@ -82,6 +82,8 @@ const listing = (photos: string[]) => ({
   description: 'Chorvoq suv omboriga 3 daqiqalik yo‘lda, basseyn va sauna bor, katta hovli.',
   photos,
   phones: ['90 111 22 33', '+998 93 444 55 66'],
+  guestTypes: ['mixed', 'family'],
+  houseRules: { alcohol: false, pets: false, marriageCert: true },
   acceptOffer: true,
 });
 
@@ -861,6 +863,8 @@ describe('“Asoschi uy egasi”', () => {
     };
     const one = await app.inject({ method: 'POST', url: '/api/host/listings', headers: first, payload: { ...listing(PH), phones: ['901112233', '+998 90 111 22 33'] } });
     assert.equal(one.statusCode, 400, 'the same number twice is one number');
+    const nobody = await app.inject({ method: 'POST', url: '/api/host/listings', headers: first, payload: { ...listing(PH), guestTypes: [] } });
+    assert.equal(nobody.statusCode, 400, 'a listing takes at least one guest type');
     const a = await live(first);
     const b = await live(second);
     const pub = (await app.inject(`/api/dachas/${a.id}`)).json();
@@ -873,10 +877,18 @@ describe('“Asoschi uy egasi”', () => {
     assert.ok(months > 2.9 && months < 3.1, String(months));
     assert.deepEqual((await app.inject({ url: '/api/host/terms', headers: second })).json(), { commission: 0.1 }, 'only one founder slot here');
 
+    assert.deepEqual(pub.guestTypes, ['family', 'mixed'], 'kept in the canonical order');
+    assert.equal(pub.houseRules.marriageCert, true);
+    const men = await app.inject({
+      method: 'POST', url: '/api/bookings', headers: guest,
+      payload: { dachaId: a.id, checkIn: addDays(todayIso(), 12), checkOut: addDays(todayIso(), 14), guests: 2, guestType: 'men', paymentMethod: 'card' },
+    });
+    assert.equal(men.statusCode, 400);
+    assert.equal(men.json().error, 'guest_type');
     const book = async (dachaId: string) => {
       const r = await app.inject({
         method: 'POST', url: '/api/bookings', headers: guest,
-        payload: { dachaId, checkIn: addDays(todayIso(), 12), checkOut: addDays(todayIso(), 14), guests: 2, paymentMethod: 'card', usePoints: false },
+        payload: { dachaId, checkIn: addDays(todayIso(), 12), checkOut: addDays(todayIso(), 14), guests: 2, guestType: 'family', paymentMethod: 'card', usePoints: false },
       });
       assert.equal(r.statusCode, 201, r.body);
       await pay(app, r.json());
@@ -885,6 +897,9 @@ describe('“Asoschi uy egasi”', () => {
     const ba = await book(a.id);
     const bb = await book(b.id);
     assert.equal(ba.commission, 0.07);
+    assert.equal((ba as { guestType?: string }).guestType, 'family');
+    const hostSees = (await app.inject({ url: '/api/host/bookings', headers: first })).json();
+    assert.equal(hostSees.find((x: { booking: { id: string } }) => x.booking.id === ba.id).booking.guestType, 'family');
     const mine = (await app.inject({ url: '/api/bookings', headers: guest })).json();
     assert.deepEqual(mine.find((x: { id: string }) => x.id === ba.id).hostPhones, ['+998901112233', '+998934445566'], 'a paid guest can call the dacha');
     assert.equal(bb.commission, 0.1);

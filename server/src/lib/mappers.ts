@@ -1,3 +1,4 @@
+import type { GuestType } from '../../../src/app/core/guest-types';
 import type { ProblemKind } from '../../../src/app/core/arrival';
 import { HOST_OFFER_VERSION } from '../../../src/app/core/legal';
 import type { Booking, Dacha, ListingStatus, User } from '../../../src/app/core/models';
@@ -60,6 +61,8 @@ export function toRow(d: Dacha): typeof dachas.$inferInsert {
       ...(d.rejectReason ? { rejectReason: d.rejectReason } : {}),
       ...(d.location ? { location: d.location } : {}),
       ...(d.phones?.length ? { phones: d.phones } : {}),
+      ...(d.guestTypes?.length ? { guestTypes: d.guestTypes } : {}),
+      ...(d.houseRules ? { houseRules: d.houseRules } : {}),
       ...(d.deals && Object.keys(d.deals).length ? { deals: cleanDeals(d.deals) } : {}),
     },
   };
@@ -76,6 +79,7 @@ export function toBooking(r: BookingRow): Booking {
     guests: r.guests,
     subtotal: r.subtotal,
     commission: r.commissionBp / 10_000,
+    ...(r.guestType ? { guestType: r.guestType as GuestType } : {}),
     pointsUsed: r.pointsUsed,
     paid: r.paid,
     pointsEarned: r.pointsEarned,

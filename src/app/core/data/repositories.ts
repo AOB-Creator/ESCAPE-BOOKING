@@ -1,3 +1,4 @@
+import type { GuestType } from '../guest-types';
 import type { ProblemKind } from '../arrival';
 import {
   AdminAnalytics,
@@ -80,6 +81,7 @@ export interface BookingRequest {
   checkIn: string;
   checkOut: string;
   guests: number;
+  guestType?: GuestType;
   usePoints: boolean;
   paymentMethod: PaymentMethod;
 }

@@ -1,3 +1,4 @@
+import type { GuestType, HouseRules } from './guest-types';
 /**
  * Domain types. Kept free of storage concerns so the local prototype
  * adapters can be replaced by a real backend (listings, calendar,
@@ -120,6 +121,9 @@ export interface Dacha {
   location?: LatLng;
   /** Contact numbers, host first (core/contacts.ts). Private: stripped from public pages. */
   phones?: string[];
+  /** Who the dacha takes in (core/guest-types.ts); absent = everyone. */
+  guestTypes?: GuestType[];
+  houseRules?: HouseRules;
   /** Set for listings created in the host cabinet. */
   ownerId?: string;
   status?: ListingStatus;
@@ -156,6 +160,8 @@ export interface SearchCriteria {
   minBedrooms: number;
   /** Only dachas with discounted nights ahead. */
   dealsOnly?: boolean;
+  /** Who is coming; filters out dachas that do not take this group. */
+  guestType?: GuestType;
 }
 
 export type SortId = 'recommended' | 'cheap' | 'expensive' | 'rating';
@@ -232,6 +238,8 @@ export interface Booking {
   prize?: BookingPrize;
   /** Dacha contact numbers, for a paid stay that has not ended. */
   hostPhones?: string[];
+  /** Who is coming (core/guest-types.ts). */
+  guestType?: GuestType;
 }
 
 /** 'won' until the stay; items become 'delivered' at check-in; 'cancelled' with the booking. */

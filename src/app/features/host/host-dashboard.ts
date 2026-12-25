@@ -1,3 +1,4 @@
+import { guestTypeLabel } from '../../core/guest-types';
 import { PROBLEM_KINDS, type ProblemKind } from '../../core/arrival';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -222,7 +223,7 @@ const STATUS: Record<ListingStatus, string> = {
           </div>
           <span class="pill" [class.pill--dark]="!b.arrived" [class.pill--soft]="b.arrived">{{ b.arrived ? 'Keldi' : 'Kutilmoqda' }}</span>
         </div>
-        <p class="meta">{{ b.booking.checkIn | range: b.booking.checkOut }} · {{ b.booking.nights }} kecha · {{ b.booking.guests }} mehmon</p>
+        <p class="meta">{{ b.booking.checkIn | range: b.booking.checkOut }} · {{ b.booking.nights }} kecha · {{ b.booking.guests }} mehmon@if (b.booking.guestType) { · {{ typeLabel(b.booking.guestType) }} }</p>
         <p class="hb__money">Sizga: <strong>{{ payout(b) | sum }}</strong> <span class="meta">&nbsp;· mehmon to‘lovi {{ b.booking.subtotal | sum }}</span></p>
         @if (b.booking.prize; as p) {
           @if (p.kind === 'item' && p.status !== 'cancelled') {
@@ -440,6 +441,7 @@ const STATUS: Record<ListingStatus, string> = {
   `,
 })
 export class HostDashboard {
+  protected typeLabel = guestTypeLabel;
   protected host = inject(HostStore);
   protected auth = inject(AuthStore);
   private toast = inject(ToastStore);

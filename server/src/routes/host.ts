@@ -1,3 +1,4 @@
+import { GUEST_TYPE_IDS } from '../../../src/app/core/guest-types';
 import { MAX_CONTACT_PHONES, MIN_CONTACT_PHONES, cleanPhones } from '../../../src/app/core/contacts';
 import { AMENITY_IDS } from '../../../src/app/core/models';
 import { HOST_OFFER_VERSION } from '../../../src/app/core/legal';
@@ -48,6 +49,11 @@ export const listingBody = z
       .max(MAX_CONTACT_PHONES)
       .transform((list) => cleanPhones(list))
       .refine((list) => list.length >= MIN_CONTACT_PHONES, { message: `Kamida ${MIN_CONTACT_PHONES} ta turli telefon raqamini kiriting` }),
+    guestTypes: z
+      .array(z.enum(GUEST_TYPE_IDS))
+      .min(1, 'Kamida bitta mehmon turini belgilang')
+      .transform((list) => GUEST_TYPE_IDS.filter((t) => list.includes(t))),
+    houseRules: z.object({ alcohol: z.boolean(), pets: z.boolean(), marriageCert: z.boolean() }),
   })
   .refine((d) => d.weekendPrice >= d.pricePerNight, { message: 'Dam olish kuni narxi ish kuni narxidan kam bo‘lmasin', path: ['weekendPrice'] });
 

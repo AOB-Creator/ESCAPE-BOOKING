@@ -1,3 +1,4 @@
+import { acceptsGuestType, guestTypeLabel } from '../guest-types';
 import { REVIEW_WINDOW_DAYS, addToAggregate, average } from '../reviews';
 import { fuzzPoint } from '../geo';
 import { buildAnalytics } from '../analytics';
@@ -348,6 +349,7 @@ export class LocalBookingRepository extends BookingRepository {
     if (quote.nights < 1) throw new Error('Sanalarni tekshiring');
     if (quote.tooShort) throw new Error(`Kamida ${dacha.minNights} kecha bron qilinadi`);
     if (req.guests > dacha.maxGuests) throw new Error(`Ko‘pi bilan ${dacha.maxGuests} mehmon`);
+    if (!acceptsGuestType(dacha, req.guestType)) throw new Error(`Bu dacha ${guestTypeLabel(req.guestType).toLowerCase()} mehmonlarni qabul qilmaydi`);
     if (!isFree((await this.dachas.busy())[dacha.id], req.checkIn, req.checkOut)) {
       throw new Error('Bu sanalarda dacha band. Boshqa sanani tanlang');
     }
@@ -369,6 +371,7 @@ export class LocalBookingRepository extends BookingRepository {
       status: 'pending',
       createdAt: new Date().toISOString(),
       arrivalCode: String(Math.floor(Math.random() * 10_000)).padStart(4, '0'),
+      ...(req.guestType ? { guestType: req.guestType } : {}),
       commission: commissionFor(dacha.ownerId ? founders()[dacha.ownerId] : undefined),
     };
     write('bookings.' + userId, [booking, ...read<Booking[]>('bookings.' + userId, [])]);

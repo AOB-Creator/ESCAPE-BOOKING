@@ -1,3 +1,4 @@
+import { acceptsGuestType } from '../guest-types';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { REGION_NAMES } from '../data/mock-data';
 import { DachaRepository } from '../data/repositories';
@@ -49,6 +50,7 @@ export function matches(dacha: Dacha, c: SearchCriteria): boolean {
   if (dacha.maxGuests < guestsOf(c)) return false;
   if (dacha.bedrooms < (c.minBedrooms ?? 0)) return false;
   if (c.dealsOnly && !upcomingDeal(dacha)) return false;
+  if (!acceptsGuestType(dacha, c.guestType)) return false;
   return dacha.pricePerNight >= c.minPrice && dacha.pricePerNight <= c.maxPrice;
 }
 
