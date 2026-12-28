@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Icon, IconName } from '../shared/icon';
 import { SiteHeader } from '../shared/site-header';
+import { SiteFooter } from '../shared/site-footer';
 
 interface NavItem {
   path: string;
@@ -11,11 +12,12 @@ interface NavItem {
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, SiteHeader],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, SiteHeader, SiteFooter],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-site-header />
     <router-outlet />
+    <app-site-footer />
     <nav class="dock" aria-label="Asosiy menyu">
       <ul class="dock__bar">
         @for (item of items; track item.path) {

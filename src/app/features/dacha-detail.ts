@@ -1,3 +1,4 @@
+import { SiteFooter } from '../shared/site-footer';
 import { GUEST_TYPES, HOUSE_RULES } from '../core/guest-types';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, resource, signal, viewChild } from '@angular/core';
 import { Location, NgTemplateOutlet } from '@angular/common';
@@ -32,7 +33,7 @@ const STICKY_TOP = 96;
 
 @Component({
   selector: 'app-dacha-detail',
-  imports: [PhotoPipe, PhotoGallery, DateField, GuestField, FormsModule, NgTemplateOutlet, RouterLink, DachaCard, Icon, SumPipe, LongDatePipe, ShortDatePipe, BookingSheet, SiteHeader, DachaMap],
+  imports: [SiteFooter, PhotoPipe, PhotoGallery, DateField, GuestField, FormsModule, NgTemplateOutlet, RouterLink, DachaCard, Icon, SumPipe, LongDatePipe, ShortDatePipe, BookingSheet, SiteHeader, DachaMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-site-header />
@@ -380,6 +381,7 @@ const STICKY_TOP = 96;
           <button type="button" class="btn btn--primary" [disabled]="!!blocker()" (click)="book()">Bron qilish</button>
         </div>
       </main>
+      <app-site-footer />
 
       <app-booking-sheet [(open)]="bookOpen" [dacha]="h" />
       <app-photo-gallery [photos]="h.photos" [title]="h.name" [(view)]="galleryView" [(index)]="galleryIndex" />

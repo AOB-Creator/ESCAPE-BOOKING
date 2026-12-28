@@ -3997,3 +3997,8 @@ li.is-hl > .dacha-card {
 /* Host calendar: holiday price marker */
 .cal__special { position: absolute; top: 2px; right: 5px; color: #b8860b; font-size: 11px; line-height: 15px; }
 .cal__day.has-special .cal__sub { color: #8a6500; font-weight: 600; }
+
+/* Full-screen phone map: no footer under it */
+@media (max-width: 1023px) {
+  app-results:has(.page--map) ~ app-site-footer { display: none; }
+}
