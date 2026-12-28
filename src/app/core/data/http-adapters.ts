@@ -26,6 +26,7 @@ import {
   HostRepository,
   LoyaltyRepository,
   SpinResult,
+  TelegramPoll,
 } from './repositories';
 
 const TOKEN_KEY = 'escape.api.token';
@@ -117,6 +118,31 @@ export class HttpAuthRepository extends AuthRepository {
       return { ok: true, user: res.user };
     } catch (err) {
       return { ok: false, user: null, error: (err as Error).message };
+    }
+  }
+
+  async loginOptions() {
+    try {
+      return await this.api.get<{ telegram: boolean }>('/auth/options');
+    } catch {
+      return { telegram: false };
+    }
+  }
+
+  startTelegram() {
+    return this.api.post<{ token: string; link: string }>('/auth/telegram/start', { acceptTerms: true });
+  }
+
+  async pollTelegram(token: string): Promise<TelegramPoll> {
+    try {
+      const res = await this.api.post<{ pending?: boolean; opened?: boolean; token?: string; user?: User }>('/auth/telegram/status', { token });
+      if (res.pending || !res.token || !res.user) return { pending: true, opened: res.opened, user: null };
+      this.api.setToken(res.token);
+      if (!res.user.name) return { pending: false, phone: res.user.phone, user: null };
+      this.remember(res.user);
+      return { pending: false, phone: res.user.phone, user: res.user };
+    } catch (err) {
+      return { pending: false, user: null, error: (err as Error).message };
     }
   }
 

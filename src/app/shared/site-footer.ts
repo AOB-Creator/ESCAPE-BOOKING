@@ -35,7 +35,7 @@ const filled = (v: string) => !!v && !v.startsWith('[');
             @if (phone || telegram) {
               <div class="sf__contacts">
                 @if (phone) { <a [href]="'tel:' + phone"><app-icon name="phone" [size]="16" /> {{ phone }}</a> }
-                @if (telegram) { <a [href]="telegramUrl" target="_blank" rel="noopener"><app-icon name="share" [size]="16" /> Telegram</a> }
+                @if (telegram) { <a [href]="telegramUrl" target="_blank" rel="noopener"><app-icon name="send" [size]="16" /> Telegram</a> }
               </div>
             }
             <p class="sf__hours"><app-icon name="clock" [size]="14" /> Yordam har kuni 9:00–23:00</p>

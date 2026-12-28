@@ -24,11 +24,28 @@ import {
  * Methods reject with an `Error` whose message can be shown to the user.
  */
 
+export interface TelegramPoll {
+  pending: boolean;
+  opened?: boolean;
+  phone?: string;
+  user: User | null;
+  error?: string;
+}
+
 export abstract class AuthRepository {
   /** Sends an SMS code. Resolves with a hint only in the prototype. */
   abstract requestCode(phone: string): Promise<{ demoCode?: string }>;
   /** Verifies the code; `user` is `null` while the account still needs a name. */
   abstract verifyCode(phone: string, code: string): Promise<{ ok: boolean; user: User | null; error?: string }>;
+  /** Sign-in ways the site can offer besides SMS. */
+  abstract loginOptions(): Promise<{ telegram: boolean }>;
+  /** Starts a Telegram login: open `link`, then poll with `token`. Consent was given on the login page. */
+  abstract startTelegram(): Promise<{ token: string; link: string }>;
+  /**
+   * Polls a Telegram login. `pending` until the guest shares their contact with the bot
+   * (`opened` once they opened it); then like verifyCode, with the confirmed phone.
+   */
+  abstract pollTelegram(token: string): Promise<TelegramPoll>;
   abstract register(phone: string, name: string): Promise<User>;
   abstract updateUser(user: User): Promise<User>;
   abstract currentUser(): User | null;

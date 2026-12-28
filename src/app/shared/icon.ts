@@ -87,6 +87,7 @@ const ICONS = {
   navigation: '<path d="M3 11 22 2l-9 19-2-8-8-2Z"/>',
   key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
   'door-open': '<path d="M13 4h3a2 2 0 0 1 2 2v14M2 20h3M13 20h9M10 12v.01M13 4.56v16.16a.5.5 0 0 1-.63.49l-5.6-1.4A1 1 0 0 1 6 18.8V5.82a1 1 0 0 1 .76-.97l5.6-1.4a.5.5 0 0 1 .64.49Z"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/>',
 } as const;
 
 export type IconName = keyof typeof ICONS;

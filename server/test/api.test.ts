@@ -22,7 +22,11 @@ const sent: { phone: string; text: string }[] = [];
 /** What the prize wheel draws next (0 → the first prize in the list). */
 let wheel = 0.5;
 
-async function start(overrides: Partial<Config>) {
+/** Messages the fake Telegram bot "sent". */
+const tgSent: { chatId: number; text: string; markup?: unknown }[] = [];
+const fakeBot = { username: 'escape_test_bot', send: async (chatId: number, text: string, markup?: unknown) => void tgSent.push({ chatId, text, markup }) };
+
+async function start(overrides: Partial<Config>, withBot = false) {
   const uploadDir = mkdtempSync(join(tmpdir(), 'escape-up-'));
   const config = loadConfig({ pgliteDir: 'memory://', databaseUrl: '', uploadDir, publicUrl: 'http://test', ...overrides });
   const database = await openDatabase(config);
@@ -32,6 +36,7 @@ async function start(overrides: Partial<Config>) {
     config,
     db: database.db,
     sms: { send: async (phone, text) => void sent.push({ phone, text }) },
+    ...(withBot ? { telegram: fakeBot } : {}),
     payments,
     storage: new LocalStorage(uploadDir, config.publicUrl),
     random: () => wheel,
@@ -924,5 +929,69 @@ describe('“Asoschi uy egasi”', () => {
       payments.released.find((x) => x.paymentId === new URL(bk.checkoutUrl).pathname.split('/').pop())!.parts.map((p) => [p.recipient, p.amount]);
     assert.deepEqual(parts(ba), [['host', Math.round(ba.subtotal * 0.93)], ['platform', ba.subtotal - Math.round(ba.subtotal * 0.93)]]);
     assert.deepEqual(parts(bb), [['host', Math.round(bb.subtotal * 0.9)], ['platform', bb.subtotal - Math.round(bb.subtotal * 0.9)]]);
+  });
+});
+
+describe('telegram login', () => {
+  const secret = 'tg-hook-secret';
+  let app: FastifyInstance;
+  let database: Database;
+  before(async () => ({ app, database } = await start({ demo: false, founderHosts: 0, telegram: { botToken: 'x', botName: 'escape_test_bot', webhookSecret: secret } }, true)));
+  after(async () => {
+    await app.close();
+    await database.close();
+  });
+  const hook = (message: object, s = secret) =>
+    app.inject({ method: 'POST', url: '/api/telegram/webhook', headers: { 'x-telegram-bot-api-secret-token': s }, payload: { update_id: 1, message } });
+  const chat = { id: 777, type: 'private' };
+  const from = { id: 777, first_name: 'Dilshod' };
+
+  it('signs in with the contact the guest shares with the bot', async () => {
+    assert.deepEqual((await app.inject('/api/auth/options')).json(), { telegram: true });
+    assert.equal((await app.inject({ method: 'POST', url: '/api/auth/telegram/start', payload: {} })).statusCode, 400, 'consent first');
+    const st = await app.inject({ method: 'POST', url: '/api/auth/telegram/start', payload: { acceptTerms: true } });
+    assert.equal(st.statusCode, 200, st.body);
+    const { token, link } = st.json();
+    assert.equal(link, `https://t.me/escape_test_bot?start=${token}`);
+    const poll = () => app.inject({ method: 'POST', url: '/api/auth/telegram/status', payload: { token } });
+    assert.deepEqual((await poll()).json(), { pending: true, opened: false });
+
+    assert.equal((await hook({ chat, from, text: `/start ${token}` }, 'wrong')).statusCode, 401);
+    assert.equal((await hook({ chat, from, text: `/start ${token}` })).statusCode, 200);
+    assert.match(tgSent.at(-1)!.text, /telefon raqamingizni yuboring/);
+    assert.deepEqual((await poll()).json(), { pending: true, opened: true });
+
+    // Someone else's contact card does not count.
+    await hook({ chat, from, contact: { phone_number: '998905551122', user_id: 999, first_name: 'Boshqa' } });
+    assert.equal((await poll()).json().pending, true);
+    // A foreign number is refused.
+    await hook({ chat, from, contact: { phone_number: '+79001234567', user_id: 777 } });
+    assert.match(tgSent.at(-1)!.text, /\+998/);
+    assert.equal((await poll()).json().pending, true);
+
+    await hook({ chat, from, contact: { phone_number: '998905551122', user_id: 777, first_name: 'Dilshod' } });
+    assert.match(tgSent.at(-1)!.text, /tasdiqlandi/);
+    const done = await poll();
+    assert.equal(done.statusCode, 200, done.body);
+    const res = done.json();
+    assert.equal(res.user.phone, '+998905551122');
+    assert.equal(res.user.name, 'Dilshod');
+    assert.equal(res.needsName, false);
+    const me = await app.inject({ url: '/api/me', headers: { authorization: `Bearer ${res.token}` } });
+    assert.equal(me.json().phone, '+998905551122');
+    const [row] = await database.db.select().from(users).where(eq(users.phone, '+998905551122'));
+    assert.equal(row.telegramId, '777');
+    assert.equal(row.termsVersion, TERMS_VERSION);
+    // The token is single use.
+    assert.equal((await poll()).statusCode, 400);
+  });
+
+  it('is off without a bot', async () => {
+    const { app: plain, database: db2 } = await start({ demo: true });
+    assert.deepEqual((await plain.inject('/api/auth/options')).json(), { telegram: false });
+    assert.equal((await plain.inject({ method: 'POST', url: '/api/auth/telegram/start', payload: { acceptTerms: true } })).statusCode, 503);
+    assert.equal((await plain.inject({ method: 'POST', url: '/api/telegram/webhook', payload: {} })).statusCode, 401);
+    await plain.close();
+    await db2.close();
   });
 });

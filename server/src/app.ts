@@ -12,6 +12,7 @@ import { ApiError } from './lib/errors';
 import { verifyToken } from './lib/auth';
 import type { PaymentProvider } from './lib/payments';
 import type { SmsSender } from './lib/sms';
+import type { TelegramBot } from './lib/telegram';
 import { LocalStorage, type FileStorage } from './lib/storage';
 import { adminRoutes } from './routes/admin';
 import { paymentRoutes } from './routes/payments';
@@ -25,6 +26,8 @@ export interface Deps {
   config: Config;
   db: Db;
   sms: SmsSender;
+  /** Telegram login bot; undefined when not configured. */
+  telegram?: TelegramBot;
   payments: PaymentProvider;
   storage: FileStorage;
   /** Uniform in [0, 1) for the prize wheel; crypto-random unless a test sets it. */

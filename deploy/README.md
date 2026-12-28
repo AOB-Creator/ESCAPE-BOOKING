@@ -122,6 +122,31 @@ docker compose exec api tar -xzf /tmp/u.tar.gz -C /app/uploads
 kira oladi. Haqiqiy foydalanuvchilar uchun: `DEMO_MODE=false`, `SMS_PROVIDER=eskiz`, WLCM adapteri ulangan
 bo‘lishi kerak.
 
+## 9.1. Telegram orqali kirish (bepul)
+
+Mehmon “Telegram orqali kirish”ni bosadi, botda “📱 Raqamni yuborish” tugmasini bosadi — raqamni
+Telegram o‘zi tasdiqlaydi, SMS kerak emas. SMS bilan kirish ham ishlayveradi.
+
+1. Telegram’da @BotFather → `/newbot` → nom (masalan, *Escape*) va username (masalan, `escape_uz_bot`).
+   BotFather bergan tokenni **hech kimga va hech qaysi chatga yubormang** — faqat serverdagi `.env` ga yozing.
+2. `.env` da: `TELEGRAM_BOT_TOKEN=<token>`, `TELEGRAM_BOT_NAME=escape_uz_bot`,
+   `TELEGRAM_WEBHOOK_SECRET=` ga `openssl rand -hex 32` natijasi. So‘ng `docker compose up -d`.
+3. Telegram’ga xabarlarni serverga yuborishni aytish (serverda, bir marta):
+
+   ```sh
+   set -a; . ./.env; set +a
+   curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
+     -d "url=https://$DOMAIN/api/telegram/webhook" \
+     -d "secret_token=$TELEGRAM_WEBHOOK_SECRET" \
+     -d 'allowed_updates=["message"]'
+   ```
+
+   Javob `{"ok":true,...}` bo‘lishi kerak. Tekshirish: `curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/getWebhookInfo"`.
+4. Saytdagi kirish sahifasida “Telegram orqali kirish” tugmasi o‘zi paydo bo‘ladi.
+
+Faqat +998 raqamlar qabul qilinadi. Bot faqat egasining o‘z kontaktini qabul qiladi (boshqa birovning
+kontakt kartasini yuborib kirib bo‘lmaydi). Havola 10 daqiqa amal qiladi va bir marta ishlatiladi.
+
 ## 10. Google va Yandex (SEO)
 
 Sayt o‘zi tayyorlaydi:

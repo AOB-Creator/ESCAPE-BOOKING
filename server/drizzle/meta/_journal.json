@@ -64,6 +64,13 @@
       "when": 1798202310593,
       "tag": "0008_sour_wilson_fisk",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798460578851,
+      "tag": "0009_broad_nova",
+      "breakpoints": true
     }
   ]
 }

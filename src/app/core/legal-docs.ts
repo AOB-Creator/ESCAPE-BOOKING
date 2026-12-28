@@ -102,7 +102,7 @@ export const LEGAL_DOCS: Record<LegalId, LegalDoc> = {
       {
         title: '3. Ofertani qabul qilish',
         body: [
-          '3.1. Mehmon kirish sahifasida shartlar va Maxfiylik siyosatiga rozilik belgisini qo‘yib, telefon raqamiga yuborilgan SMS kodni kiritganda oferta to‘liq va so‘zsiz qabul qilingan hisoblanadi.',
+          '3.1. Mehmon kirish sahifasida shartlar va Maxfiylik siyosatiga rozilik belgisini qo‘yib, telefon raqamiga yuborilgan SMS kodni kiritganda yoki raqamini Telegram orqali tasdiqlaganda oferta to‘liq va so‘zsiz qabul qilingan hisoblanadi.',
           '3.2. SMS kod mehmonning oddiy elektron imzosi hisoblanadi. Shu kod bilan kirilgan hisobdan qilingan harakatlar mehmon tomonidan qilingan deb tan olinadi.',
           '3.3. Rozilik berilgan sana va hujjat tahriri tizimda saqlanadi va nizolarda dalil sifatida ishlatiladi.',
         ],
@@ -240,7 +240,7 @@ export const LEGAL_DOCS: Record<LegalId, LegalDoc> = {
       {
         title: '1. Qanday ma’lumotlar to‘planadi',
         body: [
-          '• Telefon raqami va ism.',
+          '• Telefon raqami va ism. Telegram orqali kirsangiz — Telegram foydalanuvchi ID raqamingiz ham.',
           '• Bronlar: dacha, sanalar, mehmonlar soni, summa, to‘lov holati.',
           '• Uy egalari uchun: e’lon ma’lumotlari, rasmlar va to‘lov qabul qilish rekvizitlari.',
           '• Texnik ma’lumotlar: kirish vaqti, qurilma turi, xatolar haqida yozuvlar.',
@@ -262,6 +262,7 @@ export const LEGAL_DOCS: Record<LegalId, LegalDoc> = {
           '• Uy egasiga — bron tasdiqlangach, ismingiz va telefon raqamingiz (siz bilan bog‘lanishi uchun).',
           '• To‘lov tashkilotiga — to‘lov va qaytarish uchun zarur ma’lumotlar.',
           '• SMS xizmati provayderiga — kirish kodini yuborish uchun telefon raqami.',
+          '• Telegram orqali kirishni tanlasangiz, raqamingizni Telegram tasdiqlaydi; biz undan faqat siz yuborgan raqam, ism va Telegram ID ni olamiz.',
           '• Davlat organlariga — faqat qonunda belgilangan hollarda.',
           'Ma’lumotlar reklama maqsadida uchinchi shaxslarga sotilmaydi.',
         ],

@@ -17,6 +17,8 @@ export const users = pgTable('users', {
   hostTermsVersion: text('host_terms_version'),
   /** "Asoschi uy egasi": lower fee until then (set when the first listing goes live). */
   founderUntil: timestamp('founder_until', { withTimezone: true }),
+  /** Telegram user id, once they signed in through the bot. */
+  telegramId: text('telegram_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -26,6 +28,19 @@ export const otpCodes = pgTable('otp_codes', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   attempts: integer('attempts').notNull().default(0),
   sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Telegram login in progress: the site polls it by token until the bot gets the guest's contact. */
+export const tgLogins = pgTable('tg_logins', {
+  /** sha256 of the token in the t.me start link (the link itself is never stored). */
+  tokenHash: text('token_hash').primaryKey(),
+  /** Telegram chat that opened the link. */
+  chatId: text('chat_id'),
+  /** Set when the guest shares their own contact. */
+  phone: text('phone'),
+  firstName: text('first_name'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 /** Listing content that is shown but never queried on. */

@@ -26,6 +26,8 @@ export interface Config {
   publicUrl: string;
   uploadDir: string;
   sms: { provider: 'console' | 'eskiz'; eskizEmail: string; eskizPassword: string; eskizFrom: string };
+  /** Telegram login bot (@BotFather). Off unless all three are set. */
+  telegram: { botToken: string; botName: string; webhookSecret: string };
   /** Phones that get the admin role on login (+998XXXXXXXXX). */
   adminPhones: string[];
   /** How many hosts get the "Asoschi uy egasi" rate (FOUNDER_HOSTS in core/pricing). */
@@ -71,6 +73,11 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
       eskizEmail: env.ESKIZ_EMAIL ?? '',
       eskizPassword: env.ESKIZ_PASSWORD ?? '',
       eskizFrom: env.ESKIZ_FROM ?? '4546',
+    },
+    telegram: {
+      botToken: env.TELEGRAM_BOT_TOKEN ?? '',
+      botName: (env.TELEGRAM_BOT_NAME ?? '').replace(/^@/, ''),
+      webhookSecret: env.TELEGRAM_WEBHOOK_SECRET ?? '',
     },
     adminPhones: list(env.ADMIN_PHONES),
     founderHosts: Number(env.FOUNDER_HOSTS ?? FOUNDER_HOSTS),

@@ -40,6 +40,7 @@ import {
   FavoritesRepository,
   HostRepository,
   LoyaltyRepository,
+  TelegramPoll,
 } from './repositories';
 
 /** Demo mode: everything lives in this browser's localStorage. */
@@ -64,6 +65,9 @@ function write(key: string, value: unknown): void {
   }
 }
 
+/** Phone the demo Telegram login "confirms" (the demo account). */
+const DEMO_TG_PHONE = '901115533';
+
 @Injectable()
 export class LocalAuthRepository extends AuthRepository {
   async requestCode(phone: string) {
@@ -77,6 +81,27 @@ export class LocalAuthRepository extends AuthRepository {
     const user = read<User[]>('users', []).find((u) => u.phone === phone) ?? null;
     if (user) write('session', user.id);
     return { ok: true, user };
+  }
+
+  async loginOptions() {
+    return { telegram: true };
+  }
+
+  /** Demo: no real bot; the third poll "confirms" the demo phone. */
+  private tgPolls = 0;
+  async startTelegram() {
+    await latency();
+    this.tgPolls = 0;
+    return { token: 'demo', link: '' };
+  }
+
+  async pollTelegram(_token: string): Promise<TelegramPoll> {
+    await latency(100);
+    if (++this.tgPolls < 3) return { pending: true, opened: this.tgPolls > 1, user: null };
+    const phone = '+998' + DEMO_TG_PHONE;
+    const user = read<User[]>('users', []).find((u) => u.phone === phone) ?? null;
+    if (user) write('session', user.id);
+    return { pending: false, phone, user };
   }
 
   async register(phone: string, name: string) {

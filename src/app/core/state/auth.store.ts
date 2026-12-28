@@ -27,6 +27,21 @@ export class AuthStore {
     return { ok: res.ok, needsName: res.ok && !res.user, error: res.error };
   }
 
+  loginOptions() {
+    return this.repo.loginOptions();
+  }
+
+  startTelegram() {
+    return this.repo.startTelegram();
+  }
+
+  /** Like verify, plus the phone Telegram confirmed (needed for the name step). */
+  async pollTelegram(token: string) {
+    const res = await this.repo.pollTelegram(token);
+    if (res.user) this.user.set(res.user);
+    return { ...res, needsName: !res.pending && !res.error && !res.user };
+  }
+
   async register(phone: string, name: string) {
     this.user.set(await this.repo.register(phone, name.trim()));
   }

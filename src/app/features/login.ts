@@ -1,11 +1,14 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthStore } from '../core/state/auth.store';
 import { formatPhone } from '../core/util/format';
 import { Icon } from '../shared/icon';
 
-type Step = 'phone' | 'code' | 'name';
+type Step = 'phone' | 'code' | 'telegram' | 'name';
+/** How often the page asks whether the bot got the contact, and for how long. */
+const TG_POLL_MS = 2000;
+const TG_WAIT_MS = 10 * 60_000;
 
 @Component({
   selector: 'app-login',
@@ -45,7 +48,35 @@ type Step = 'phone' | 'code' | 'name';
             <button type="submit" class="btn btn--primary btn--block" [disabled]="!phoneValid() || !agreed() || busy()">
               {{ busy() ? 'Yuborilmoqda…' : 'Kod olish' }}
             </button>
+            @if (telegram()) {
+              <p class="login__or"><span>yoki</span></p>
+              <button type="button" class="btn btn--block login__tg" [disabled]="!agreed() || busy()" (click)="startTelegram()">
+                <app-icon name="send" [size]="18" /> Telegram orqali kirish
+              </button>
+              <p class="meta login__tg-note">SMS kutmasdan — raqamingizni Telegram tasdiqlaydi</p>
+            }
           </form>
+        }
+        @case ('telegram') {
+          <div class="login__form">
+            <span class="login__tg-badge" aria-hidden="true"><app-icon name="send" [size]="28" /></span>
+            <h1 class="h1">Telegram orqali kirish</h1>
+            <ol class="login__steps">
+              <li [class.is-done]="tgOpened()">Escape botini oching va <strong>Start</strong> bosing</li>
+              <li>Bot so‘raganda <strong>“📱 Raqamni yuborish”</strong> tugmasini bosing</li>
+              <li>Shu sahifaga qayting — kirish o‘zi davom etadi</li>
+            </ol>
+            @if (tgLink()) {
+              <a class="btn btn--block login__tg" [href]="tgLink()" target="_blank" rel="noopener">
+                <app-icon name="send" [size]="18" /> Telegram’ni ochish
+              </a>
+            } @else {
+              <p class="hint">Demo rejim: bot javobi bir necha soniyada taqlid qilinadi</p>
+            }
+            <p class="login__wait" role="status"><span class="login__spinner" aria-hidden="true"></span> {{ tgOpened() ? 'Raqamingiz kutilmoqda…' : 'Tasdiqlash kutilmoqda…' }}</p>
+            <p class="error" role="alert">{{ error() }}</p>
+            <button type="button" class="btn btn--ghost btn--block" (click)="changePhone()">SMS orqali kirish</button>
+          </div>
         }
         @case ('code') {
           <form class="login__form" (ngSubmit)="verify()">
@@ -90,6 +121,19 @@ type Step = 'phone' | 'code' | 'name';
     .lead { margin: -6px 0 10px; }
     .input--code { text-align: center; letter-spacing: 0.5em; font-size: 22px; }
     .error:empty { display: none; }
+    .login__or { display: flex; align-items: center; gap: 12px; margin: 4px 0; color: var(--muted); font-size: 13px; }
+    .login__or::before, .login__or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+    .login__tg { background: #229ed9; color: #fff; gap: 8px; }
+    .login__tg:hover:not(:disabled) { background: #1c8cc2; }
+    .login__tg:disabled { opacity: 0.45; }
+    .login__tg-note { margin: -6px 0 0; text-align: center; }
+    .login__tg-badge { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: #e5f4fb; color: #229ed9; }
+    .login__steps { margin: 0 0 6px; padding-left: 22px; list-style: decimal; display: flex; flex-direction: column; gap: 10px; line-height: 1.45; }
+    .login__steps li.is-done { color: var(--muted); text-decoration: line-through; }
+    .login__wait { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0; color: var(--muted); font-size: 14px; }
+    .login__spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border); border-top-color: #229ed9; animation: tgspin 0.8s linear infinite; }
+    @keyframes tgspin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .login__spinner { animation: none; } }
     @media (min-width: 960px) {
       .login { min-height: auto; max-width: 460px; margin: 10vh auto 0; padding: 28px 32px 36px;
         background: var(--surface); border-radius: var(--r-sheet); }
@@ -119,8 +163,57 @@ export class Login {
   protected phoneFull = computed(() => formatPhone('998' + this.digits()));
   protected phoneView = computed(() => formatPhone('998' + this.digits()).replace('+998', '').trim());
 
+  protected telegram = signal(false);
+  protected tgLink = signal('');
+  protected tgOpened = signal(false);
+  private tgTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    this.auth.loginOptions().then((o) => this.telegram.set(o.telegram));
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.tgTimer));
+  }
+
   ngAfterViewInit() {
     this.phoneInput()?.nativeElement.focus();
+  }
+
+  async startTelegram() {
+    if (!this.agreed()) return this.error.set('Shartlarga rozilik bering');
+    this.busy.set(true);
+    let res: { token: string; link: string };
+    try {
+      res = await this.auth.startTelegram();
+    } catch (err) {
+      this.busy.set(false);
+      return this.error.set((err as Error).message);
+    }
+    this.busy.set(false);
+    this.error.set('');
+    this.tgLink.set(res.link);
+    this.tgOpened.set(false);
+    this.step.set('telegram');
+    // On phones this opens the Telegram app straight away; the button stays for when it was blocked.
+    if (res.link) window.open(res.link, '_blank', 'noopener');
+    this.pollTelegram(res.token, Date.now() + TG_WAIT_MS);
+  }
+
+  private pollTelegram(token: string, until: number) {
+    clearTimeout(this.tgTimer);
+    this.tgTimer = setTimeout(async () => {
+      if (this.step() !== 'telegram') return;
+      const res = await this.auth.pollTelegram(token);
+      if (this.step() !== 'telegram') return;
+      if (res.error) return this.error.set(res.error);
+      if (res.pending) {
+        this.tgOpened.set(!!res.opened);
+        if (Date.now() < until) this.pollTelegram(token, until);
+        else this.error.set('Vaqt tugadi. Qaytadan urinib ko‘ring');
+        return;
+      }
+      if (res.phone) this.digits.set(res.phone.replace(/^\+998/, ''));
+      if (res.needsName) return this.go('name', () => this.nameInput());
+      this.finish();
+    }, TG_POLL_MS);
   }
 
   onPhone(value: string) {
@@ -167,6 +260,7 @@ export class Login {
   }
 
   changePhone() {
+    clearTimeout(this.tgTimer);
     this.code = '';
     this.error.set('');
     this.go('phone', () => this.phoneInput());

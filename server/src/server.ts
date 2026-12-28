@@ -4,6 +4,7 @@ import { openDatabase } from './db/client';
 import { seed } from './db/seed';
 import { FakePayments } from './lib/payments';
 import { createSms } from './lib/sms';
+import { createTelegram } from './lib/telegram';
 import { createStorage } from './lib/storage';
 
 /** Opens the database (applying migrations and the starter data) and builds the app. */
@@ -15,6 +16,7 @@ export async function createServer() {
     config,
     db: database.db,
     sms: createSms(config),
+    telegram: createTelegram(config),
     payments: new FakePayments(config.publicUrl, config.payments.webhookSecret),
     storage: createStorage(config),
   });
